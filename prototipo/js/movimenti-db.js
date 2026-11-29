@@ -54,7 +54,7 @@ async function elencoMovimentiDb(db, tipo, sedeId, pagina, { inArrivo = false } 
 const TIPI_DB = [
   ["carico_fornitore", "Carico da Fornitore", "carico.html"], ["ordine_fornitore", "Ordine a Fornitore", "ordine.html"],
   ["trasferimento_a_filiale", "Trasferimento a Filiale", "trasferimento.html"], ["vendite_giornaliere", "Vendite Giornaliere", "vendita.html"],
-  ["aumento_giacenza", "Aumento Giacenza", "aumento.html"], ["diminuzione_giacenza", "Diminuzione Giacenza", "diminuzione.html"], ["riallineamento", "Inventario", "riallineamento.html"], ["ordine_cliente", "Ordine da Cliente", "ordine-cliente.html"], ["scarico_cliente", "Scarico a Cliente", "ordine-cliente.html"], ["esistenza", "Giacenza iniziale", null]
+  ["aumento_giacenza", "Aumento Giacenza", "aumento.html"], ["diminuzione_giacenza", "Diminuzione Giacenza", "diminuzione.html"], ["riallineamento", "Inventario", "riallineamento.html"], ["ordine_cliente", "Ordine da Cliente", "ordine-cliente.html"], ["scarico_cliente", "Scarico a Cliente", "ordine-cliente.html"], ["esistenza", "Giacenza iniziale", null], ["montaggio", "Montaggio", null]
 ];
 async function elencoTuttiMovimentiDb(db, sedeId) {
   const gruppi = await Promise.all(TIPI_DB.map(([tipo, nome, pagina]) =>
@@ -384,4 +384,100 @@ async function scaricaOrdineClienteDb(db, ordine, righe) {
     data_movimento: new Date().toISOString().slice(0, 10), data_documento: ordine.data_bolla || ordine.data_movimento,
     numero_documento: ordine.numero_documento, data_bolla: ordine.data_bolla, causale: `Scarico dell'ordine da cliente #${ordine.id}`, spese: 0
   }, righe.map(r => ({ articolo_id: r.articoli.id, quantita: +r.quantita, prezzo: +r.prezzo, sconto: +r.sconto || 0, etichette: 0, ordine_riga_id: r.id })));
+}
+
+// ---------- Montaggio di articoli (es. calice = nodo in alabastro + coppa), deciso con l'utente il 29/11/2026 ----------
+// Nella scheda dell'articolo montato ("Composto da") ci sono i pezzi e quanti ne servono per uno (articoli.componenti).
+// I pezzi non si vendono mai da soli: dopo un carico Definitivo che porta dei pezzi si propone di montare
+// tutti gli articoli possibili con i pezzi in giacenza (numero modificabile, es. pezzi rotti).
+// Restituisce [{ prodotto, componenti: [{ articolo, q, giac, nelCarico }], massimo }] (solo articoli con almeno un pezzo nel carico).
+async function montaggiPossibiliDb(db, sedeId, righeCarico) {
+  const { data, error } = await db.from("articoli").select("id, codice, descrizione, barcode, costo_netto, prezzo_vendita_ivato, attivo, componenti").neq("componenti", "[]");
+  if (error) { if (/componenti/.test(error.message || "") || error.code === "42703") return []; throw error; }
+  const nelCarico = new Map();
+  righeCarico.forEach(r => nelCarico.set(r.articolo_id, (nelCarico.get(r.articolo_id) || 0) + +r.quantita));
+  const composti = (data || []).filter(a => a.attivo !== false && Array.isArray(a.componenti) && a.componenti.length
+    && a.componenti.some(c => nelCarico.has(c.articolo_id)));
+  if (!composti.length) return [];
+  const idPezzi = [...new Set(composti.flatMap(a => a.componenti.map(c => c.articolo_id)))];
+  const [{ data: pezzi }, { data: giac }] = await Promise.all([
+    db.from("articoli").select("id, codice, descrizione, costo_netto").in("id", idPezzi),
+    db.from("giacenze").select("articolo_id, quantita").eq("sede_id", sedeId).in("articolo_id", idPezzi)
+  ]);
+  const P = new Map((pezzi || []).map(x => [x.id, x])), G = new Map((giac || []).map(x => [x.articolo_id, +x.quantita]));
+  return composti.map(a => {
+    const componenti = a.componenti.map(c => ({ articolo: P.get(c.articolo_id) || { id: c.articolo_id, codice: c.articolo_id, descrizione: "", costo_netto: 0 },
+      q: +c.quantita || 1, giac: G.get(c.articolo_id) || 0, nelCarico: nelCarico.get(c.articolo_id) || 0 }));
+    return { prodotto: a, componenti, massimo: Math.max(0, Math.floor(Math.min(...componenti.map(c => c.giac / c.q)) + 1e-9)) };
+  });
+}
+// Costo dell'articolo montato: per ora la somma dei pezzi (il calcolo del costo è ancora da decidere con l'utente)
+const costoMontato = voce => Math.round(voce.componenti.reduce((s, c) => s + (+c.articolo.costo_netto || 0) * c.q, 0) * 100) / 100;
+// Salva il montaggio: +articoli montati (anno del montaggio), −pezzi. voci: [{ voce, n }]. Restituisce l'id del movimento.
+async function salvaMontaggioDb(db, sedeId, voci, caricoId) {
+  const oggi = new Date().toISOString().slice(0, 10), anno = new Date().getFullYear();
+  const righe = [];
+  voci.filter(x => x.n > 0).forEach(({ voce, n }) => {
+    righe.push({ articolo_id: voce.prodotto.id, quantita: n, prezzo: costoMontato(voce), sconto: 0, etichette: n, anno_acquisto: anno });
+    voce.componenti.forEach(c => righe.push({ articolo_id: c.articolo.id, quantita: -Math.round(n * c.q * 100) / 100, prezzo: +c.articolo.costo_netto || 0, sconto: 0, etichette: 0 }));
+  });
+  if (!righe.length) return null;
+  return salvaMovimentoDb(db, { tipo: "montaggio", stato: "Definitivo", sede_id: sedeId, data_movimento: oggi, anno_acquisto: anno,
+    ordine_collegato_id: caricoId || null, causale: caricoId ? `Montaggio dal carico #${caricoId}` : "Montaggio", spese: 0 }, righe);
+}
+// Finestra "Montaggio" dopo un carico Definitivo. Si risolve quando l'utente ha finito; restituisce true se ha aperto le etichette.
+async function proponiMontaggio(db, sedeId, righeCarico, caricoId) {
+  let possibili;
+  try { possibili = (await montaggiPossibiliDb(db, sedeId, righeCarico)).filter(v => v.massimo > 0); }
+  catch (err) { avviso("Non sono riuscito a controllare gli articoli da montare: " + err.message, true); return false; }
+  if (!possibili.length) return false;
+  const e = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fin = document.createElement("div");
+  fin.className = "modal-bg show";
+  fin.innerHTML = `<div class="modal" role="dialog" aria-label="Montaggio" style="width:min(820px,100%)">
+    <h2>🧩 Montaggio</h2>
+    <p>Con i pezzi arrivati si possono montare questi articoli. Correggi il numero se qualche pezzo è rotto o non va montato adesso:
+      i pezzi usati escono dalla giacenza ed entrano gli articoli montati, con l'anno <b>${new Date().getFullYear()}</b>.</p>
+    <div class="table-wrap"><table><thead><tr><th>Articolo montato</th><th>Pezzi (per 1 · arrivati · in giacenza)</th><th class="num">Costo</th><th class="num" style="width:120px">Da montare</th></tr></thead>
+    <tbody>${possibili.map((v, i) => `<tr>
+      <td><span class="codice">${e(v.prodotto.codice)}</span> <b>${e(v.prodotto.descrizione)}</b></td>
+      <td style="font-size:.85rem">${v.componenti.map(c => `${e(c.articolo.codice)} ×${c.q} · ${c.nelCarico} · ${c.giac}`).join("<br>")}</td>
+      <td class="num" title="Per ora la somma dei pezzi: il calcolo del costo è da decidere">${numero(costoMontato(v))}</td>
+      <td class="num"><input type="number" min="0" max="${v.massimo}" step="1" value="${v.massimo}" data-i="${i}" style="width:90px;text-align:right"> <small>max ${v.massimo}</small></td>
+    </tr>`).join("")}</tbody></table></div>
+    <p id="montEsito" hidden></p>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px" id="montTasti">
+      <button type="button" class="btn btn-ghost" data-az="no">Non montare adesso</button>
+      <button type="button" class="btn btn-primary" data-az="si">🧩 Monta</button>
+    </div></div>`;
+  document.body.appendChild(fin);
+  return new Promise(fatto => {
+    fin.addEventListener("click", async ev => {
+      const b = ev.target.closest("[data-az]");
+      if (!b) return;
+      if (b.dataset.az === "no" || b.dataset.az === "chiudi") { fin.remove(); fatto(false); return; }
+      if (b.dataset.az === "etichette") { fin.remove(); fatto(true); location.href = "etichette.html?da=sessione"; return; }
+      const voci = [...fin.querySelectorAll("input[data-i]")].map(inp => ({ voce: possibili[+inp.dataset.i], n: Math.max(0, Math.floor(+inp.value || 0)) }));
+      const troppi = voci.find(x => x.n > x.voce.massimo);
+      if (troppi) { avviso(`${troppi.voce.prodotto.codice}: con i pezzi in giacenza se ne possono montare al massimo ${troppi.voce.massimo}`, true); return; }
+      if (!voci.some(x => x.n > 0)) { fin.remove(); fatto(false); return; }
+      b.disabled = true;
+      try {
+        const id = await salvaMontaggioDb(db, sedeId, voci, caricoId);
+        registra("Montaggio", voci.filter(x => x.n).map(x => `${x.n} × ${x.voce.prodotto.codice}`).join(", ") + ` (movimento #${id})`);
+        // etichette degli articoli montati (anno del montaggio, costo cifrato = costo dai pezzi)
+        sessionStorage.setItem("etichette", JSON.stringify({ titolo: `Montaggio #${id}`, ritorno: location.pathname.split("/").pop() + location.search,
+          righe: voci.filter(x => x.n).map(x => ({ art: { codice: x.voce.prodotto.codice, descr: x.voce.prodotto.descrizione, barcode: x.voce.prodotto.barcode || "",
+            costo: costoMontato(x.voce), prezzo: +x.voce.prodotto.prezzo_vendita_ivato || 0 }, n: x.n, anno: new Date().getFullYear() })) }));
+        fin.querySelector("#montEsito").hidden = false;
+        fin.querySelector("#montEsito").innerHTML = `✅ Montati: <b>${voci.filter(x => x.n).map(x => `${x.n} × ${e(x.voce.prodotto.codice)}`).join(", ")}</b> (movimento #${id}).`;
+        fin.querySelectorAll("input[data-i]").forEach(inp => inp.disabled = true);
+        fin.querySelector("#montTasti").innerHTML = `<button type="button" class="btn btn-ghost" data-az="chiudi">Chiudi</button>
+          <button type="button" class="btn btn-primary" data-az="etichette">🏷️ Stampa etichette dei montati</button>`;
+      } catch (err) {
+        b.disabled = false;
+        avviso("Montaggio non salvato: " + err.message, true);
+      }
+    });
+  });
 }

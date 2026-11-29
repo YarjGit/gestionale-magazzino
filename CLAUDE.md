@@ -2,6 +2,9 @@
 
 Rifacimento del gestionale di magazzino dell'utente (17 sedi in Italia, negozi "CAL" + laboratori e magazzino centrale).
 Oggi il gestionale attuale è usato solo da **CAL SMM Roma** e **Magazzino Centrale**: si parte da queste due sedi, le altre verranno aggiunte dopo.
+**Solo con ERPNext (pagine da localhost:8081), dal 29/11/2026: tutte le 17 sedi attive** (`SEDI_ATTIVE` in `js/sedi.js`, codici in `ID_SEDI_DB`
+di `js/dati-articoli.js`, `cal_attiva` dei magazzini) **e ogni sede vede tutti i fornitori** (`idFornitoriSedeDb` → null; la tabella delle sedi
+del fornitore resta per "Usato da"). Con Supabase restano 3 sedi attive e i fornitori per sede.
 L'utente parla italiano e non è un programmatore: rispondere in italiano, semplice, senza gergo.
 
 ## Cosa fa e cosa no
@@ -131,6 +134,13 @@ L'utente parla italiano e non è un programmatore: rispondere in italiano, sempl
   senza barcode si crea un EAN-13 nuovo e univoco della serie interna 200 + progressivo (da cambiare se 8030969 risultasse il codice azienda GS1).
   Scheda Materiali: righe scritte a mano (materiale, fornitore, quantità, info, costo) salvate in `articoli.materiali` (`database/30-materiali-articoli.sql`).
 
+- **Montaggio** (29/11/2026, es. calice = nodo in alabastro + coppa): pezzi nella scheda "🧩 Composto da" di `articolo.html`
+  (`articoli.componenti` [{articolo_id, quantita}]; Supabase: `database/40-montaggio.sql`; ERPNext: tabella "Componente Articolo CAL" nel
+  campo Item `cal_componenti`). Dopo un carico Definitivo `proponiMontaggio` (`js/movimenti-db.js`) apre la finestra con il numero proposto
+  (massimo con i pezzi in giacenza, modificabile) → movimento tipo `montaggio` (segno +1: +articolo montato nell'anno del montaggio,
+  righe negative per i pezzi), poi "Stampa etichette dei montati". Pezzi mai venduti da soli. **Costo: da decidere con l'utente**
+  (per ora somma dei pezzi, `costoMontato`). Prova automatica su ERPNext: 8 controlli OK.
+
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`
@@ -212,3 +222,45 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   Node.js 26 installato anche sul PC di lavoro (26/11/2026, con winget): `npm install` in `frontend-angular/` (cambia package-lock.json: non salvarlo) e `npx ng build` compila senza errori.
 - Nel prototipo "Validazione" e "Record attuali" sono nascoste negli elenchi dei movimenti e in Configurazione (restano in Articoli, Categorie, Sottocategorie);
   i file `js/layout.js`, `js/elenco.js`, `js/movimenti-db.js` si caricano con `?v=…` (cambiarlo quando cambiano, se no il browser usa quelli vecchi).
+
+## Passaggio a ERPNext (deciso dall'utente il 29/11/2026)
+- Dati da Supabase a **ERPNext v16** (locale, http://localhost:8080, per ora solo prove) e prototipo JS collegato a ERPNext; Angular ignorato.
+  **Mai toccare i file core di ERPNext**: solo API REST (Custom Field, DocType personalizzati `custom=1`, impostazioni), tutto nel database.
+- La logica resta quella del prototipo (stessi riquadri, stati, inevasi, regole); cambia solo dove si salvano i dati.
+- Chiave API **solo** in `~/.config/gestionale-magazzino/erpnext.env` (fuori dal progetto), usata dagli script in `strumenti/erpnext/`
+  (`erp.py` collegamento, `fase1_configura.py` configurazione rieseguibile, `fase1_prova.py` prova del percorso). Mai nel JS delle pagine:
+  le pagine entreranno con l'utente ERPNext di ogni persona.
+- Scelte: un'unica Azienda "Apostolato Liturgico" (sigla AL, magazzini "Nome sede - AL" con `cal_sede_id`), anno di acquisto = **Batch**
+  (`ARTICOLO-ANNO`, `cal_anno_acquisto`), contabilità di magazzino automatica spenta, vendite giornaliere = Delivery Note ai clienti fissi
+  "Vendite al banco" / "Vendite e-commerce", campi personalizzati col prefisso `cal_` (`cal_stato` = stato del gestionale).
+- Mappatura: ordine a fornitore = Purchase Order; carico = Purchase Receipt; ordine di una filiale a una sede = Material Request (Material Transfer);
+  trasferimento = Stock Entry "Trasferimento a filiale" (in viaggio su "Merci in transito - AL") + "Ricezione da filiale"; pezzi non arrivati
+  = "Rientro non arrivati"; aumento/diminuzione = Stock Entry; giacenza iniziale e inventario = Stock Reconciliation; ordine/scarico cliente =
+  Sales Order / Delivery Note; inevasi cancellati = DocType "Inevaso Annullato CAL"; Attività Utenti = "Registro Attivita CAL".
+- Prova del 29/11/2026 (14 controlli OK): la Material Request conta come "ordinati" i pezzi partiti e non scende se tornano indietro, quindi
+  inevasi = ordinata − (partiti − rientrati) − annullati, calcolati dalle righe collegate; "Da ricevere" si decide con `cal_ricevuto_il`
+  (non con `per_transferred`, che resta al 75% se manca un pezzo). I movimenti di magazzino annullati non si cancellano (storico):
+  articoli/lotti/fornitori di prova restano disattivati. Prima della migrazione definitiva: pulizia delle transazioni di prova
+  (strumento standard "Transaction Deletion Record", da chiedere all'utente).
+- Fase 2 fatta il 29/11/2026 (prova): `strumenti/erpnext/fase2_migra.py` legge i CSV esportati da Supabase in `riferimenti/supabase-export/`
+  (rieseguibile, salta quello che c'è). In ERPNext: 276 fornitori, 2 clienti, 6.940 articoli, 157 righe di registro, giacenze per sede e anno
+  uguali a Supabase (SMM 11.171,1 / MC 17.766,1 / Roma per Estero 190) con i 12 lotti negativi messi a zero (deciso dall'utente il 29/11/2026; elenco in `rapporto-migrazione.txt`).
+  58 barcode su più articoli → campo `cal_barcode_condiviso` (la pistola fa scegliere); `<` `>` nei codici → `-` `+`; i 4 articoli con
+  quantità decimali sono a metri (UOM Meter), tutti gli altri a pezzi interi. Fase 3 (pagine JS, una alla volta con lista di collaudo) da fare;
+  il caricamento definitivo resta dopo l'inventario del Magazzino Centrale.
+- Fase 3 (iniziata il 29/11/2026): stesse pagine del prototipo; le funzioni comuni diventano doppie (`if (db.erpnext)`): Supabase come prima,
+  ERPNext con `prototipo/js/erpnext.js` (client, sedi ↔ magazzini, `articoliDaErp`, fornitori della sede, registro). Attivo solo da
+  http://localhost:8081 = `strumenti/erpnext/server-erpnext.py` ("portiere": pagine + /api passate a ERPNext, solo 127.0.0.1;
+  `Avvia prototipo ERPNext.bat`); online e su 8080 resta Supabase. Login con l'utente ERPNext di ognuno. Pagine collegate in
+  `PAGINE_ERPNEXT` (le altre mostrano un avviso); avanzamento in `COLLAUDO-ERPNEXT.md`. Id articolo = codice ERPNext, id fornitore = nome
+  del Supplier. Barcode: `altriBarcode` + `haBarcode()` in `dati-articoli.js` (anche la pistola in `righe-movimento.js`).
+- **Tutte le pagine collegate (29/11/2026)** con `prototipo/js/erpnext-db.js`: `creaDbErp()` fa da client Supabase sopra ERPNext
+  (`db.from(...)` con select/unioni/filtri, `db.rpc(...)`, `db.auth`), quindi le pagine non cambiano. Movimenti in "Movimento CAL" /
+  "Riga Movimento CAL" (stessi campi di movimenti / movimenti_righe, id interi), creati da `strumenti/erpnext/fase3_configura.py`
+  insieme a "Inevasi Annullati CAL", "Utente Autorizzato CAL", campi indirizzo di Supplier/Customer e le giacenze di partenza come
+  movimenti "esistenza" (`magazzino_esterno` = 1: la merce era già caricata con la fase 2). Viste giacenze (Bin) / inevasi /
+  inevasi_fornitori e funzioni salva_movimento, scala_ordine_cliente, ricevi_con_mancanti, conferma_inventario rifatte in JS con le
+  regole di Supabase. Magazzino vero: ogni movimento Definitivo/Evaso crea i suoi Stock Entry ("Carico gestionale" nel lotto
+  ARTICOLO-ANNO, "Scarico gestionale" dal lotto più vecchio, "Trasferimento in viaggio" fino a "Conferma ricevuto", poi scarico + carico
+  nell'anno di ricezione), salvati in `documenti_magazzino`; si rifanno solo se cambia l'effetto; se ERPNext rifiuta, il movimento non
+  si salva e la merce torna com'era. Ordini e preventivi non muovono merce. Prova automatica: `COLLAUDO-ERPNEXT.md`.

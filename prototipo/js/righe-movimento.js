@@ -307,7 +307,7 @@ function avviaRighe(cfg) {
       e.preventDefault();
       // Barcode stampato su più articoli: si sceglie a mano dalla lista (frecce + Invio)
       const letto = e.target.value.trim();
-      const stessoBarcode = letto ? lista.filter(a => a.barcode === letto) : [];
+      const stessoBarcode = letto ? lista.filter(a => haBarcode(a, letto)) : [];
       if (stessoBarcode.length > 1 && !e.target.dataset.sceltoBarcode) {
         e.target.dataset.sceltoBarcode = "1";
         box.innerHTML = suggerimenti(lista, suggRiga, e.target.value); box.classList.add("show"); apriSottoCampo(box, e.target);
@@ -348,7 +348,7 @@ function avviaRighe(cfg) {
       e.preventDefault();
       // Barcode stampato su più articoli (succedeva nel gestionale attuale tra sedi diverse): si sceglie a mano dalla lista
       const letto = $("addArt").value.trim();
-      const stessoBarcode = letto ? lista.filter(a => a.barcode === letto) : [];
+      const stessoBarcode = letto ? lista.filter(a => haBarcode(a, letto)) : [];
       if (stessoBarcode.length > 1 && !e.target.dataset.sceltoBarcode) {
         e.target.dataset.sceltoBarcode = "1";
         mostraSugg();

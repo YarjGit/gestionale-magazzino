@@ -114,6 +114,11 @@ Per vederlo: avviare `prototipo/server.ps1` e aprire http://localhost:8080/
 
 - Collegamento del magazzino all'e-commerce (Setup → Utenti Sito e sincronizzazione giacenze)
 - Menu Laboratori (per ora non serve, da rivedere)
+- **Montaggio – FATTO il 29/11/2026** (risposte dell'utente): dopo un carico Definitivo che porta dei pezzi si apre la finestra
+  "Montaggio" con il numero già proposto (tutti i montabili con i pezzi in giacenza), che si può abbassare; i pezzi **non si vendono
+  mai da soli**; l'articolo montato entra nell'**anno del montaggio**; **costo: ancora da decidere** (per ora somma dei pezzi, provvisorio).
+  Pezzi nella scheda "🧩 Composto da" dell'articolo. Da fare: scheda per montare/annullare a mano senza carico, costo definitivo.
+  Note dell'idea originale (27/11/2026):
 - **Montaggio di prodotti dai pezzi dei laboratori** (idea approvata dall'utente il 27/11/2026, da fare dopo il collaudo di quello che c'è):
   es. il Magazzino Centrale ordina al laboratorio dell'alabastro un nodo in alabastro e una coppa in metallo, li monta a mano e ne esce un calice
   con il suo codice. Non in automatico all'arrivo dell'ordine (i pezzi arrivati non sono ancora montati, rotture, pezzi venduti da soli):

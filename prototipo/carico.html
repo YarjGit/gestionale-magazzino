@@ -43,7 +43,7 @@
 
 
 <script src="js/sedi.js"></script>
-<script src="js/layout.js?v=20261126b"></script>
+<script src="js/layout.js?v=20261129d"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js"></script>
 <script src="js/elenco.js?v=20261126b"></script>
@@ -51,7 +51,7 @@
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
 <script src="js/dati-carichi.js"></script>
-<script src="js/movimenti-db.js?v=20261127c"></script>
+<script src="js/movimenti-db.js?v=20261129e"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script type="module">
   // "module": permette di aspettare il database (await) prima di disegnare un carico salvato
@@ -406,7 +406,7 @@
       $("btnCollega").disabled = true;
       if (i === "") { $("colOrdine").innerHTML = '<option value="">— prima scegli il fornitore —</option>'; $("colOrdine").disabled = true; return; }
       $("colOrdine").innerHTML = '<option value="">Cerco gli ordini aperti…</option>';
-      const db = /^[0-9a-f-]{36}$/i.test(i) ? await dbPronto : null;
+      const db = idDb(i) ? await dbPronto : null;
       const ordini = db
         ? await ordiniDaCaricareDb(db, i, ID_SEDI_DB[sedeLavoro]).catch(err => { avviso("Errore nel leggere gli ordini: " + err.message); return []; })
         : ORDINI_APERTI.filter(o => String(o.cp) === String(i)).map(o => ({ prot: o.prot, data: o.data,
@@ -681,7 +681,7 @@
     const fornId = $("selFornitore").value;
     let forn = null, unita = new Map();
     if (db) {
-      if (/^[0-9a-f-]{36}$/i.test(fornId)) forn = (await db.from("fornitori").select("*").eq("id", fornId).maybeSingle()).data;
+      if (idDb(fornId)) forn = (await db.from("fornitori").select("*").eq("id", fornId).maybeSingle()).data;
       const ids = righe.map(r => r.articolo.id).filter(Boolean);
       if (ids.length) {
         const { data } = await db.from("articoli").select("id, unita_misura").in("id", ids);
@@ -763,7 +763,7 @@
     const db = await dbPronto;
     if (!db) { avviso("Per salvare serve l'accesso al database"); return; }
     const fornitoreId = $("selFornitore").value;
-    if (!/^[0-9a-f-]{36}$/i.test(fornitoreId)) { avviso("I fornitori veri non sono ancora arrivati dal database: aspetta un attimo e riprova"); return; }
+    if (!idDb(fornitoreId)) { avviso("I fornitori veri non sono ancora arrivati dal database: aspetta un attimo e riprova"); return; }
     const righe = RIGHE.filter(r => r.qta > 0);
     if (righe.some(r => !r.articolo.id)) { avviso("Ci sono articoli di esempio: ricarica la pagina per usare quelli del database"); return; }
     const testo = id => $(id).value.trim() || null;
@@ -805,6 +805,11 @@
       }
       avviso(mov.stato === "Definitivo" ? `Carico salvato: ${righe.reduce((s, r) => s + r.qta, 0)} pezzi caricati in giacenza`
         : `Carico salvato come ${mov.stato.toLowerCase()}: la giacenza non cambia finché non è definitivo`);
+      // Pezzi di articoli da montare (es. nodi e coppe → calici): si propone il montaggio prima di andare avanti
+      if (mov.stato === "Definitivo") {
+        document.body.classList.remove("in-modifica");   // il carico è salvato: uscendo il browser non deve chiedere conferma
+        if (await proponiMontaggio(db, mov.sede_id, righe.map(r => ({ articolo_id: r.articolo.id, quantita: r.qta })), nuovoId)) return;
+      }
       setTimeout(() => location.replace(chiudi ? "carichi-fornitori.html" : `carico.html?db=${nuovoId}`), 900);
     } catch (err) {
       avviso("Errore nel salvare il carico: " + err.message);

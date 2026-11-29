@@ -93,7 +93,7 @@
 <main class="content" id="contenuto"></main>
 
 <script src="js/sedi.js"></script>
-<script src="js/layout.js?v=20261126b"></script>
+<script src="js/layout.js?v=20261129d"></script>
 <script src="js/elenco.js?v=20261126b"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
@@ -138,7 +138,7 @@
       categoria: (CATEGORIE.find(c => c.cod === a.codice[0]) || CATEGORIE[0]).cod, sottocategoria: "",
       scaffale: "", varianti: false, listinoExcel: false,
       costoLordo: cent(a.costo), sconto: 0, confezione: 0, imballaggio: 0, accessorie: 0, ricarico, iva,
-      arrotondamento: 0, scorta: a.scorta || 0, annoListino: a.anno || "", annoPrezzo: "", giac: a.giac ?? 0, id: a.id, annotazioni: "", materiali: []
+      arrotondamento: 0, scorta: a.scorta || 0, annoListino: a.anno || "", annoPrezzo: "", giac: a.giac ?? 0, id: a.id, annotazioni: "", materiali: [], componenti: []
     };
   }
 
@@ -193,6 +193,7 @@
         <!-- articolo nuovo: solo Dettagli e Materiali (giacenze, movimenti e storico arrivano dopo il salvataggio) -->
         <button class="scheda-tab active" data-t="dettagli">📄 Dettagli</button>
         <button class="scheda-tab" data-t="materiali">🧵 Materiali</button>
+        <button class="scheda-tab" data-t="componenti">🧩 Composto da</button>
         <button class="scheda-tab" data-t="giacenza" ${nuovo ? "hidden" : ""}>📦 Giacenza</button>
         <button class="scheda-tab" data-t="altre" ${nuovo ? "hidden" : ""}>🏬 Giacenza altre sedi</button>
         <button class="scheda-tab" data-t="movimenti" ${nuovo ? "hidden" : ""}>🔁 Movimenti</button>
@@ -265,6 +266,22 @@
         </table></div>
         <datalist id="elencoFornMat"></datalist>
         <button class="btn btn-light solo-mod" id="aggMat" style="margin-top:10px">＋ Aggiungi materiale</button>
+      </div>
+
+      <!-- COMPOSTO DA: pezzi da montare (es. calice = nodo in alabastro + coppa) -->
+      <div class="pannello-tab" id="tab-componenti" hidden>
+        <div class="nota-viola">🧩 Se questo articolo si ottiene <b>montando altri articoli</b> (es. calice = nodo in alabastro + coppa), scrivi qui i pezzi
+          e quanti ne servono per farne uno. Quando un carico Definitivo porta questi pezzi, il gestionale propone di <b>montarli</b>:
+          i pezzi escono dalla giacenza ed entrano gli articoli montati, con l'anno del montaggio.</div>
+        <div class="table-wrap"><table class="tab-materiali">
+          <thead><tr><th>Pezzo</th><th class="num" style="width:14%">Per 1 pezzo</th><th class="num" style="width:14%">Costo pezzo</th><th class="num" style="width:14%">Totale</th><th class="solo-mod" style="width:40px"></th></tr></thead>
+          <tbody id="righeComp"></tbody>
+          <tfoot><tr><td colspan="3">Costo dai pezzi <small style="font-weight:500;color:var(--muted)">(provvisorio: il calcolo del costo è ancora da decidere)</small></td>
+            <td class="num" id="totComp">0,00</td><td class="solo-mod"></td></tr></tfoot>
+        </table></div>
+        <div class="solo-mod" style="margin-top:10px;max-width:460px">
+          <input class="in-mat" id="cercaComp" placeholder="＋ Scrivi o spara il codice del pezzo e premi Invio" autocomplete="off">
+        </div>
       </div>
 
       <!-- GIACENZA -->
@@ -351,6 +368,53 @@
     campi[campi.length - 1].focus();
   };
   disegnaMateriali();
+
+  // ---------- Composto da: pezzi da montare (articoli veri), salvati con l'articolo (articoli.componenti) ----------
+  function disegnaComponenti() {
+    const mod = document.body.classList.contains("in-modifica");
+    const lista = art.componenti;
+    $("righeComp").innerHTML = lista.length ? lista.map((c, i) => `<tr>
+        <td><span class="codice">${esc(c.codice || c.articolo_id)}</span> ${esc(c.descr || "")}</td>
+        <td class="num">${mod ? `<input class="in-mat" data-comp="${i}" value="${numIt(c.quantita)}" style="text-align:right">` : numIt(c.quantita)}</td>
+        <td class="num">${numero(+c.costo || 0)}</td>
+        <td class="num">${numero((+c.costo || 0) * (+c.quantita || 0))}</td>
+        <td class="solo-mod"><button class="btn-riga cestino" data-togli-comp="${i}" title="Togli il pezzo">🗑</button></td>
+      </tr>`).join("")
+      : `<tr><td colspan="5"><div class="vuoto"><b>Non è un articolo montato</b><span>${mod ? "Scrivi o spara qui sotto il codice di un pezzo (es. il nodo, poi la coppa)." : "Per indicare i pezzi premi Modifica."}</span></div></td></tr>`;
+    $("totComp").textContent = numero(lista.reduce((t, c) => t + (+c.costo || 0) * (+c.quantita || 0), 0));
+  }
+  $("righeComp").addEventListener("change", e => {
+    const el = e.target.closest("[data-comp]");
+    if (!el) return;
+    art.componenti[+el.dataset.comp].quantita = Math.max(0.01, +el.value.replace(/\./g, "").replace(",", ".") || 1);
+    disegnaComponenti();
+  });
+  $("righeComp").addEventListener("click", e => {
+    const b = e.target.closest("[data-togli-comp]");
+    if (!b) return;
+    art.componenti.splice(+b.dataset.togliComp, 1);
+    disegnaComponenti();
+  });
+  // Codice o barcode del pezzo (anche con la pistola) + Invio
+  $("cercaComp").addEventListener("keydown", async e => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const t = e.target.value.trim();
+    if (!t) return;
+    const db = await dbPronto;
+    if (!db) { avviso("Serve l'accesso al database"); return; }
+    let { data } = await db.from("articoli").select("id, codice, descrizione, costo_netto, barcode, attivo").eq("codice", t);
+    if (!data || !data.length) ({ data } = await db.from("articoli").select("id, codice, descrizione, costo_netto, barcode, attivo").eq("barcode", t));
+    const pezzo = (data || []).find(x => x.attivo !== false);
+    if (!pezzo) { avviso(`Nessun articolo con codice o barcode "${t}"`, true); return; }
+    if (pezzo.id === art.id) { avviso("Un articolo non può essere un pezzo di se stesso", true); return; }
+    const gia = art.componenti.find(c => c.articolo_id === pezzo.id);
+    if (gia) gia.quantita = +gia.quantita + 1;
+    else art.componenti.push({ articolo_id: pezzo.id, codice: pezzo.codice, descr: pezzo.descrizione, costo: +pezzo.costo_netto || 0, quantita: 1 });
+    e.target.value = "";
+    disegnaComponenti();
+  });
+  disegnaComponenti();
 
   // ---------- Schede ----------
   $("schede").onclick = e => {
@@ -442,9 +506,10 @@
     ["btnAnnulla", "btnSalva", "btnSalvaChiudi"].forEach(id => $(id).hidden = !modifica);
     $("bannerModifica").hidden = !modifica || nuovo;
     disegnaMateriali();
+    disegnaComponenti();
   }
   $("btnModifica").onclick = () => {
-    primaArt = { ...art, materiali: JSON.parse(JSON.stringify(art.materiali)) };
+    primaArt = { ...art, materiali: JSON.parse(JSON.stringify(art.materiali)), componenti: JSON.parse(JSON.stringify(art.componenti)) };
     primaCampi = [...document.querySelectorAll(".mod")].map(el => el.type === "checkbox" || el.type === "radio" ? el.checked : el.value);
     modalita(true);
   };
@@ -467,7 +532,7 @@
     const db = await dbPronto;
     if (!db) { avviso("Per salvare serve l'accesso al database"); return; }
     if (!nuovo && !art.id) { avviso("Questo è un articolo di esempio: le modifiche non si salvano"); modalita(false); return; }
-    const uuid = v => /^[0-9a-f-]{36}$/i.test(v) ? v : null;
+    const uuid = v => idDb(v) ? v : null;
     const scelto = nome => (document.querySelector(`input[name="${nome}"]:checked`) || {}).value || null;
     const testo = id => $(id).value.trim() || null;
     const c = calcola(art);
@@ -485,7 +550,8 @@
       categoria: art.categoria || null, sottocategoria: art.sottocategoria || null,
       scaffale: testo("fScaffale"), annotazioni: testo("fAnnotazioni"), ricarico: art.ricarico,
       spese_confezione: art.confezione, spese_imballaggio: art.imballaggio, spese_accessorie: art.accessorie, arrotondamento: art.arrotondamento,
-      materiali: art.materiali.filter(m => m.materiale || m.fornitore || m.info || m.costo)
+      materiali: art.materiali.filter(m => m.materiale || m.fornitore || m.info || m.costo),
+      componenti: art.componenti.map(c => ({ articolo_id: c.articolo_id, quantita: +c.quantita || 1 }))
     };
     // il fornitore scritto a mano non è più "dedotto"
     if (dati.fornitore_id !== (primaArt && primaArt.forn1)) dati.fornitore_dedotto = false;
@@ -522,7 +588,7 @@
       avviso(`Articolo ${dati.codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
       setTimeout(() => location.replace(chiudi ? "articoli.html" : `articolo.html?cod=${encodeURIComponent(dati.codice)}`), 900);
     } catch (err) {
-      avviso(err.code === "PGRST204" || err.code === "42703" ? (/materiali/.test(err.message) ? "Prima va eseguito su Supabase il file database/30-materiali-articoli.sql" : "Prima va eseguito su Supabase il file database/18-anagrafica-articoli.sql")
+      avviso(err.code === "PGRST204" || err.code === "42703" ? (/componenti/.test(err.message) ? "Prima va eseguito su Supabase il file database/40-montaggio.sql" : /materiali/.test(err.message) ? "Prima va eseguito su Supabase il file database/30-materiali-articoli.sql" : "Prima va eseguito su Supabase il file database/18-anagrafica-articoli.sql")
         : err.code === "23505" ? `Esiste già un articolo con il codice ${dati.codice}` : "Errore nel salvare l'articolo: " + err.message);
       pulsanti.forEach(b => b.disabled = false);
     }
@@ -722,6 +788,11 @@
     nuovoArt.scaffale = a.scaffale || "";
     nuovoArt.annotazioni = a.annotazioni || "";
     nuovoArt.materiali = Array.isArray(a.materiali) ? a.materiali : [];
+    // pezzi da montare: codice, descrizione e costo letti dagli articoli
+    const comp = Array.isArray(a.componenti) ? a.componenti : [];
+    const { data: pezzi } = comp.length ? await db.from("articoli").select("id, codice, descrizione, costo_netto").in("id", comp.map(c => c.articolo_id)) : { data: [] };
+    nuovoArt.componenti = comp.map(c => { const x = (pezzi || []).find(p => p.id === c.articolo_id) || {};
+      return { articolo_id: c.articolo_id, quantita: +c.quantita || 1, codice: x.codice || c.articolo_id, descr: x.descrizione || "", costo: +x.costo_netto || 0 }; });
     nuovoArt.confezione = +a.spese_confezione || 0;
     nuovoArt.imballaggio = +a.spese_imballaggio || 0;
     nuovoArt.accessorie = +a.spese_accessorie || 0;

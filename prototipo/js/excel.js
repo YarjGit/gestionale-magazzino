@@ -109,7 +109,7 @@ const speseDallaPagina = () => [...document.querySelectorAll(".spesa")].map(i =>
 
 // Fornitore letto dal database (null per quelli di esempio)
 async function fornitoreDb(id) {
-  const db = /^[0-9a-f-]{36}$/i.test(id || "") ? await dbPronto : null;
+  const db = idDb(id) ? await dbPronto : null;
   return db ? (await db.from("fornitori").select("*").eq("id", id).maybeSingle()).data : null;
 }
 

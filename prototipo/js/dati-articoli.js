@@ -1,12 +1,14 @@
 // Ricerca articoli comune a tutte le pagine: il testo scritto si divide in parole e
 // ogni parola deve comparire (anche a metà, in qualsiasi ordine) nel codice, nel nome o nel barcode.
 // Es. "calice avorio" trova "CALICE CERAMICA AVORIO"; "a0110" trova tutti i codici che lo contengono.
+// Barcode letto dalla pistola: quello principale o uno degli altri dell'articolo (con ERPNext un articolo può averne più d'uno)
+const haBarcode = (a, t) => !!t && (a.barcode === t || (a.altriBarcode || []).includes(t));
 const normalizza = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 function corrispondeArticolo(a, testo) {
   const parole = normalizza(testo).split(/\s+/).filter(Boolean);
   if (!parole.length) return true;
   // il testo in cui cercare si prepara una volta sola per articolo
-  if (a._ricerca === undefined) a._ricerca = normalizza(`${a.codice} ${a.descr} ${a.barcode}`);
+  if (a._ricerca === undefined) a._ricerca = normalizza(`${a.codice} ${a.descr} ${a.barcode} ${(a.altriBarcode || []).join(" ")}`);
   return parole.every(p => a._ricerca.includes(p));
 }
 
@@ -25,7 +27,7 @@ function cercaArticoli(testo, prima = () => 0, filtro = () => true) {
   const n = normalizza(t);
   const posto = a => {
     const cod = normalizza(a.codice);
-    return a.barcode === t || a.codice.toLowerCase() === t ? 0 : cod.startsWith(n) ? 1 : cod.includes(n) ? 2 : 3;
+    return haBarcode(a, t) || a.codice.toLowerCase() === t ? 0 : cod.startsWith(n) ? 1 : cod.includes(n) ? 2 : 3;
   };
   return ARTICOLI.filter(a => filtro(a) && corrispondeArticolo(a, t))
     .map(a => ({ a, p: posto(a) }))
@@ -41,6 +43,7 @@ document.addEventListener("keydown", e => {
 // Giacenze di una sede: Map articolo_id → pezzi. A pagine da 1000 (il database non ne dà di più per volta:
 // leggendo tutto insieme per molti articoli la giacenza non arrivava e compariva "—")
 async function giacenzeSedeDb(db, sedeId) {
+  if (db.erpnext) return giacenzeDaErp(sedeId);
   const giacenza = new Map();
   for (let da = 0; ; da += 1000) {
     const { data, error } = await db.from("giacenze").select("articolo_id, quantita")
@@ -57,6 +60,12 @@ const siglaSede = nome => /magazzino centrale/i.test(nome) ? "MAG. CENTRALE" : S
 // Legge tutti gli articoli dal database e li mette in ARTICOLI al posto di quelli di esempio.
 // sedeId: sede di cui mostrare la giacenza (es. "cal-smm-roma"). Restituisce quanti articoli ha letto.
 async function caricaArticoliDalDb(db, sedeId) {
+  if (db.erpnext) {   // articoli e giacenze da ERPNext (js/erpnext.js), stessa forma di sotto
+    const lista = await articoliDaErp(sedeId);
+    ARTICOLI.length = 0;
+    lista.forEach(a => ARTICOLI.push(a));
+    return ARTICOLI.length;
+  }
   const letti = [];
   for (let da = 0; ; da += 1000) {   // il database ne restituisce al massimo 1000 per volta
     const { data, error } = await db.from("articoli")
@@ -83,7 +92,15 @@ const articoloDalDb = (a, giac) => ({
 });
 
 // Id della sede di lavoro scelta in alto, come scritto nel database
-const ID_SEDI_DB = { "CAL SMM Roma": "cal-smm-roma", "Magazzino Centrale": "magazzino-centrale", "CAL Roma per Estero": "cal-roma-estero" };
+// Codice di ogni sede nel database (tabella "sedi" di Supabase, "cal_sede_id" dei magazzini di ERPNext)
+const ID_SEDI_DB = {
+  "CAL Bari": "cal-bari", "CAL Cagliari": "cal-cagliari", "CAL Centrale di Zugliano": "cal-zugliano",
+  "CAL Cinisello Balsamo": "cal-cinisello", "CAL Firenze": "cal-firenze", "CAL Milano": "cal-milano", "CAL Palermo": "cal-palermo",
+  "CAL Roma per Estero": "cal-roma-estero", "CAL Sede di Roma": "cal-sede-roma", "CAL SMM Roma": "cal-smm-roma",
+  "Magazzino Centrale": "magazzino-centrale", "Laboratorio Ceramiche": "lab-ceramiche", "Laboratori Sede Centrale": "lab-sede-centrale",
+  "Laboratorio Cinisello Balsamo": "lab-cinisello", "Laboratorio Confezione Sede Centrale": "lab-confezione",
+  "Libreria Caliendo": "libreria-caliendo", "Negozio Basilica Papale di San Paolo fuori le Mura - FLM": "negozio-flm"
+};
 
 // Articoli: usati da Articoli, scheda carico e stampa etichette.
 // Se c'è js/dati-articoli-reali.js (creato da strumenti/importa-articoli.ps1, solo su questo PC)

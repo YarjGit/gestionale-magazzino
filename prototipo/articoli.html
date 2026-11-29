@@ -226,7 +226,7 @@
 </div>
 
 <script src="js/sedi.js"></script>
-<script src="js/layout.js?v=20261126b"></script>
+<script src="js/layout.js?v=20261129d"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
@@ -432,8 +432,13 @@
     await caricaArticoliDalDb(db, ID_SEDI_DB[sede]);
     ARTICOLI.forEach(a => a.prov = sede);
     // Menu Fornitore: tutti i fornitori del database al posto dei 9 di esempio
-    const { data: forn, error } = await db.from("fornitori").select("id, codice, ragione_sociale").order("ragione_sociale");
-    if (error) throw error;
+    let forn;
+    if (db.erpnext) forn = await fornitoriDaErp();
+    else {
+      const { data, error } = await db.from("fornitori").select("id, codice, ragione_sociale").order("ragione_sociale");
+      if (error) throw error;
+      forn = data;
+    }
     $("fForn").innerHTML = `<option value="">Tutti</option>` + forn.map(f => `<option value="${f.id}" data-codice="${esc(f.codice)}" data-nome="${esc(f.ragione_sociale)}">${esc(f.ragione_sociale)} (${esc(f.codice)})</option>`).join("");
     campoForn.aggiorna();
     pagina = 1;

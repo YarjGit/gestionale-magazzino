@@ -22,9 +22,9 @@ const SEDI = [
   { nome: "Negozio Basilica Papale di San Paolo fuori le Mura - FLM", colore: null, gruppo: "Altri punti vendita" }
 ];
 
-// Sedi che oggi usano il gestionale. Le altre restano pronte ma spente:
-// per attivarne una basta aggiungerla qui.
-const SEDI_ATTIVE = ["CAL SMM Roma", "Magazzino Centrale", "CAL Roma per Estero"];
+// Sedi che usano il gestionale. Con ERPNext (pagine aperte da http://localhost:8081) tutte e 17 (deciso dall'utente
+// il 29/11/2026); con Supabase (sito online, localhost:8080) solo queste tre, come prima.
+const SEDI_ATTIVE = location.port === "8081" ? SEDI.map(s => s.nome) : ["CAL SMM Roma", "Magazzino Centrale", "CAL Roma per Estero"];
 // Sedi all'estero: i loro movimenti sono senza IVA (0%). Da completare con l'utente.
 const SEDI_ESTERE = [];
 SEDI.forEach(s => { s.attiva = SEDI_ATTIVE.includes(s.nome); s.estera = SEDI_ESTERE.includes(s.nome); });

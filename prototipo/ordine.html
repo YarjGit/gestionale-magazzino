@@ -51,7 +51,7 @@
 <main class="content" id="contenuto"></main>
 
 <script src="js/sedi.js"></script>
-<script src="js/layout.js?v=20261126b"></script>
+<script src="js/layout.js?v=20261129d"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js"></script>
 <script src="js/elenco.js?v=20261126b"></script>
@@ -61,7 +61,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-ordini.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261127c"></script>
+<script src="js/movimenti-db.js?v=20261129e"></script>
 <script type="module">
   // Scheda ordine a fornitore: ?nuovo=1 un ordine vuoto già in modifica; ?db=12 un ordine salvato nel database;
   // ?id=8783 un ordine di esempio. Il fornitore è obbligatorio; scelto il fornitore, gli articoli si aggiungono dal campo "Aggiungi articolo" (ricerca tra i suoi articoli, anche con la pistola).
@@ -479,7 +479,7 @@
     if (!nuovo && !ord.dbId) { avviso("Questo è un ordine di esempio: le modifiche non si salvano"); modalita(false); return; }
     const db = await dbPronto;
     if (!db) { avviso("Per salvare serve l'accesso al database"); return; }
-    if (!/^[0-9a-f-]{36}$/i.test(String(fornitore.id))) { avviso("I fornitori veri non sono ancora arrivati dal database: aspetta un attimo e riprova"); return; }
+    if (!idDb(fornitore.id)) { avviso("I fornitori veri non sono ancora arrivati dal database: aspetta un attimo e riprova"); return; }
     if (righe.RIGHE.some(r => !r.articolo.id)) { avviso("Ci sono articoli di esempio: ricarica la pagina per usare quelli del database"); return; }
     // Articoli già in attesa (inevasi): il gestionale avvisa e lascia decidere
     const doppi = righe.RIGHE.filter(r => inAttesa.get(r.articolo.id) && !r.oltreAttesa);
@@ -536,7 +536,7 @@
     let forn = null;
     const unita = new Map();
     if (db) {
-      if (/^[0-9a-f-]{36}$/i.test(fornitore.id)) forn = (await db.from("fornitori").select("*").eq("id", fornitore.id).maybeSingle()).data;
+      if (idDb(fornitore.id)) forn = (await db.from("fornitori").select("*").eq("id", fornitore.id).maybeSingle()).data;
       const ids = lista.map(r => r.articolo.id).filter(Boolean);
       if (ids.length) ((await db.from("articoli").select("id, unita_misura").in("id", ids)).data || []).forEach(a => unita.set(a.id, a.unita_misura));
     }

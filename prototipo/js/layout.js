@@ -391,6 +391,7 @@ function avviso(testo, errore) {
   window.dbPronto = (async () => {
     try {
       const db = await apriDb();
+      if (db.erpnext) return await entraErpnext(db);
       const { data: { session } } = await db.auth.getSession();
       if (!session) {
         location.replace("login.html");
@@ -435,7 +436,49 @@ function avviso(testo, errore) {
       document.documentElement.style.visibility = "";
     }
   })();
+
+  // Accesso con ERPNext (pagine aperte da http://localhost:8081, js/erpnext.js): utente ERPNext, niente Supabase
+  async function entraErpnext(db) {
+    const email = await db.utente();
+    if (!email) {
+      location.replace("login.html");
+      return new Promise(() => {});
+    }
+    utenteErp = email;
+    db.email = email;
+    const nome = email.split("@")[0].replace(/[._-]+/g, " ");
+    document.getElementById("utenteNome").textContent = nome;
+    document.getElementById("utenteIniziali").textContent =
+      nome.split(" ").filter(Boolean).map(p => p[0]).join("").slice(0, 2).toUpperCase() || "?";
+    user.querySelector('[data-azione="esci"]').onclick = async e => {
+      e.preventDefault();
+      await registra("Uscita");
+      await db.logout();
+      location.replace("login.html");
+    };
+    user.querySelector('[data-azione="password"]').onclick = e => {
+      e.preventDefault();
+      user.classList.remove("open");
+      avviso("Con ERPNext la password si cambia dal proprio profilo di ERPNext (in arrivo anche da qui).");
+    };
+    const pagina = document.body.dataset.page;
+    if (PAGINE_ERPNEXT && !PAGINE_ERPNEXT.includes(pagina)) {
+      contenuto.insertAdjacentHTML("afterbegin", `<div class="avviso-accesso">🔧 Questa pagina non è ancora collegata a ERPNext:
+        i dati qui sotto non sono quelli veri. Già collegate: <b>${PAGINE_ERPNEXT.join(", ")}</b> (elenco in COLLAUDO-ERPNEXT.md).</div>`);
+    }
+    return db;
+  }
 })();
+
+// Si lavora con ERPNext quando le pagine si aprono dal "portiere" di strumenti/erpnext/server-erpnext.py
+function modoErpnext() { return location.port === "8081"; }
+// Id di un record vero del database (fornitore, cliente, articolo…) e non di uno di esempio:
+// con Supabase è una sigla di 36 caratteri (uuid), con ERPNext il nome del record (quelli di esempio sono solo numeri)
+function idDb(v) {
+  const s = String(v ?? "").trim();
+  return /^[0-9a-f-]{36}$/i.test(s) || (modoErpnext() && s !== "" && !/^-?\d+$/.test(s));
+}
+var utenteErp = null;   // email dell'utente ERPNext entrato
 
 // Libreria Supabase (dal CDN) e configurazione del progetto, caricate solo quando servono.
 // Sono funzioni (non costanti) perché il blocco qui sopra le usa prima che il file sia letto tutto.
@@ -503,6 +546,11 @@ async function registra(attivita, dettagli = "", extra = {}) {
   try {
     const db = clientDb || (window.dbPronto && await window.dbPronto);
     if (!db) return;
+    if (db.erpnext) {
+      if (!utenteErp) utenteErp = await db.utente();
+      if (utenteErp) await registraErp(utenteErp, leggiSede() ? trovaSede(leggiSede()).nome : null, attivita, dettagli, dispositivo(), extra);
+      return;
+    }
     const { data: { session } } = await db.auth.getSession();
     if (!session) return;
     await db.from("registro_attivita").insert({
@@ -518,12 +566,15 @@ async function registra(attivita, dettagli = "", extra = {}) {
 // oppure null se la tabella non c'è ancora o la sede non ha ancora nessun fornitore (allora si vedono tutti).
 async function idSedeLavoroDb(db) {
   const nome = trovaSede(leggiSede()).nome;
+  if (db.erpnext) return sedeIdDaNomeErp(nome);
   const { data } = await db.from("sedi").select("id").eq("nome", nome).maybeSingle();
   return data ? data.id : null;
 }
 async function idFornitoriSedeDb(db, sedeId) {
   sedeId = sedeId || await idSedeLavoroDb(db);
   if (!sedeId) return null;
+  // Con ERPNext ogni sede vede tutti i fornitori (deciso dall'utente il 29/11/2026): null = nessun filtro
+  if (db.erpnext) return null;
   const ids = new Set();
   for (let da = 0; ; da += 1000) {
     const { data, error } = await db.from("fornitori_sedi").select("fornitore_id").eq("sede_id", sedeId).range(da, da + 999);
@@ -544,6 +595,12 @@ async function soloFornitoriSede(db, lista, tenere = []) {
 var clientDb = null;   // "var": esiste già quando il blocco qui sopra chiama apriDb()
 async function apriDb() {
   if (clientDb) return clientDb;
+  if (modoErpnext()) {
+    if (typeof ERP === "undefined") await caricaScript("js/erpnext.js?v=20261129c");
+    if (typeof creaDbErp === "undefined") await caricaScript("js/erpnext-db.js?v=20261129c");
+    clientDb = creaDbErp(null);
+    return clientDb;
+  }
   if (!window.supabase) await caricaScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
   if (typeof SUPABASE_URL === "undefined") await caricaScript("js/supabase-config.js");
   clientDb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
