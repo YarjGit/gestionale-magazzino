@@ -251,8 +251,8 @@ async function motivoNonEliminabileDb(db, mov) {
     if (e2) throw e2;
     const altri = (coll || []).filter(c => c.movimenti.id !== mov.id);
     if (altri.length) return mov.tipo.startsWith("ordine")
-      ? `una parte di questo ordine è già arrivata (movimento #${altri[0].movimenti.id}). Per eliminare l'ordine elimina prima quel movimento.`
-      : `è collegato al movimento #${altri[0].movimenti.id}: elimina prima quello.`;
+      ? `una parte di questo ordine è già arrivata (movimento #${altri[0].movimenti.id}). Prima va annullato o eliminato quel movimento.`
+      : `è collegato al movimento #${altri[0].movimenti.id}: prima va annullato o eliminato quello.`;
   }
   if (mov.tipo === "trasferimento_a_filiale" && mov.ricevuto_il && mov.stato !== "Annullato")
     return "la sede che lo riceve lo ha già confermato come ricevuto: la merce è già nella sua giacenza.";
@@ -276,18 +276,37 @@ async function motivoNonEliminabileDb(db, mov) {
   }
   return null;
 }
-async function eliminaMovimentoDb(db, mov) {
-  const motivo = await motivoNonEliminabileDb(db, mov);
-  if (motivo) throw new Error("Non si può eliminare: " + motivo);
-  // ordini da cui veniva questo movimento (per rimetterli Definitivi se dopo non resta niente di arrivato)
+// Ordini da cui viene un movimento (righe con ordine_riga_id): da leggere PRIMA di eliminarlo o annullarlo
+async function ordiniDiOrigineDb(db, mov) {
   const { data: righe } = await db.from("movimenti_righe").select("ordine_riga_id").eq("movimento_id", mov.id).not("ordine_riga_id", "is", null);
   const rigaOrd = [...new Set((righe || []).map(r => r.ordine_riga_id))];
   const { data: ordRighe } = rigaOrd.length ? await db.from("movimenti_righe").select("id, movimento_id").in("id", rigaOrd) : { data: [] };
-  const ordini = [...new Set((ordRighe || []).map(r => r.movimento_id))].filter(id => id !== mov.id);
+  return [...new Set((ordRighe || []).map(r => r.movimento_id))].filter(id => id !== mov.id);
+}
+async function eliminaMovimentoDb(db, mov) {
+  const motivo = await motivoNonEliminabileDb(db, mov);
+  if (motivo) throw new Error("Non si può eliminare: " + motivo);
+  const ordini = await ordiniDiOrigineDb(db, mov);
   const { data: tolti, error } = await db.from("movimenti").delete().eq("id", mov.id).select("id");
   if (error) throw error;
   // Supabase non dà errore se non può cancellare (permessi): in quel caso non torna nessuna riga
   if (Array.isArray(tolti) && !tolti.length) throw new Error("il database non ha cancellato il movimento (permessi o già eliminato da qualcun altro): ricarica la pagina");
+  await riapriOrdiniDb(db, ordini);
+}
+// Annullare (resta nell'elenco barrato come Annullato): stessi controlli dell'eliminazione
+async function annullaMovimentoDb(db, mov) {
+  if (mov.stato === "Annullato") throw new Error("Non si può annullare: è già annullato.");
+  const motivo = await motivoNonEliminabileDb(db, mov);
+  if (motivo) throw new Error("Non si può annullare: " + motivo);
+  const ordini = await ordiniDiOrigineDb(db, mov);
+  const { data: fatti, error } = await db.from("movimenti").update({ stato: "Annullato", modificato_il: new Date().toISOString() })
+    .eq("id", mov.id).neq("stato", "Annullato").select("id");
+  if (error) throw error;
+  if (Array.isArray(fatti) && !fatti.length) throw new Error("il database non ha annullato il movimento (permessi o già annullato da qualcun altro): ricarica la pagina");
+  await riapriOrdiniDb(db, ordini);
+}
+// Ordini Evasi che, tolto un carico o un trasferimento, non hanno più niente di arrivato: tornano Definitivi (da caricare / da preparare)
+async function riapriOrdiniDb(db, ordini) {
   for (const o of ordini) {
     const { data: suoi } = await db.from("movimenti_righe").select("id").eq("movimento_id", o);
     const ids = (suoi || []).map(r => r.id);
@@ -312,6 +331,28 @@ async function eliminaDaScheda(mov, nome, elenco) {
     avviso(nome[0].toUpperCase() + nome.slice(1) + " eliminato");
     setTimeout(() => location.href = elenco, 900);
   } catch (err) { avviso((/^Non si può/.test(err.message) ? "" : "Errore nell'eliminare: ") + err.message, true); }
+}
+
+// Voce "Annulla movimento" del menu ⋮ negli elenchi (ordini, carichi, trasferimenti): controlla, chiede conferma, annulla e ricarica
+async function annullaDaElenco(id) {
+  const db = await dbPronto;
+  try {
+    const { data: mov, error } = await db.from("movimenti").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    if (!mov) { avviso("Movimento non trovato: ricarica la pagina", true); return; }
+    if (mov.stato === "Annullato") { avviso("Questo movimento è già annullato"); return; }
+    const motivo = await motivoNonEliminabileDb(db, mov);
+    if (motivo) { avviso("Non si può annullare: " + motivo, true); return; }
+    const nome = { ordine_fornitore: "l'ordine", carico_fornitore: "il carico", trasferimento_a_filiale: "il trasferimento" }[mov.tipo] || "il movimento";
+    const definitivo = ["Definitivo", "Evaso"].includes(mov.stato);
+    const merce = mov.tipo === "trasferimento_a_filiale" && definitivo ? "\nLa merce torna nella giacenza di questa sede e gli articoli tornano negli inevasi."
+      : mov.tipo === "carico_fornitore" && definitivo ? "\nLa merce di questo carico esce dalla giacenza."
+      : mov.tipo === "ordine_fornitore" ? "\nNon sarà più da caricare né da preparare." : "";
+    if (!confirm(`Annullare ${nome} ${mov.protocollo || "#" + mov.id}?\n\nResta nell'elenco barrato come Annullato.${merce}`)) return;
+    await annullaMovimentoDb(db, mov);
+    avviso(nome[0].toUpperCase() + nome.slice(1) + " annullato");
+    setTimeout(() => location.reload(), 900);
+  } catch (err) { avviso((/^Non si può/.test(err.message) ? "" : "Errore nell'annullare: ") + err.message, true); }
 }
 
 // ---------- Inevasi dei fornitori esterni (vista inevasi_fornitori, database/39) ----------

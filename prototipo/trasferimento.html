@@ -81,11 +81,11 @@
 <script src="js/layout.js?v=20261129d"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js"></script>
-<script src="js/elenco.js?v=20261126b"></script>
+<script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261129g"></script>
+<script src="js/movimenti-db.js?v=20261129h"></script>
 <script type="module">
   // Trasferimento a filiale: la merce esce da questa sede ed entra in automatico nella giacenza della sede che riceve.
   // ?nuovo=1&ordine=12  → si prepara l'ordine #12 di una filiale: sopra gli articoli disponibili (quanto mandare),
@@ -452,10 +452,12 @@
       righe: righeSt,
       totali: [["Totale Articoli", numero(tot)], ["= Totale Complessivo", numero(tot)]],
       note: restano.length ? `Restano inevasi (da mandare più avanti): ${restano.length} articoli, ${cent(restano.reduce((s, r) => s + inevasoDi(r), 0))} pezzi.` : "",
-      nuovaScheda: true
+      nuovaScheda: !qs.get("stampa")
     }));
     registra("Stampa nota trasferimento", `${mittente} → ${ricevitore}${salvato ? ` #${mov.id}` : ordini.length ? ` ordine #${ordini.join(", #")}` : ""}`);
-    window.open("stampa-documento.html?auto=1", "_blank");
+    // dal menu ⋮ dell'elenco ("Stampa movimento", ?stampa=1) si apre nella stessa scheda: una finestra nuova il browser la bloccherebbe
+    if (qs.get("stampa")) location.href = "stampa-documento.html?auto=1";
+    else window.open("stampa-documento.html?auto=1", "_blank");
   };
 
   $("btnSalva").onclick = () => salva(false);
@@ -574,6 +576,7 @@
   $("btnEtichetteTr").hidden = !ricevente || !spedito;
   $("btnConferma").hidden = !daRicevere;
   disegna();
+  if (salvato && qs.get("stampa")) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]stampa=1/, ""));   // tornando indietro non ristampa $("btnStampa").click(); }   // "Stampa movimento" dal menu ⋮ dell'elenco
   if (!salvato && !daOrdine) apriRigaNuova();   // trasferimento a mano: riga di ricerca già pronta per la pistola
 
   // Ricerca e pistola sugli articoli del database (giacenza di questa sede)

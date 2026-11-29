@@ -55,14 +55,14 @@
 <script src="js/layout.js?v=20261129d"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js"></script>
-<script src="js/elenco.js?v=20261126b"></script>
+<script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-ordini.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261129g"></script>
+<script src="js/movimenti-db.js?v=20261129h"></script>
 <script type="module">
   // Scheda ordine a fornitore: ?nuovo=1 un ordine vuoto già in modifica; ?db=12 un ordine salvato nel database;
   // ?id=8783 un ordine di esempio. Il fornitore è obbligatorio; scelto il fornitore, gli articoli si aggiungono dal campo "Aggiungi articolo" (ricerca tra i suoi articoli, anche con la pistola).
@@ -468,6 +468,9 @@
     fornitorePrima = fornitore;
     modalita(true);
   };
+  // Aperto dal menu ⋮ dell'elenco: "Modifica" (?modifica=1) parte già in modifica, "Stampa movimento" (?stampa=1) stampa subito
+  if (ord && ord.dbId && qs.get("modifica") && !$("btnModifica").hidden) $("btnModifica").click();
+  if (ord && ord.dbId && qs.get("stampa")) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]stampa=1/, ""));   // tornando indietro non ristampa setTimeout(() => stampaOrdine(), 0); }
   $("btnAnnulla").onclick = () => {
     if (nuovo) {
       if (!righe.RIGHE.length || confirm("Uscire senza salvare il nuovo ordine?")) location.href = "ordini-fornitori.html";

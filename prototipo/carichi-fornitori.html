@@ -16,11 +16,11 @@
 
 <script src="js/sedi.js"></script>
 <script src="js/layout.js?v=20261129d"></script>
-<script src="js/elenco.js?v=20261126b"></script>
+<script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261129g"></script>
+<script src="js/movimenti-db.js?v=20261129h"></script>
 <script>
   const elenco = avviaElenco({
     titolo: "Carichi da Fornitori",
@@ -32,6 +32,7 @@
     statiBarrati: ["Annullato"],
     statiValidazione: ["Provvisorio"],
     controparte: { filtro: "Fornitore", elenco: FORNITORI },
+    azioniRiga: ["Modifica", "Stampa movimento"],   // + "Annulla movimento" (chiesto dall'utente il 29/11/2026)
     colonne: [
       COL.numero(),
       COL.stato(),

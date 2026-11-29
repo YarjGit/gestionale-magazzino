@@ -399,11 +399,20 @@ function avviaElenco(cfg) {
     rowMenu.style.top = Math.min(box.bottom + 4, innerHeight - rowMenu.offsetHeight - 8) + "px";
     rowMenu.style.left = Math.min(box.left, innerWidth - rowMenu.offsetWidth - 8) + "px";
   };
+  // Voci comuni per i movimenti del database (riga con url "scheda.html?db=N"): Modifica apre la scheda in modifica,
+  // Stampa movimento apre la scheda e stampa, Annulla movimento lo annulla dopo i controlli (annullaDaElenco in movimenti-db.js)
+  function azioneMovimentoDb(az, r) {
+    if (!r || !r.url || !/[?&]db=\d+/.test(r.url)) return false;
+    if (az === "Modifica") { location.href = r.url + "&modifica=1"; return true; }
+    if (az === "Stampa movimento") { location.href = r.url + "&stampa=1"; return true; }
+    if (az === "Annulla" && typeof annullaDaElenco === "function") { annullaDaElenco(+r.url.match(/[?&]db=(\d+)/)[1]); return true; }
+    return false;
+  }
   rowMenu.onclick = e => {
     const b = e.target.closest("button");
     const r = cfg.dati.find(x => String(x.chiave || x.id) === String(rigaMenu));
     // cfg.azione(az, riga): la pagina gestisce la voce (restituisce false se non la gestisce)
-    if (b && !(cfg.azione && r && cfg.azione(b.dataset.az, r) !== false)) avviso(`${b.dataset.az} #${rigaMenu}: da definire insieme`);
+    if (b && !(cfg.azione && r && cfg.azione(b.dataset.az, r) !== false) && !azioneMovimentoDb(b.dataset.az, r)) avviso(`${b.dataset.az} #${rigaMenu}: da definire insieme`);
     rowMenu.classList.remove("show");
   };
   document.addEventListener("click", () => { rowMenu.classList.remove("show"); $("colonneWrap").classList.remove("open"); });

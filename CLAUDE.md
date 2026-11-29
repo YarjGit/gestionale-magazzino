@@ -58,6 +58,8 @@ L'utente parla italiano e non è un programmatore: rispondere in italiano, sempl
   il movimento sparisce del tutto (resta "Movimento eliminato" in Attività Utenti). Bloccato se altri movimenti sono collegati alle sue righe
   (ordine già arrivato), se il trasferimento è già ricevuto (o chi lo apre è chi riceve), se togliere il carico porta la giacenza sotto zero.
   Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro. "Annulla" resta per chi vuole tenerlo nello storico. Da fare: Angular.
+  Menu ⋮ delle righe in Ordini a Fornitori, Carichi da Fornitori, Trasferimenti a Filiali (29/11/2026): solo **Modifica** (scheda con `&modifica=1`),
+  **Stampa movimento** (`&stampa=1`, stampa subito) e **Annulla movimento** (`annullaDaElenco` / `annullaMovimentoDb`: stessi controlli di Elimina, resta barrato).
 - **Cambio sede con una pagina aperta**: la pagina si ricarica con la sede nuova (prima un movimento aperto restava sulla sede vecchia); se si sta modificando, chiede conferma.
 - **Ordini → carichi**: in Carichi da Fornitori il riquadro "Ordini a fornitori da caricare" (ordini aperti, esclusi quelli a una sede) apre `carico.html?nuovo=1&ordine=N`:
   fornitore e ordine già collegati, Spedita = quanto manca, poi − / +, sconto per riga e ✕. "Nuovo carico" resta per i carichi senza ordine.
