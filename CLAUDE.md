@@ -142,7 +142,7 @@ L'utente parla italiano e non è un programmatore: rispondere in italiano, sempl
 
 - **Montaggio** (29/11/2026, es. calice = nodo in alabastro + coppa): pezzi nella scheda "🧩 Composto da" di `articolo.html`
   (`articoli.componenti` [{articolo_id, quantita}]; Supabase: `database/40-montaggio.sql`; ERPNext: tabella "Componente Articolo CAL" nel
-  campo Item `cal_componenti`). Dopo un carico Definitivo `proponiMontaggio` (`js/movimenti-db.js`) apre la finestra con il numero proposto
+  campo Item `cal_componenti`). Dopo un carico Definitivo (e dal 29/11/2026 anche dopo un aumento giacenza Definitivo, `aumento.html`) `proponiMontaggio` (`js/movimenti-db.js`) apre la finestra con il numero proposto
   (massimo con i pezzi in giacenza, modificabile) → movimento tipo `montaggio` (segno +1: +articolo montato nell'anno del montaggio,
   righe negative per i pezzi), poi "Stampa etichette dei montati". Pezzi mai venduti da soli. **Costo: da decidere con l'utente**
   (per ora somma dei pezzi, `costoMontato`). Prova automatica su ERPNext: 8 controlli OK.

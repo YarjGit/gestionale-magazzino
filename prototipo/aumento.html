@@ -56,7 +56,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-aumenti.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261129h"></script>
+<script src="js/movimenti-db.js?v=20261129i"></script>
 <script type="module">
   // Aumento giacenza: merce che entra nella sede senza un fornitore (ritrovata all'inventario, arrivata da altri
   // centri o da sedi chiuse, donata). Si indicano i prezzi di acquisto e l'anno di acquisto (si stampa sulle etichette).
@@ -314,6 +314,11 @@
       })), mov.id);
       avviso(dati.stato === "Definitivo" ? `Aumento salvato: ${righe.pezzi()} pezzi entrati nella giacenza di ${sedeLavoro} (anno ${anno()})`
         : "Aumento salvato come provvisorio: la giacenza non cambia finché non è definitivo");
+      // Pezzi di articoli da montare (es. nodo + coppa → calice): come dopo un carico, si propone il montaggio
+      if (dati.stato === "Definitivo") {
+        document.body.classList.remove("in-modifica");   // l'aumento è salvato: uscendo il browser non deve chiedere conferma
+        if (await proponiMontaggio(db, dati.sede_id, lista.map(r => ({ articolo_id: r.articolo.id, quantita: r.sped })), id, "aumento")) return;
+      }
       setTimeout(() => location.replace(chiudi ? ELENCO : `aumento.html?db=${id}`), 900);
     } catch (err) {
       // colonne motivo / anno_acquisto mancanti: va eseguito il file SQL 16

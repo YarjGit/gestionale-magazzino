@@ -533,7 +533,7 @@ async function montaggiPossibiliDb(db, sedeId, righeCarico) {
 // Costo dell'articolo montato: per ora la somma dei pezzi (il calcolo del costo è ancora da decidere con l'utente)
 const costoMontato = voce => Math.round(voce.componenti.reduce((s, c) => s + (+c.articolo.costo_netto || 0) * c.q, 0) * 100) / 100;
 // Salva il montaggio: +articoli montati (anno del montaggio), −pezzi. voci: [{ voce, n }]. Restituisce l'id del movimento.
-async function salvaMontaggioDb(db, sedeId, voci, caricoId) {
+async function salvaMontaggioDb(db, sedeId, voci, caricoId, origine = "carico") {
   const oggi = new Date().toISOString().slice(0, 10), anno = new Date().getFullYear();
   const righe = [];
   voci.filter(x => x.n > 0).forEach(({ voce, n }) => {
@@ -542,10 +542,11 @@ async function salvaMontaggioDb(db, sedeId, voci, caricoId) {
   });
   if (!righe.length) return null;
   return salvaMovimentoDb(db, { tipo: "montaggio", stato: "Definitivo", sede_id: sedeId, data_movimento: oggi, anno_acquisto: anno,
-    ordine_collegato_id: caricoId || null, causale: caricoId ? `Montaggio dal carico #${caricoId}` : "Montaggio", spese: 0 }, righe);
+    ordine_collegato_id: caricoId || null, causale: caricoId ? `Montaggio da${origine === "aumento" ? "ll'aumento giacenza" : "l carico"} #${caricoId}` : "Montaggio", spese: 0 }, righe);
 }
 // Finestra "Montaggio" dopo un carico Definitivo. Si risolve quando l'utente ha finito; restituisce true se ha aperto le etichette.
-async function proponiMontaggio(db, sedeId, righeCarico, caricoId) {
+// origine: "carico" (carico da fornitore) o "aumento" (aumento giacenza, dal 29/11/2026)
+async function proponiMontaggio(db, sedeId, righeCarico, caricoId, origine = "carico") {
   let possibili;
   try { possibili = (await montaggiPossibiliDb(db, sedeId, righeCarico)).filter(v => v.massimo > 0); }
   catch (err) { avviso("Non sono riuscito a controllare gli articoli da montare: " + err.message, true); return false; }
@@ -582,7 +583,7 @@ async function proponiMontaggio(db, sedeId, righeCarico, caricoId) {
       if (!voci.some(x => x.n > 0)) { fin.remove(); fatto(false); return; }
       b.disabled = true;
       try {
-        const id = await salvaMontaggioDb(db, sedeId, voci, caricoId);
+        const id = await salvaMontaggioDb(db, sedeId, voci, caricoId, origine);
         registra("Montaggio", voci.filter(x => x.n).map(x => `${x.n} × ${x.voce.prodotto.codice}`).join(", ") + ` (movimento #${id})`);
         // etichette degli articoli montati (anno del montaggio, costo cifrato = costo dai pezzi)
         sessionStorage.setItem("etichette", JSON.stringify({ titolo: `Montaggio #${id}`, ritorno: location.pathname.split("/").pop() + location.search,
