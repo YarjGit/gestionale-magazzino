@@ -545,6 +545,19 @@ async function salvaMontaggioDb(db, sedeId, voci, caricoId, origine = "carico") 
     ordine_collegato_id: caricoId || null, causale: caricoId ? `Montaggio da${origine === "aumento" ? "ll'aumento giacenza" : "l carico"} #${caricoId}` : "Montaggio", spese: 0 }, righe);
 }
 // Finestra "Montaggio" dopo un carico Definitivo. Si risolve quando l'utente ha finito; restituisce true se ha aperto le etichette.
+// Tasto "🧩 Monta" nella scheda di un carico o aumento già salvato e Definitivo: compare solo se con i suoi pezzi
+// (e quelli in giacenza) si può montare almeno un articolo composto; apre la stessa finestra del salvataggio.
+async function tastoMontaggio(movDb, origine) {
+  const b = document.getElementById("btnMonta");
+  if (!b || !movDb || movDb.stato !== "Definitivo") return;
+  const db = await dbPronto;
+  const righe = movDb.righe.map(r => ({ articolo_id: r.articolo.id, quantita: +r.quantita }));
+  try { if (!(await montaggiPossibiliDb(db, movDb.sede_id, righe)).some(v => v.massimo > 0)) return; } catch (e) { return; }
+  if (document.body.classList.contains("in-modifica")) return;
+  b.hidden = false;
+  // chiusa la finestra si ricarica la pagina (giacenze aggiornate); true = sta già andando alle etichette
+  b.onclick = async () => { b.disabled = true; if (!(await proponiMontaggio(db, movDb.sede_id, righe, movDb.id, origine))) location.reload(); };
+}
 // origine: "carico" (carico da fornitore) o "aumento" (aumento giacenza, dal 29/11/2026)
 async function proponiMontaggio(db, sedeId, righeCarico, caricoId, origine = "carico") {
   let possibili;

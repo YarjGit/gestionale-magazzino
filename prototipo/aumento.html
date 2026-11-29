@@ -37,6 +37,7 @@
   <button class="btn btn-light" id="btnEtichette">🏷️ Etichette movimento</button>
   <button class="btn btn-light" id="btnExcel">📤 Excel</button>
   <button class="btn btn-light" id="btnChiudi">✕ Chiudi</button>
+  <button class="btn btn-light" id="btnMonta" hidden title="Monta gli articoli composti con i pezzi in giacenza">🧩 Monta</button>
   <button class="btn btn-verde" id="btnModifica">✎ Modifica</button>
   <button class="btn btn-light" id="btnAnnulla" hidden>✕ Annulla</button>
   <button class="btn btn-primary" id="btnSalva" hidden>💾 Salva</button>
@@ -56,7 +57,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-aumenti.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261129i"></script>
+<script src="js/movimenti-db.js?v=20261129j"></script>
 <script type="module">
   // Aumento giacenza: merce che entra nella sede senza un fornitore (ritrovata all'inventario, arrivata da altri
   // centri o da sedi chiuse, donata). Si indicano i prezzi di acquisto e l'anno di acquisto (si stampa sulle etichette).
@@ -337,6 +338,7 @@
   else if (esempio) righe.carica(righeCarico(esempio).map(r => ({ qta: r.qta, prezzo: r.prezzo, articolo: r.articolo })));
   ricalcola();
   modalita(nuovo);
+  if (movDb) { tastoMontaggio(movDb, "aumento"); $("btnModifica").addEventListener("click", () => $("btnMonta").hidden = true); }
 
   // Dopo l'accesso la ricerca articoli (e la pistola) usa gli articoli del database, con la giacenza della sede
   dbPronto.then(db => db && caricaArticoliDalDb(db, ID_SEDI_DB[sedeLavoro]))
