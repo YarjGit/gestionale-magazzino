@@ -284,8 +284,10 @@ async function eliminaMovimentoDb(db, mov) {
   const rigaOrd = [...new Set((righe || []).map(r => r.ordine_riga_id))];
   const { data: ordRighe } = rigaOrd.length ? await db.from("movimenti_righe").select("id, movimento_id").in("id", rigaOrd) : { data: [] };
   const ordini = [...new Set((ordRighe || []).map(r => r.movimento_id))].filter(id => id !== mov.id);
-  const { error } = await db.from("movimenti").delete().eq("id", mov.id);
+  const { data: tolti, error } = await db.from("movimenti").delete().eq("id", mov.id).select("id");
   if (error) throw error;
+  // Supabase non dà errore se non può cancellare (permessi): in quel caso non torna nessuna riga
+  if (Array.isArray(tolti) && !tolti.length) throw new Error("il database non ha cancellato il movimento (permessi o già eliminato da qualcun altro): ricarica la pagina");
   for (const o of ordini) {
     const { data: suoi } = await db.from("movimenti_righe").select("id").eq("movimento_id", o);
     const ids = (suoi || []).map(r => r.id);
