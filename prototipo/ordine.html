@@ -41,6 +41,7 @@
   </div>
   <button class="btn btn-light" id="btnExcel">📤 Excel</button>
   <button class="btn btn-light" id="btnChiudi">✕ Chiudi</button>
+  <button class="btn btn-light" id="btnElimina" hidden style="color:var(--ko)" title="Cancella del tutto questo movimento (resta solo in Attività Utenti)">🗑️ Elimina</button>
   <button class="btn btn-light" id="btnAnnullaOrdine" hidden style="color:var(--ko)" title="L'ordine diventa Annullato: resta nell'elenco ma non è più da caricare o da preparare">⛔ Annulla ordine</button>
   <button class="btn btn-verde" id="btnModifica">✎ Modifica</button>
   <button class="btn btn-light" id="btnAnnulla" hidden>✕ Annulla</button>
@@ -61,7 +62,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-ordini.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261129e"></script>
+<script src="js/movimenti-db.js?v=20261129f"></script>
 <script type="module">
   // Scheda ordine a fornitore: ?nuovo=1 un ordine vuoto già in modifica; ?db=12 un ordine salvato nel database;
   // ?id=8783 un ordine di esempio. Il fornitore è obbligatorio; scelto il fornitore, gli articoli si aggiungono dal campo "Aggiungi articolo" (ricerca tra i suoi articoli, anche con la pistola).
@@ -434,6 +435,11 @@
   // ---------- Annulla ordine (deciso con l'utente): si annulla, non si cancella (resta barrato in "Annullati" e in Attività Utenti) ----------
   // Solo un ordine salvato, Provvisorio o Definitivo, e solo se non è arrivato niente: nessun carico o trasferimento collegato.
   // Annullato, sparisce da "Ordini a fornitori da caricare" (Carichi) e dagli ordini da preparare del Magazzino Centrale.
+  if (ord && ord.dbId) {   // 🗑️ Elimina (29/11/2026): sparisce del tutto, solo se non è arrivato niente (controlli in eliminaMovimentoDb)
+    pulsantiLettura.push("btnElimina");
+    $("btnElimina").hidden = false;
+    $("btnElimina").onclick = () => eliminaDaScheda(movDb, `l'ordine ${ord.prot || "#" + ord.dbId}`, "ordini-fornitori.html");
+  }
   const annullabile = ord && ord.dbId && ["Provvisorio", "Definitivo"].includes(ord.stato);
   if (annullabile) {
     pulsantiLettura.push("btnAnnullaOrdine");

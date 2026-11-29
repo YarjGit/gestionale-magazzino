@@ -65,6 +65,7 @@
   <button class="btn btn-light" id="btnStampa" title="Stampa la nota con gli articoli da preparare, quantità e prezzi">🖨️ Stampa nota</button>
   <button class="btn btn-light" id="btnExcel" title="Scarica gli articoli di questo trasferimento in un file Excel">📤 Excel</button>
   <button class="btn btn-light" id="btnChiudi">✕ Chiudi</button>
+  <button class="btn btn-light" id="btnElimina" hidden style="color:var(--ko)" title="Cancella del tutto questo movimento (resta solo in Attività Utenti)">🗑️ Elimina</button>
   <button class="btn btn-light" id="btnAnnullaTr" hidden>⛔ Annulla trasferimento</button>
   <button class="btn btn-light" id="btnEtichetteTr" hidden title="Etichette degli articoli arrivati (una per pezzo)">🏷️ Stampa etichette</button>
   <button class="btn btn-verde" id="btnConferma" hidden title="La merce entra nella giacenza di questa sede">✔ Conferma ricevuto</button>
@@ -84,7 +85,7 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261129e"></script>
+<script src="js/movimenti-db.js?v=20261129f"></script>
 <script type="module">
   // Trasferimento a filiale: la merce esce da questa sede ed entra in automatico nella giacenza della sede che riceve.
   // ?nuovo=1&ordine=12  → si prepara l'ordine #12 di una filiale: sopra gli articoli disponibili (quanto mandare),
@@ -567,6 +568,9 @@
   if (ricevente) document.querySelectorAll('.sidebar a[href$=".html"]').forEach(a => a.classList.toggle("active", a.getAttribute("href") === "trasferimenti-da-filiali.html"));
   // chi riceve non annulla; chi ha mandato può annullare solo finché non è stato ricevuto
   $("btnAnnullaTr").hidden = !salvato || stato === "Annullato" || ricevente || (spedito && ricevuto && !!mov.ricevuto_il);
+  // 🗑️ Elimina (29/11/2026): solo chi lo ha mandato e solo finché non è ricevuto (controlli in eliminaMovimentoDb)
+  $("btnElimina").hidden = !salvato || ricevente || !!mov.ricevuto_il;
+  $("btnElimina").onclick = () => eliminaDaScheda(mov, `il trasferimento #${mov.id}`, "trasferimenti-a-filiali.html");
   $("btnEtichetteTr").hidden = !ricevente || !spedito;
   $("btnConferma").hidden = !daRicevere;
   disegna();

@@ -236,6 +236,82 @@ async function evadiOrdiniArrivatiDb(db, ordineIds) {
   if (error) throw error;
 }
 
+// ---------- Eliminare un carico, un ordine o un trasferimento (chiesto dall'utente il 29/11/2026) ----------
+// Il movimento sparisce del tutto (righe comprese); resta solo la riga "Movimento eliminato" in Attività Utenti.
+// Non si elimina se: altri movimenti sono collegati alle sue righe (ordine già arrivato in tutto o in parte, carico/trasferimento
+// da cui è nato altro); il trasferimento è già stato ricevuto; togliere la merce del carico porterebbe la giacenza sotto zero
+// (pezzi già venduti o mandati via). Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro.
+// Restituisce null se si può eliminare, altrimenti il motivo.
+async function motivoNonEliminabileDb(db, mov) {
+  const { data: righe, error } = await db.from("movimenti_righe").select("id, articolo_id, quantita").eq("movimento_id", mov.id);
+  if (error) throw error;
+  const ids = righe.map(r => r.id);
+  if (ids.length) {
+    const { data: coll, error: e2 } = await db.from("movimenti_righe").select("id, movimenti!inner(id, tipo, stato)").in("ordine_riga_id", ids).neq("movimenti.stato", "Annullato");
+    if (e2) throw e2;
+    const altri = (coll || []).filter(c => c.movimenti.id !== mov.id);
+    if (altri.length) return mov.tipo.startsWith("ordine")
+      ? `una parte di questo ordine è già arrivata (movimento #${altri[0].movimenti.id}). Per eliminare l'ordine elimina prima quel movimento.`
+      : `è collegato al movimento #${altri[0].movimenti.id}: elimina prima quello.`;
+  }
+  if (mov.tipo === "trasferimento_a_filiale" && mov.ricevuto_il && mov.stato !== "Annullato")
+    return "la sede che lo riceve lo ha già confermato come ricevuto: la merce è già nella sua giacenza.";
+  // merce entrata con questo movimento (carico, aumento…): dopo averla tolta la giacenza non deve andare sotto zero
+  if (["Definitivo", "Evaso"].includes(mov.stato) && righe.length) {
+    const { data: tipo } = await db.from("tipi_movimento").select("segno").eq("codice", mov.tipo).maybeSingle();
+    if (tipo && +tipo.segno > 0) {
+      const pezzi = new Map();
+      righe.forEach(r => pezzi.set(r.articolo_id, (pezzi.get(r.articolo_id) || 0) + +r.quantita));
+      const { data: giac, error: e3 } = await db.from("giacenze").select("articolo_id, quantita").eq("sede_id", mov.sede_id).in("articolo_id", [...pezzi.keys()]);
+      if (e3) throw e3;
+      const g = new Map((giac || []).map(x => [x.articolo_id, +x.quantita]));
+      const sotto = [...pezzi].filter(([art, q]) => (g.get(art) || 0) - q < -0.001);
+      if (sotto.length) {
+        const { data: art } = await db.from("articoli").select("id, codice").in("id", sotto.map(s => s[0]));
+        const cod = new Map((art || []).map(a => [a.id, a.codice]));
+        return `alcuni pezzi sono già stati venduti o mandati via e la giacenza andrebbe sotto zero (${sotto.slice(0, 5).map(([a, q]) =>
+          `${cod.get(a) || a}: in giacenza ${g.get(a) || 0}, nel movimento ${q}`).join("; ")}${sotto.length > 5 ? "…" : ""}).`;
+      }
+    }
+  }
+  return null;
+}
+async function eliminaMovimentoDb(db, mov) {
+  const motivo = await motivoNonEliminabileDb(db, mov);
+  if (motivo) throw new Error("Non si può eliminare: " + motivo);
+  // ordini da cui veniva questo movimento (per rimetterli Definitivi se dopo non resta niente di arrivato)
+  const { data: righe } = await db.from("movimenti_righe").select("ordine_riga_id").eq("movimento_id", mov.id).not("ordine_riga_id", "is", null);
+  const rigaOrd = [...new Set((righe || []).map(r => r.ordine_riga_id))];
+  const { data: ordRighe } = rigaOrd.length ? await db.from("movimenti_righe").select("id, movimento_id").in("id", rigaOrd) : { data: [] };
+  const ordini = [...new Set((ordRighe || []).map(r => r.movimento_id))].filter(id => id !== mov.id);
+  const { error } = await db.from("movimenti").delete().eq("id", mov.id);
+  if (error) throw error;
+  for (const o of ordini) {
+    const { data: suoi } = await db.from("movimenti_righe").select("id").eq("movimento_id", o);
+    const ids = (suoi || []).map(r => r.id);
+    const { data: ancora } = ids.length ? await db.from("movimenti_righe").select("id, movimenti!inner(stato)").in("ordine_riga_id", ids).neq("movimenti.stato", "Annullato").limit(1) : { data: [] };
+    if (!ancora || !ancora.length)
+      await db.from("movimenti").update({ stato: "Definitivo", modificato_il: new Date().toISOString() }).eq("id", o).eq("stato", "Evaso");
+  }
+}
+
+// Tasto 🗑️ Elimina delle schede (carico, ordine, trasferimento): controlla, chiede conferma, elimina e torna all'elenco
+async function eliminaDaScheda(mov, nome, elenco) {
+  if (!mov) return;
+  const db = await dbPronto;
+  try {
+    const motivo = await motivoNonEliminabileDb(db, mov);
+    if (motivo) { avviso("Non si può eliminare: " + motivo, true); return; }
+    const merce = mov.tipo === "trasferimento_a_filiale" && ["Definitivo", "Evaso"].includes(mov.stato) ? "\nLa merce torna nella giacenza di questa sede e gli articoli tornano negli inevasi."
+      : mov.tipo === "carico_fornitore" && ["Definitivo", "Evaso"].includes(mov.stato) ? "\nLa merce di questo carico esce dalla giacenza."
+      : "";
+    if (!confirm(`ELIMINARE ${nome}?\n\nSparisce del tutto dagli elenchi e non si può recuperare (resta solo la riga in Attività Utenti).${merce}`)) return;
+    await eliminaMovimentoDb(db, mov);
+    avviso(nome[0].toUpperCase() + nome.slice(1) + " eliminato");
+    setTimeout(() => location.href = elenco, 900);
+  } catch (err) { avviso((/^Non si può/.test(err.message) ? "" : "Errore nell'eliminare: ") + err.message, true); }
+}
+
 // ---------- Inevasi dei fornitori esterni (vista inevasi_fornitori, database/39) ----------
 // Articoli ordinati a un fornitore in ordini già Evasi (carico arrivato in parte) e non ancora arrivati.
 // filtro: { sede_richiedente } e facoltativi { ordine_id, ordine_riga_id: [..], fornitore_id }. Ogni riga ha l'articolo con la giacenza della sede.

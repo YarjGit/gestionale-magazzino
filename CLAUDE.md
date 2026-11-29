@@ -54,6 +54,10 @@ L'utente parla italiano e non è un programmatore: rispondere in italiano, sempl
   Scarica dalla sede di lavoro. "🖨️ Trasferimento del mese": stampa su carta intestata (`stampa-documento.html`) "Trasferimento a Filiale" alla Sede Centrale Apostolato Liturgico
   (Via Portuense 739), identica a quella dell'ordine a fornitore (noi a sinistra, destinatario a destra; Pr. Unit. = costo d'acquisto, Sconto %, IVA, importo IVA inclusa ai 5 centesimi, niente note), una riga per articolo con i pezzi del mese, numero mese/anno, data = fine mese. L'Excel del mese è stato tolto (24/11/2026: non serve).
   In cima alla lista i tasti uniti "🏪 Vendite del centro / 🛒 Vendite e-commerce" (`.scelta-canale`), sempre nello stesso posto: quello della lista aperta è blu.
+- **🗑️ Elimina** (29/11/2026) in `carico.html`, `ordine.html`, `trasferimento.html` (`eliminaDaScheda` / `eliminaMovimentoDb` in `js/movimenti-db.js`):
+  il movimento sparisce del tutto (resta "Movimento eliminato" in Attività Utenti). Bloccato se altri movimenti sono collegati alle sue righe
+  (ordine già arrivato), se il trasferimento è già ricevuto (o chi lo apre è chi riceve), se togliere il carico porta la giacenza sotto zero.
+  Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro. "Annulla" resta per chi vuole tenerlo nello storico. Da fare: Angular.
 - **Cambio sede con una pagina aperta**: la pagina si ricarica con la sede nuova (prima un movimento aperto restava sulla sede vecchia); se si sta modificando, chiede conferma.
 - **Ordini → carichi**: in Carichi da Fornitori il riquadro "Ordini a fornitori da caricare" (ordini aperti, esclusi quelli a una sede) apre `carico.html?nuovo=1&ordine=N`:
   fornitore e ordine già collegati, Spedita = quanto manca, poi − / +, sconto per riga e ✕. "Nuovo carico" resta per i carichi senza ordine.
