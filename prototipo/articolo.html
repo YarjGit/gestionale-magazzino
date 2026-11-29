@@ -279,8 +279,9 @@
           <tfoot><tr><td colspan="3">Costo dai pezzi <small style="font-weight:500;color:var(--muted)">(provvisorio: il calcolo del costo è ancora da decidere)</small></td>
             <td class="num" id="totComp">0,00</td><td class="solo-mod"></td></tr></tfoot>
         </table></div>
-        <div class="solo-mod" style="margin-top:10px;max-width:460px">
-          <input class="in-mat" id="cercaComp" placeholder="＋ Scrivi o spara il codice del pezzo e premi Invio" autocomplete="off">
+        <div class="solo-mod" style="margin-top:10px;max-width:560px;position:relative">
+          <input class="in-mat" id="cercaComp" placeholder="＋ Scrivi parte del codice o della descrizione, o spara il barcode" autocomplete="off">
+          <div class="suggerimenti" id="suggComp"></div>
         </div>
       </div>
 
@@ -395,24 +396,74 @@
     art.componenti.splice(+b.dataset.togliComp, 1);
     disegnaComponenti();
   });
-  // Codice o barcode del pezzo (anche con la pistola) + Invio
-  $("cercaComp").addEventListener("keydown", async e => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const t = e.target.value.trim();
-    if (!t) return;
-    const db = await dbPronto;
-    if (!db) { avviso("Serve l'accesso al database"); return; }
-    let { data } = await db.from("articoli").select("id, codice, descrizione, costo_netto, barcode, attivo").eq("codice", t);
-    if (!data || !data.length) ({ data } = await db.from("articoli").select("id, codice, descrizione, costo_netto, barcode, attivo").eq("barcode", t));
-    const pezzo = (data || []).find(x => x.attivo !== false);
-    if (!pezzo) { avviso(`Nessun articolo con codice o barcode "${t}"`, true); return; }
+  // Ricerca del pezzo: mentre si scrive, suggerimenti con una parte del codice o della descrizione (frecce + Invio o clic);
+  // Invio senza scegliere = codice o barcode esatto (pistola)
+  const CAMPI_PEZZO = "id, codice, descrizione, costo_netto, barcode, attivo";
+  let suggPezzi = [], suggPezzo = -1, giroComp = 0;
+  function aggiungiPezzo(pezzo) {
     if (pezzo.id === art.id) { avviso("Un articolo non può essere un pezzo di se stesso", true); return; }
     const gia = art.componenti.find(c => c.articolo_id === pezzo.id);
     if (gia) gia.quantita = +gia.quantita + 1;
     else art.componenti.push({ articolo_id: pezzo.id, codice: pezzo.codice, descr: pezzo.descrizione, costo: +pezzo.costo_netto || 0, quantita: 1 });
-    e.target.value = "";
+    $("cercaComp").value = "";
+    chiudiSuggComp();
     disegnaComponenti();
+  }
+  function chiudiSuggComp() { suggPezzi = []; suggPezzo = -1; $("suggComp").classList.remove("show"); }
+  function mostraSuggComp(testo) {
+    $("suggComp").innerHTML = suggPezzi.length
+      ? suggPezzi.map((a, i) => `<div class="sugg${i === suggPezzo ? " attivo" : ""}" data-i="${i}"><span class="codice">${esc(a.codice)}</span>${esc(a.descrizione || "")}</div>`).join("")
+      : `<div class="sugg" style="cursor:default;color:var(--muted)">Nessun articolo con "${esc(testo)}"</div>`;
+    $("suggComp").classList.add("show");
+    const attivo = $("suggComp").querySelector(".sugg.attivo");
+    if (attivo) attivo.scrollIntoView({ block: "nearest" });
+  }
+  $("cercaComp").addEventListener("input", async e => {
+    const t = e.target.value.trim(), giro = ++giroComp;
+    if (t.length < 2) { chiudiSuggComp(); return; }
+    await new Promise(r => setTimeout(r, 250));   // aspetta che si smetta di scrivere (la pistola scrive tutto di colpo)
+    if (giro !== giroComp) return;
+    const db = await dbPronto;
+    if (!db) return;
+    const like = `*${t.replace(/[%*,()"]/g, " ").trim()}*`;
+    const [perCodice, perDescr] = await Promise.all([
+      db.from("articoli").select(CAMPI_PEZZO).ilike("codice", like.replace(/\*/g, "%")).order("codice").limit(30),
+      db.from("articoli").select(CAMPI_PEZZO).ilike("descrizione", like.replace(/\*/g, "%")).order("codice").limit(15)]);
+    if (giro !== giroComp || perCodice.error) return;
+    const visti = new Set(), data = [...(perCodice.data || []), ...(perDescr.data || [])].filter(a => !visti.has(a.id) && visti.add(a.id));
+    // prima i codici che iniziano con quello scritto, poi quelli che lo contengono, poi le descrizioni
+    const tl = t.toLowerCase(), peso = a => a.codice.toLowerCase().startsWith(tl) ? 0 : a.codice.toLowerCase().includes(tl) ? 1 : 2;
+    suggPezzi = (data || []).filter(a => a.id !== art.id && a.attivo !== false).sort((a, b) => peso(a) - peso(b) || a.codice.localeCompare(b.codice));
+    suggPezzo = -1;
+    mostraSuggComp(t);
+  });
+  $("suggComp").addEventListener("mousedown", e => {
+    const v = e.target.closest(".sugg[data-i]");
+    if (v) { e.preventDefault(); aggiungiPezzo(suggPezzi[+v.dataset.i]); }
+  });
+  $("cercaComp").addEventListener("blur", () => setTimeout(chiudiSuggComp, 150));
+  $("cercaComp").addEventListener("keydown", async e => {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggPezzi.length) {
+      e.preventDefault();
+      suggPezzo = (suggPezzo + (e.key === "ArrowDown" ? 1 : -1) + suggPezzi.length) % suggPezzi.length;
+      mostraSuggComp(e.target.value); return;
+    }
+    if (e.key === "Escape") { chiudiSuggComp(); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (suggPezzo >= 0 && suggPezzi[suggPezzo]) { aggiungiPezzo(suggPezzi[suggPezzo]); return; }
+    const t = e.target.value.trim();
+    if (!t) return;
+    giroComp++;   // la ricerca dei suggerimenti in corso non serve più
+    const db = await dbPronto;
+    if (!db) { avviso("Serve l'accesso al database"); return; }
+    let { data } = await db.from("articoli").select(CAMPI_PEZZO).eq("codice", t);
+    if (!data || !data.length) ({ data } = await db.from("articoli").select(CAMPI_PEZZO).eq("barcode", t));
+    const pezzo = (data || []).find(x => x.attivo !== false);
+    if (pezzo) { aggiungiPezzo(pezzo); return; }
+    // non è un codice esatto: se c'è un solo suggerimento si prende quello, altrimenti si sceglie dalla lista
+    if (suggPezzi.length === 1) { aggiungiPezzo(suggPezzi[0]); return; }
+    avviso(suggPezzi.length ? "Scegli il pezzo dalla lista (frecce e Invio, o clic)" : `Nessun articolo con codice o barcode "${t}"`, !suggPezzi.length);
   });
   disegnaComponenti();
 
