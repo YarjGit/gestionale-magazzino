@@ -571,10 +571,10 @@ async function proponiMontaggio(db, sedeId, righeCarico, caricoId, origine = "ca
     <h2>🧩 Montaggio</h2>
     <p>Con i pezzi arrivati si possono montare questi articoli. Correggi il numero se qualche pezzo è rotto o non va montato adesso:
       i pezzi usati escono dalla giacenza ed entrano gli articoli montati, con l'anno <b>${new Date().getFullYear()}</b>.</p>
-    <div class="table-wrap"><table><thead><tr><th>Articolo montato</th><th>Pezzi (per 1 · arrivati · in giacenza)</th><th class="num">Costo</th><th class="num" style="width:120px">Da montare</th></tr></thead>
+    <div class="table-wrap"><table><thead><tr><th>Articolo montato</th><th>Pezzi (codice x per 1 + arrivati = in giacenza)</th><th class="num">Costo</th><th class="num" style="width:120px">Da montare</th></tr></thead>
     <tbody>${possibili.map((v, i) => `<tr>
       <td><span class="codice">${e(v.prodotto.codice)}</span> <b>${e(v.prodotto.descrizione)}</b></td>
-      <td style="font-size:.85rem">${v.componenti.map(c => `${e(c.articolo.codice)} ×${c.q} · ${c.nelCarico} · ${c.giac}`).join("<br>")}</td>
+      <td style="font-size:.85rem">${v.componenti.map(c => `${e(c.articolo.codice)} x${c.q} + ${c.nelCarico} = ${c.giac}`).join("<br>")}</td>
       <td class="num" title="Per ora la somma dei pezzi: il calcolo del costo è da decidere">${numero(costoMontato(v))}</td>
       <td class="num"><input type="number" min="0" max="${v.massimo}" step="1" value="${v.massimo}" data-i="${i}" style="width:90px;text-align:right"> <small>max ${v.massimo}</small></td>
     </tr>`).join("")}</tbody></table></div>
