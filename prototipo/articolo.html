@@ -30,6 +30,8 @@
   .passo-prezzo label { flex: 1; font-size: 0.86rem; }
   .passo-prezzo label small { display: block; color: var(--muted); font-size: 0.72rem; }
   .passo-prezzo input, .passo-prezzo select { width: 110px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: #f4f6f9; text-align: right; font: 500 0.88rem "JetBrains Mono", monospace; }
+  .in-modifica .solo-lettura { display: none !important; }
+  #riqMonta[hidden] { display: none !important; }
   .in-modifica .passo-prezzo .mod:not(:disabled) { background: #fff; border-color: #b9cdf0; }
   .passo-prezzo.risultato input { background: #eef2f7; font-weight: 700; }
   .passo-prezzo .op { width: 16px; color: var(--muted); font-weight: 700; text-align: center; }
@@ -101,6 +103,7 @@
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
+<script src="js/movimenti-db.js?v=20261129l"></script>
 <script>
   // Scheda articolo (?cod=A01/P), come nel gestionale attuale: Dettagli con il calcolo del prezzo,
   // Materiali, Giacenza (per anno di acquisto, reale e virtuale), Giacenza altre sedi, Movimenti, Storico modifiche.
@@ -283,6 +286,10 @@
           <input class="in-mat" id="cercaComp" placeholder="＋ Scrivi parte del codice o della descrizione, o spara il barcode" autocomplete="off">
           <div class="suggerimenti" id="suggComp"></div>
         </div>
+        <div class="solo-lettura" id="riqMonta" hidden style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-primary" id="btnMontaOra" type="button">🧩 Monta adesso</button>
+          <small style="color:var(--muted)">con i pezzi che sono già in giacenza in questa sede (es. pezzi caricati prima, montati finora "a mente")</small>
+        </div>
       </div>
 
       <!-- GIACENZA -->
@@ -382,6 +389,8 @@
         <td class="solo-mod"><button class="btn-riga cestino" data-togli-comp="${i}" title="Togli il pezzo">🗑</button></td>
       </tr>`).join("")
       : `<tr><td colspan="5"><div class="vuoto"><b>Non è un articolo montato</b><span>${mod ? "Scrivi o spara qui sotto il codice di un pezzo (es. il nodo, poi la coppa)." : "Per indicare i pezzi premi Modifica."}</span></div></td></tr>`;
+    // "Monta adesso": articolo salvato nel database, con i pezzi già salvati (non mentre si modifica)
+    $("riqMonta").hidden = mod || !art.id || !art.componenti.length;
     $("totComp").textContent = numero(lista.reduce((t, c) => t + (+c.costo || 0) * (+c.quantita || 0), 0));
   }
   $("righeComp").addEventListener("change", e => {
@@ -466,6 +475,14 @@
     avviso(suggPezzi.length ? "Scegli il pezzo dalla lista (frecce e Invio, o clic)" : `Nessun articolo con codice o barcode "${t}"`, !suggPezzi.length);
   });
   disegnaComponenti();
+  // Montaggio con i pezzi già in giacenza (es. calici montati "a mente" nel vecchio gestionale): stessa finestra del carico
+  $("btnMontaOra").onclick = async () => {
+    const db = await dbPronto;
+    if (!db || !art.id) { avviso("Serve l'accesso al database"); return; }
+    $("btnMontaOra").disabled = true;
+    const fatto = await proponiMontaggio(db, ID_SEDI_DB[sedeLavoro], [], null, "articolo", art.id);
+    if (!fatto) location.reload();   // chiusa la finestra: si rilegge la giacenza (true = sta andando alle etichette)
+  };
 
   // ---------- Schede ----------
   $("schede").onclick = e => {

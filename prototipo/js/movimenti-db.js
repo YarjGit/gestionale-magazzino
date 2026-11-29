@@ -510,13 +510,14 @@ async function scaricaOrdineClienteDb(db, ordine, righe) {
 // I pezzi non si vendono mai da soli: dopo un carico Definitivo che porta dei pezzi si propone di montare
 // tutti gli articoli possibili con i pezzi in giacenza (numero modificabile, es. pezzi rotti).
 // Restituisce [{ prodotto, componenti: [{ articolo, q, giac, nelCarico }], massimo }] (solo articoli con almeno un pezzo nel carico).
-async function montaggiPossibiliDb(db, sedeId, righeCarico) {
+// soloArticoloId: solo quell'articolo composto, con i pezzi già in giacenza (tasto "Monta adesso" della scheda articolo)
+async function montaggiPossibiliDb(db, sedeId, righeCarico, soloArticoloId) {
   const { data, error } = await db.from("articoli").select("id, codice, descrizione, barcode, costo_netto, prezzo_vendita_ivato, attivo, componenti").neq("componenti", "[]");
   if (error) { if (/componenti/.test(error.message || "") || error.code === "42703") return []; throw error; }
   const nelCarico = new Map();
   righeCarico.forEach(r => nelCarico.set(r.articolo_id, (nelCarico.get(r.articolo_id) || 0) + +r.quantita));
   const composti = (data || []).filter(a => a.attivo !== false && Array.isArray(a.componenti) && a.componenti.length
-    && a.componenti.some(c => nelCarico.has(c.articolo_id)));
+    && (soloArticoloId ? a.id === soloArticoloId : a.componenti.some(c => nelCarico.has(c.articolo_id))));
   if (!composti.length) return [];
   const idPezzi = [...new Set(composti.flatMap(a => a.componenti.map(c => c.articolo_id)))];
   const [{ data: pezzi }, { data: giac }] = await Promise.all([
@@ -542,7 +543,7 @@ async function salvaMontaggioDb(db, sedeId, voci, caricoId, origine = "carico") 
   });
   if (!righe.length) return null;
   return salvaMovimentoDb(db, { tipo: "montaggio", stato: "Definitivo", sede_id: sedeId, data_movimento: oggi, anno_acquisto: anno,
-    ordine_collegato_id: caricoId || null, causale: caricoId ? `Montaggio da${origine === "aumento" ? "ll'aumento giacenza" : "l carico"} #${caricoId}` : "Montaggio", spese: 0 }, righe);
+    ordine_collegato_id: caricoId || null, causale: caricoId ? `Montaggio da${origine === "aumento" ? "ll'aumento giacenza" : "l carico"} #${caricoId}` : "Montaggio con i pezzi in giacenza", spese: 0 }, righe);
 }
 // Finestra "Montaggio" dopo un carico Definitivo. Si risolve quando l'utente ha finito; restituisce true se ha aperto le etichette.
 // Tasto "🧩 Monta" nella scheda di un carico o aumento già salvato e Definitivo: compare solo se con i suoi pezzi
@@ -559,17 +560,17 @@ async function tastoMontaggio(movDb, origine) {
   b.onclick = async () => { b.disabled = true; if (!(await proponiMontaggio(db, movDb.sede_id, righe, movDb.id, origine))) location.reload(); };
 }
 // origine: "carico" (carico da fornitore) o "aumento" (aumento giacenza, dal 29/11/2026)
-async function proponiMontaggio(db, sedeId, righeCarico, caricoId, origine = "carico") {
+async function proponiMontaggio(db, sedeId, righeCarico, caricoId, origine = "carico", soloArticoloId = null) {
   let possibili;
-  try { possibili = (await montaggiPossibiliDb(db, sedeId, righeCarico)).filter(v => v.massimo > 0); }
+  try { possibili = (await montaggiPossibiliDb(db, sedeId, righeCarico, soloArticoloId)).filter(v => v.massimo > 0); }
   catch (err) { avviso("Non sono riuscito a controllare gli articoli da montare: " + err.message, true); return false; }
-  if (!possibili.length) return false;
+  if (!possibili.length) { if (soloArticoloId) avviso("Con i pezzi in giacenza in questa sede non si può montare nemmeno un pezzo", true); return false; }
   const e = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fin = document.createElement("div");
   fin.className = "modal-bg show";
   fin.innerHTML = `<div class="modal" role="dialog" aria-label="Montaggio" style="width:min(820px,100%)">
     <h2>🧩 Montaggio</h2>
-    <p>Con i pezzi arrivati si possono montare questi articoli. Correggi il numero se qualche pezzo è rotto o non va montato adesso:
+    <p>${soloArticoloId ? "Con i pezzi che ci sono in giacenza si può montare questo articolo." : "Con i pezzi arrivati si possono montare questi articoli."} Correggi il numero se qualche pezzo è rotto o non va montato adesso:
       i pezzi usati escono dalla giacenza ed entrano gli articoli montati, con l'anno <b>${new Date().getFullYear()}</b>.</p>
     <div class="table-wrap"><table><thead><tr><th>Articolo montato</th><th>Pezzi (codice x per 1 + arrivati = in giacenza)</th><th class="num">Costo</th><th class="num" style="width:120px">Da montare</th></tr></thead>
     <tbody>${possibili.map((v, i) => `<tr>
