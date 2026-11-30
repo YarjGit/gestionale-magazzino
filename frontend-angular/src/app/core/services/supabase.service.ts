@@ -2,6 +2,9 @@ import { Injectable } from '@angular/core';
 import { createClient, type PostgrestError, type SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 import type { NomeRpc, Pagina, RpcFunzioni } from '../models/database.types';
+import type { Database, NomeTabellaOVista } from '../models/supabase.generated';
+// controllo in compilazione: tipi a mano = schema vero del database (vedi il file)
+import '../models/controllo-tipi';
 import { anteprimaAttiva, fetchFinto } from '../anteprima/anteprima';
 
 /** Errore del database con il messaggio già tradotto per l'utente. */
@@ -56,15 +59,25 @@ export interface OpzioniPagina {
  */
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {
-  readonly client: SupabaseClient = createClient(environment.supabaseUrl, environment.supabasePublishableKey, {
+  /**
+   * Client tipizzato con lo schema vero del database (`supabase.generated.ts`): nomi di tabelle, colonne nelle
+   * select e nei filtri vengono controllati in compilazione.
+   */
+  readonly client: SupabaseClient<Database> = createClient<Database>(environment.supabaseUrl, environment.supabasePublishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     // solo sviluppo: risposte finte per vedere le schermate senza accesso (core/anteprima)
     ...(anteprimaAttiva() ? { global: { fetch: fetchFinto } } : {})
   });
 
+  /**
+   * Stesso client senza schema, solo per le funzioni generiche qui sotto (nome di funzione o tabella in una variabile):
+   * i nomi sono già controllati da `NomeRpc` / `NomeTabellaOVista` e da `controllo-tipi.ts`.
+   */
+  private readonly generico = this.client as unknown as SupabaseClient;
+
   /** Chiama una funzione del database tipizzata (transazioni e controlli stanno lì). */
   async rpc<N extends NomeRpc>(nome: N, args: RpcFunzioni[N]['args']): Promise<RpcFunzioni[N]['ritorno']> {
-    const { data, error } = await this.client.rpc(nome, args);
+    const { data, error } = await this.generico.rpc(nome, args);
     if (error) throw new ErroreDatabase(error);
     return data as RpcFunzioni[N]['ritorno'];
   }
@@ -76,7 +89,7 @@ export class SupabaseService {
   async rpcTutte<N extends NomeRpc>(nome: N, args: RpcFunzioni[N]['args']): Promise<RpcFunzioni[N]['ritorno']> {
     const tutte: unknown[] = [];
     for (let da = 0; ; da += 1000) {
-      const { data, error } = await this.client.rpc(nome, args).range(da, da + 999);
+      const { data, error } = await this.generico.rpc(nome, args).range(da, da + 999);
       if (error) throw new ErroreDatabase(error);
       const blocco = (data ?? []) as unknown[];
       tutte.push(...blocco);
@@ -86,9 +99,9 @@ export class SupabaseService {
   }
 
   /** Legge una pagina di una tabella o vista con conteggio, ordinamento, filtri e ricerca lato server. */
-  async pagina<T>(tabella: string, o: OpzioniPagina): Promise<Pagina<T>> {
+  async pagina<T>(tabella: NomeTabellaOVista, o: OpzioniPagina): Promise<Pagina<T>> {
     const da = o.pagina * o.perPagina;
-    let q = this.client.from(tabella).select(o.select, { count: 'exact' });
+    let q = this.generico.from(tabella).select(o.select, { count: 'exact' });
     for (const [colonna, valore] of Object.entries(o.filtri ?? {})) {
       q = valore === null ? q.is(colonna, null) : q.eq(colonna, valore);
     }
@@ -104,8 +117,8 @@ export class SupabaseService {
   }
 
   /** Conta le righe con questi filtri senza leggerle (numeri delle schede in alto). */
-  async conta(tabella: string, filtri: Record<string, string | number | boolean | null> = {}, condizioni: string[] = [], select = 'codice'): Promise<number> {
-    let q = this.client.from(tabella).select(select, { count: 'exact', head: true });
+  async conta(tabella: NomeTabellaOVista, filtri: Record<string, string | number | boolean | null> = {}, condizioni: string[] = [], select = 'codice'): Promise<number> {
+    let q = this.generico.from(tabella).select(select, { count: 'exact', head: true });
     for (const [colonna, valore] of Object.entries(filtri)) q = valore === null ? q.is(colonna, null) : q.eq(colonna, valore);
     for (const c of condizioni) q = q.or(c);
     const { count, error } = await q;

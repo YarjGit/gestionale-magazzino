@@ -119,6 +119,12 @@ export interface MaterialeArticolo {
   costo: number;
 }
 
+/** Un pezzo di un articolo montato (articoli.componenti, es. calice = nodo + coppa). */
+export interface ComponenteArticolo {
+  articolo_id: string;
+  quantita: number;
+}
+
 export interface Articolo {
   id: string;
   codice: string;
@@ -150,7 +156,9 @@ export interface Articolo {
   scaffale: string | null;     // usato solo dal Magazzino Centrale
   annotazioni: string | null;
   materiali: MaterialeArticolo[];
-  attivo: boolean;             // false = disattivato (es. eliminato con l'inventario): non si cerca e non si spara
+  /** Montaggio: pezzi che compongono l'articolo (database/40-montaggio.sql); vuoto = articolo semplice. */
+  componenti: ComponenteArticolo[];
+  attivo: boolean;            // false = disattivato (es. eliminato con l'inventario): non si cerca e non si spara
   id_vecchio: string | null;
   creato_il: string;
   modificato_il: string;

@@ -20,6 +20,11 @@ Non modificarlo e non cancellarlo durante la migrazione. Database e regole di bu
    La pistola barcode cerca con una query mirata (`barcode` o `codice` esatti), non in un elenco in memoria.
 3. **TypeScript rigoroso.** `strict` attivo, niente `any`. I tipi del database stanno in `src/app/core/models/database.types.ts`
    (allineati agli script SQL); le colonne `numeric` si convertono con `toNumber()`. Ogni RPC è tipizzata in `RpcFunzioni`.
+   - Schema vero: `src/app/core/models/supabase.generated.ts`, generato dal database (MCP Supabase `generate_typescript_types`,
+     o `supabase gen types typescript`). **Rigenerarlo dopo ogni file SQL eseguito** che cambia tabelle o funzioni.
+   - Il client è `SupabaseClient<Database>`: tabelle e colonne di `.from().select().eq()` sono controllate in compilazione.
+   - `controllo-tipi.ts` fa fallire `ng build` se tabelle, parametri o risultati delle RPC di `database.types.ts`
+     non coincidono con lo schema generato (il messaggio dice quale): si aggiorna `database.types.ts`, non il generato.
 4. **Architettura pulita.**
    - `src/app/core/` – servizi unici dell'app: `SupabaseService` (client, RPC tipizzate, paginazione), `AuthService`
      (sessione, autorizzazione), `SedeService` (sede di lavoro), guard, modelli.

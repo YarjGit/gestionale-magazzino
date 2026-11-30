@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import type { NomeTabellaOVista } from '../core/models/supabase.generated';
 import { SupabaseService } from '../core/services/supabase.service';
 import { AvvisiService } from './avvisi.service';
 import { esportaCsv } from './csv';
@@ -25,7 +26,7 @@ export interface FiltroAnagrafica { k: string; label: string; colonna: string; o
 export interface ConfigAnagrafica<T> {
   titolo: string;
   sezione: string;
-  tabella: string;
+  tabella: NomeTabellaOVista;
   select: string;
   /** colonne del database in cui cercare */
   cercaIn: string[];
