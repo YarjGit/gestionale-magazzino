@@ -9,7 +9,7 @@
         <span class="pill" [style.background]="confermato() ? '#18a0581f' : annullato() ? '#c628281f' : '#e58a001f'" [style.color]="confermato() ? '#18a058' : annullato() ? '#c62828' : '#e58a00'">{{ confermato() ? '✔ Confermato' : annullato() ? '✕ Annullato' : '◷ In corso' }}</span></h1>
       <div class="crumbs"><a routerLink="/dashboard">⌂</a><span>-</span><span>Movimenti</span><span>-</span><a routerLink="/inventario">Inventario</a><span>-</span><span>{{ id() ? '#' + id() : 'Nuovo' }}</span></div>
     </div>
-    <div class="totale-top"><div class="t">{{ sede.sede()?.nome }}</div><div class="v">{{ contati().length }} articoli</div><div class="p">{{ q2(pezzi()) }} pezzi contati</div></div>
+    <div class="totale-top"><div class="t">{{ sede.sede()?.nome }}</div><div class="v">{{ nArticoli() }} articoli</div><div class="p">{{ q2(pezzi()) }} pezzi contati</div></div>
   </div>
   <div class="azioni-scheda" style="display:flex;justify-content:flex-end;gap:8px;margin:10px 0 12px;flex-wrap:wrap">
     <button class="btn btn-light" (click)="stampa()">🖨️ Stampa differenze</button>
@@ -22,8 +22,9 @@
       <button class="btn btn-verde" [disabled]="salvataggio()" (click)="conferma()" title="Solo amministratore o responsabile magazzino">✔ Conferma inventario</button>
     }
   </div>
-  @if (inCorso()) { <div class="banner provv">◷ <span><b>Inventario in corso</b>: la giacenza non cambia finché non lo confermi. Intanto in questa sede <b>non fare vendite né scarichi</b>. Puoi salvare e continuare a contare un altro giorno.</span></div> }
-  @if (confermato()) { <div class="banner" style="background:#effaf3;border:1px solid #9fd8b9;color:#13804a">✔ <span>Inventario <b>confermato</b> il {{ dataIt(dataInv()) }}: la giacenza degli articoli contati è diventata quella contata, tutta sull'anno {{ annoInv() ?? dataInv().slice(0, 4) }}.</span></div> }
+  @if (inCorso()) { <div class="banner provv">◷ <span><b>Inventario in corso</b>: la giacenza non cambia finché non lo confermi. Intanto in questa sede <b>non fare vendite né scarichi</b>. Puoi salvare e continuare a contare un altro giorno.
+    Etichetta di un anno vecchio? Spara l'articolo e subito dopo il <a routerLink="/inventario/cartellini-anni" target="_blank" style="color:inherit;font-weight:700">cartellino dell'anno</a>.</span></div> }
+  @if (confermato()) { <div class="banner" style="background:#effaf3;border:1px solid #9fd8b9;color:#13804a">✔ <span>Inventario <b>confermato</b> il {{ dataIt(dataInv()) }}: la giacenza degli articoli contati è diventata quella contata, anno per anno{{ ambito() === 'tutto' ? '; gli articoli non sparati sono andati a zero (tranne quelli lasciati)' : '' }}.</span></div> }
   @if (annullato()) { <div class="banner ann">✕ Inventario annullato: la giacenza non è stata toccata.</div> }
 
   <section class="panel">
@@ -35,10 +36,12 @@
           <div><h4>🏬 Tutto il magazzino</h4>
             <ol>
               <li>Premi <b>Tutto il magazzino</b>: l'inventario è <b>in corso</b> e la giacenza non cambia finché non lo confermi.</li>
-              <li>Spara con la pistola <b>ogni pezzo</b> della sede; per tanti pezzi uguali scrivi il numero in "Quanti". Puoi salvare e continuare un altro giorno.</li>
-              <li>Alla fine guarda la scheda <b>Non sparati</b> (articoli che avevano giacenza ma non li hai contati) e per ognuno scegli
-                <b>Lascia</b> (resta com'è), <b>Modifica</b> (te l'eri dimenticato: scrivi i pezzi) o <b>Elimina</b> (giacenza a zero e articolo disattivato).</li>
-              <li><b>Conferma</b> (solo amministratore o responsabile di magazzino): la giacenza diventa quella contata.</li>
+              <li>Spara con la pistola <b>ogni pezzo</b>. Se sull'etichetta c'è un <b>anno vecchio</b>, spara <b>subito dopo</b> il
+                <a routerLink="/inventario/cartellini-anni" target="_blank">cartellino dell'anno</a>; se è dell'anno in corso passa al pezzo dopo.
+                Per tanti pezzi uguali scrivi il numero in "Quanti". Puoi salvare e continuare un altro giorno.</li>
+              <li>Alla fine guarda la scheda <b>Non sparati</b> (articoli che avevano giacenza ma non li hai contati): vanno <b>a zero</b>,
+                a meno che tu scelga <b>Lascia</b> (resta com'è) o <b>Modifica</b> (te l'eri dimenticato: scrivi i pezzi).</li>
+              <li><b>Conferma</b> (solo amministratore o responsabile di magazzino): la giacenza diventa <b>esattamente quella contata, anno per anno</b>.</li>
             </ol>
             <div class="attenzione"><b>🛒 Vendite giornaliere durante l'inventario.</b> Alla conferma la giacenza diventa <b>quella contata</b>: per questo è meglio
               <b>non vendere</b> mentre si conta (inventario a negozio chiuso, da confermare prima di riaprire).<br>
@@ -52,18 +55,19 @@
           <div><h4>🗂️ Solo una parte</h4>
             <ol>
               <li>Premi <b>Solo una parte</b> e scrivi nelle <b>Note</b> cosa conti (es. "scaffali A-C", "categoria rosari").</li>
-              <li>Spara tutti i pezzi di <b>quella parte</b>: se un articolo è anche in un altro scaffale, conta anche quelli, perché la giacenza diventa quella sparata.</li>
+              <li>Spara tutti i pezzi di <b>quella parte</b> (con i cartellini degli anni, come sopra): se un articolo è anche in un altro scaffale, conta anche quelli, perché la giacenza diventa quella sparata.</li>
               <li><b>Conferma</b>: cambia solo la giacenza degli articoli sparati; tutti gli altri restano come sono (non c'è la lista dei non sparati).</li>
             </ol>
             <div class="attenzione">Anche qui, se vendi un articolo che hai già sparato, toglilo dal conteggio con il tasto <b>−</b>.</div>
           </div>
-          <div class="da-definire"><b>📅 Anno di acquisto: regola ancora da definire.</b> Per ora, alla conferma, i pezzi contati vanno tutti sull'anno in corso
-            (sulle etichette nuove uscirebbe quest'anno). Si deciderà se tenere gli anni di prima, togliendo i mancanti dagli anni più vecchi e mettendo i trovati in più sull'anno in corso.</div>
+          <div class="da-definire"><b>📅 Anno di acquisto.</b> Ogni pezzo va sull'anno scritto sulla sua etichetta: senza cartellino l'anno in corso ({{ annoOggi }}),
+            con il cartellino l'anno del cartellino. Il cartellino vale per l'<b>ultimo articolo sparato</b> (con tutti i pezzi scritti in "Quanti").
+            Se sbagli, il cartellino <b>{{ annoOggi }} (correggi)</b> lo rimette sull'anno in corso, oppure cambi l'anno nella riga.</div>
         </div>
       }
       <div class="ambiti">
         <button type="button" class="ambito" [class.scelto]="ambito() === 'tutto'" [disabled]="!inCorso() || (!!id() && ambito() !== 'tutto')" (click)="scegliAmbito('tutto')">
-          <b>🏬 Tutto il magazzino</b><small>alla fine si vedono gli articoli con giacenza non sparati: Lascia, Modifica o Elimina</small></button>
+          <b>🏬 Tutto il magazzino</b><small>la giacenza diventa quella contata; gli articoli con giacenza non sparati vanno a zero (si possono lasciare uno per uno)</small></button>
         <button type="button" class="ambito" [class.scelto]="ambito() === 'parte'" [disabled]="!inCorso() || (!!id() && ambito() !== 'parte')" (click)="scegliAmbito('parte')">
           <b>🧺 Solo una parte</b><small>es. uno scaffale: gli articoli non sparati restano come sono</small></button>
       </div>
@@ -72,8 +76,8 @@
 
     <div class="schede">
       <button class="scheda-tab" [class.active]="tab() === 'dettagli'" (click)="apriTab('dettagli')">🔢 Contati <span class="n">{{ contati().length }}</span></button>
-      @if (ambito() === 'tutto' || eliminati().length) {
-        <button class="scheda-tab" [class.active]="tab() === 'nonsparati'" (click)="apriTab('nonsparati')">❔ Non sparati @if (inCorso()) { <span class="n">{{ nsTotale() || '…' }}</span> } @else { <span class="n">{{ eliminati().length }}</span> }</button>
+      @if (ambito() === 'tutto') {
+        <button class="scheda-tab" [class.active]="tab() === 'nonsparati'" (click)="apriTab('nonsparati')">❔ Non sparati @if (inCorso()) { <span class="n">{{ nsTotale() || '…' }}</span> } @else { <span class="n">{{ fatti().length }}</span> }</button>
       }
     </div>
 
@@ -82,7 +86,7 @@
       @if (inCorso()) {
         <div class="spara">
           <div class="f"><label>Spara il barcode (o scrivi codice / descrizione) <span class="pistola"><span class="led"></span>pronto per la pistola</span></label>
-            <input id="spara" autocomplete="off" placeholder="Spara il barcode…" (input)="cerca($event)" (keydown)="tasto($event)" autofocus>
+            <input id="spara" autocomplete="off" placeholder="Spara l'articolo (e dopo, se serve, il cartellino dell'anno)…" (input)="cerca($event)" (keydown)="tasto($event)" autofocus>
             @if (trovati().length) {
               <div class="suggerimenti show">
                 @for (a of trovati(); track a.id; let i = $index) {
@@ -93,41 +97,53 @@
           </div>
           <div class="f" style="max-width:110px;min-width:90px"><label>Quanti</label><input type="number" min="1" style="text-align:right" [value]="quanti()" (input)="quanti.set(+testo($event) || 1)"></div>
         </div>
+        <!-- ultimo sparo, grande: articolo e anno a cui è andato (dopo un cartellino cambia anno) -->
+        @if (ultimoContato(); as u) {
+          <div class="ultimo-sparo" [class.vecchio]="u.anno !== annoOggi">
+            <span class="codice">{{ u.articolo.codice }}</span><b>{{ u.articolo.descrizione }}</b>
+            @if (ultimoN()) { <span>{{ q2(ultimoN()) }} {{ ultimoN() === 1 ? 'pezzo' : 'pezzi' }} →</span> }
+            <span class="anno-grande">{{ u.anno }}</span>
+            <span class="aiuto-anno">{{ ultimoTesto() }}</span>
+          </div>
+        }
       }
       <div class="table-wrap"><table>
-        <thead><tr>@if (inCorso()) { <th style="width:40px"></th> }<th>Articolo</th><th class="num">Gestionale</th><th class="num">Contati</th><th class="num">Differenza</th></tr></thead>
+        <thead><tr>@if (inCorso()) { <th style="width:40px"></th> }<th>Articolo</th><th style="text-align:center">Anno</th><th class="num">Contati</th></tr></thead>
         <tbody>
-          @for (c of ordinati(); track c.articolo.id) {
-            <tr [class.ultimo]="c.articolo.id === ultimo()">
+          @for (c of ordinati(); track chiave(c)) {
+            <tr [class.ultimo]="chiave(c) === ultimo()">
               @if (inCorso()) { <td><button class="btn-riga cestino" title="Togli dal conteggio" (click)="togli(c)">🗑</button></td> }
               <td class="art-cella"><span class="codice">{{ c.articolo.codice }}</span><b>{{ c.articolo.descrizione }}</b></td>
-              <td class="num">{{ q2(prima(c)) }}</td>
+              <td style="text-align:center">@if (inCorso()) { <input class="anno-cella" type="number" min="2000" [max]="annoOggi" [value]="c.anno" title="Anno scritto sull'etichetta" (change)="cambiaAnno(c, $event)"> }
+                @else { <span class="chip-anno" [class.vecchio]="c.anno !== annoOggi">{{ c.anno }}</span> }</td>
               <td class="num">@if (inCorso()) { <span class="passo"><button class="btn-riga" (click)="passo(c, -1)">−</button><input class="num-mod" [value]="c.contati" (change)="scrivi(c, $event)"><button class="btn-riga" (click)="passo(c, 1)">+</button></span> } @else { {{ q2(c.contati) }} }</td>
-              <td class="num"><span [class]="differenza(c) > 0 ? 'diff-piu' : differenza(c) < 0 ? 'diff-meno' : 'diff-zero'">{{ differenza(c) > 0 ? '+' : differenza(c) < 0 ? '−' : '' }}{{ q2(differenza(c) < 0 ? -differenza(c) : differenza(c)) }}</span></td>
             </tr>
           } @empty {
-            <tr><td colspan="5"><div class="vuoto"><b>Nessun articolo contato</b><span>{{ inCorso() ? 'Spara il primo barcode qui sopra.' : '' }}</span></div></td></tr>
+            <tr><td colspan="4"><div class="vuoto"><b>Nessun articolo contato</b><span>{{ inCorso() ? 'Spara il primo barcode qui sopra.' : '' }}</span></div></td></tr>
           }
         </tbody>
       </table></div>
-      <div class="riepilogo-inv"><span>Articoli contati: <b>{{ contati().length }}</b></span><span>Pezzi contati: <b>{{ q2(pezzi()) }}</b></span>
-        <span>In più: <b class="diff-piu">+{{ q2(piu()) }}</b></span><span>In meno: <b class="diff-meno">−{{ q2(meno()) }}</b></span></div>
+      <div class="riepilogo-inv"><span>Articoli contati: <b>{{ nArticoli() }}</b></span><span>Pezzi contati: <b>{{ q2(pezzi()) }}</b></span>
+        @for (x of perAnno(); track x[0]) { <span><span class="chip-anno" [class.vecchio]="x[0] !== annoOggi">{{ x[0] }}</span> <b>{{ q2(x[1]) }}</b></span> }</div>
     </div>
     }
 
     @if (tab() === 'nonsparati') {
     <div class="pannello-tab">
       @if (!inCorso()) {
-        @if (eliminati().length) {
-          <p style="color:var(--muted)">Articoli non sparati eliminati con questo inventario (giacenza a zero, articolo disattivato):</p>
-          <div class="table-wrap"><table><tbody>@for (e of eliminati(); track e.codice) { <tr><td class="art-cella"><span class="codice">{{ e.codice }}</span><b>{{ e.descrizione }}</b></td></tr> }</tbody></table></div>
-        } @else { <div class="vuoto"><b>Nessun articolo eliminato</b><span>Gli articoli non sparati sono rimasti come erano.</span></div> }
+        @if (fatti().length) {
+          <div class="table-wrap"><table><thead><tr><th>Articolo</th><th class="num">Giacenza prima</th><th>Cosa è successo</th></tr></thead><tbody>
+            @for (f of fatti(); track f.codice) { <tr><td class="art-cella"><span class="codice">{{ f.codice }}</span><b>{{ f.descrizione }}</b></td><td class="num">{{ q2(f.prima) }}</td>
+              <td>{{ f.azione === 'azzera' ? 'a zero' : f.azione === 'lascia' ? "lasciato com'era" : 'a zero e disattivato' }}</td></tr> }
+          </tbody></table></div>
+        } @else { <div class="vuoto"><b>Nessun articolo non sparato</b></div> }
       } @else {
-        <div class="nota-viola">❔ Articoli con giacenza in {{ sede.sede()?.nome }} che non sono stati sparati. Per ognuno scegli <b>Lascia</b> (resta con la sua giacenza), <b>Modifica</b> (te lo eri dimenticato: scrivi i pezzi) o <b>Elimina</b> (giacenza a zero e articolo disattivato).</div>
+        <div class="nota-viola">❔ Articoli con giacenza in {{ sede.sede()?.nome }} che <b>non sono stati sparati</b>: alla conferma vanno <b>a zero</b>.
+          Se non è così scegli <b>Lascia</b> (resta con la sua giacenza) o <b>Modifica</b> (te lo eri dimenticato: scrivi i pezzi, anno {{ annoOggi }}).</div>
         <div class="barra-ns">
-          <button class="btn btn-light" (click)="tutti('lascia')">Lascia tutti</button>
-          <button class="btn btn-light" style="color:var(--ko)" (click)="tutti('elimina')">Elimina tutti</button>
-          <span class="spazio"></span><span style="color:var(--muted)">Da eliminare: <b>{{ daEliminare().length }}</b> · non sparati: <b>{{ nsTotale() }}</b></span>
+          <button class="btn btn-light" style="color:var(--ko)" (click)="tutti('azzera')">Tutti a zero</button>
+          <button class="btn btn-light" (click)="tutti('lascia')">Tutti: lascia</button>
+          <span class="spazio"></span><span style="color:var(--muted)">Lasciati: <b>{{ lasciati().length }}</b> · non sparati: <b>{{ nsTotale() }}</b></span>
         </div>
         <div class="table-wrap"><table>
           <thead><tr><th>Articolo</th><th class="num">Giacenza</th><th>Scelta</th></tr></thead>
@@ -135,9 +151,9 @@
             @for (n of ns(); track n.id) {
               <tr><td class="art-cella"><span class="codice">{{ n.codice }}</span><b>{{ n.descrizione }}</b></td><td class="num">{{ q2(toNum(n.giacenza)) }}</td>
                 <td><span class="scelte-ns">
+                  <button data-az="azzera" [class.on]="scelta(n.id) === 'azzera'" (click)="scegli(n, 'azzera')">A zero</button>
                   <button data-az="lascia" [class.on]="scelta(n.id) === 'lascia'" (click)="scegli(n, 'lascia')">Lascia</button>
-                  <button data-az="modifica" [class.on]="scelta(n.id) === 'modifica'" (click)="scegli(n, 'modifica')">Modifica</button>
-                  <button data-az="elimina" [class.on]="scelta(n.id) === 'elimina'" (click)="scegli(n, 'elimina')">Elimina</button></span>
+                  <button data-az="modifica" [class.on]="scelta(n.id) === 'modifica'" (click)="scegli(n, 'modifica')">Modifica</button></span>
                   @if (scelta(n.id) === 'modifica') { <input class="num-mod" placeholder="pezzi" style="margin-left:8px" (change)="modificaNs(n, $event)" autofocus> }
                 </td></tr>
             } @empty { <tr><td colspan="3"><div class="vuoto"><b>{{ ambito() === 'tutto' ? 'Tutti gli articoli con giacenza sono stati sparati' : 'Inventario di una parte' }}</b></div></td></tr> }

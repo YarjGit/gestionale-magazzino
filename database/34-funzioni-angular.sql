@@ -323,12 +323,8 @@ begin
   v_id := salva_movimento(p_id, p_mov, p_righe);
   if coalesce(p_mov ->> 'stato', '') = 'Definitivo' and coalesce(array_length(p_ordini, 1), 0) > 0 then
     update movimenti m set stato = 'Evaso', modificato_il = now(), modificato_da = auth.jwt() ->> 'email'
-    where m.id = any(p_ordini) and m.tipo = 'ordine_fornitore' and m.stato in ('Provvisorio', 'Definitivo')
-      and not exists (
-        select 1 from movimenti_righe r
-        where r.movimento_id = m.id
-          and r.quantita > coalesce((select sum(x.quantita) from movimenti_righe x join movimenti mx on mx.id = x.movimento_id
-                                     where x.ordine_riga_id = r.id and mx.tipo = 'carico_fornitore' and mx.stato in ('Definitivo', 'Evaso')), 0));
+    -- (database/39, 27/11/2026) l'ordine diventa Evaso anche se arrivato in parte: quello che manca resta negli inevasi del fornitore
+    where m.id = any(p_ordini) and m.tipo = 'ordine_fornitore' and m.stato in ('Provvisorio', 'Definitivo');
   end if;
   return v_id;
 end $$;

@@ -37,3 +37,13 @@
   .regole ol, .regole ul { margin: 4px 0 8px; padding-left: 20px; }
   .regole .attenzione { background: #fff6e5; border: 1px solid #f3d08a; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
   .regole .da-definire { grid-column: 1 / -1; background: #f3efff; border: 1px dashed #a48ee0; border-radius: 11px; padding: 10px 14px; font-size: 0.86rem; line-height: 1.45; }
+  /* Inventario per anno (27/11/2026, come il prototipo) */
+  .scelte-ns button.on[data-az="azzera"] { background: #fde4e4; color: var(--ko); font-weight: 700; }
+  .ultimo-sparo { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 14px; border-radius: 12px;
+    border: 2px solid #9fd8b9; background: #effaf3; font-size: 1.05rem; }
+  .ultimo-sparo.vecchio { border-color: #f3c46a; background: #fff6e5; }
+  .ultimo-sparo .anno-grande { font-size: 2rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1; }
+  .ultimo-sparo .aiuto-anno { color: var(--muted); font-size: 0.85rem; flex-basis: 100%; }
+  .anno-cella { width: 70px; text-align: center; font-weight: 700; }
+  .chip-anno { display: inline-block; padding: 1px 8px; border-radius: 6px; background: #eef1f6; font-weight: 700; font-family: "JetBrains Mono", monospace; font-size: 0.82rem; }
+  .chip-anno.vecchio { background: #fff3dd; color: #a15c00; }

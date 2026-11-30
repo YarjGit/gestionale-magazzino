@@ -134,7 +134,7 @@ export class Trasferimento extends SchedaBase {
       this.mov.inventarioInCorso(this.sedeId).then(i => this.inventario.set(i?.id ?? null), () => undefined);
       const { data: fs } = await this.supabase.client.from('fornitori').select('*').not('sede_collegata', 'is', null);
       ((fs ?? []) as Fornitore[]).forEach(f => f.sede_collegata && this.fornitoriSede.set(f.sede_collegata, f));
-      if (!this.nuovo) { await this.leggiSalvato(); return; }
+      if (!this.nuovo) { await this.leggiSalvato(); this.azioneDaElenco(null, () => this.stampaNota()); return; }
       if (this.ordineId || this.righeInevasi.length) await this.leggiDaOrdine();
       else this.cercaAperta.set(true);
     } catch (e) {
@@ -286,6 +286,14 @@ export class Trasferimento extends SchedaBase {
     if (!confirm('Uscire senza salvare?')) return;
     this.esciDaModifica();
     void this.router.navigateByUrl('/trasferimenti/a-filiali');
+  }
+
+  /** 🗑️ Elimina (database/41): solo chi manda e solo se non è ancora ricevuto; la merce torna in giacenza e gli articoli negli inevasi. */
+  protected elimina(): void {
+    void this.conSalvataggio(async () => {
+      const merce = ['Definitivo', 'Evaso'].includes(this.statoSalvato() ?? '') ? 'La merce torna nella giacenza di questa sede e gli articoli tornano negli inevasi.' : '';
+      if (await this.mov.eliminaConConferma(this.id()!, 'il trasferimento', merce, (t, e) => this.avvisi.mostra(t, e))) { this.esciDaModifica(); void this.router.navigateByUrl('/trasferimenti/a-filiali'); }
+    });
   }
 
   /** Chi ha mandato può annullare finché non è ricevuto (controllo nel database: annulla_movimento). */

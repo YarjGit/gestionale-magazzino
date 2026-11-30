@@ -14,6 +14,7 @@
     <button class="btn btn-light" (click)="excel()">📤 Excel</button>
     @if (ricevente() && spedito()) { <button class="btn btn-light" (click)="etichette()">🏷️ Stampa etichette</button> }
     @if (daRicevere()) { <button class="btn btn-verde" [disabled]="salvataggio()" (click)="confermaRicevuto()" title="La merce entra nella giacenza di questa sede">✔ Conferma ricevuto</button> }
+    @if (salvato() && !ricevente() && !ricevuto()) { <button class="btn btn-light" style="color:var(--ko)" [disabled]="salvataggio()" (click)="elimina()" title="Toglie del tutto il trasferimento (solo se non è ancora ricevuto)">🗑️ Elimina</button> }
     @if (salvato() && statoSalvato() !== 'Annullato' && !ricevente() && !ricevuto()) { <button class="btn btn-light" style="color:var(--ko)" [disabled]="salvataggio()" (click)="annullaTrasferimento()">✕ Annulla trasferimento</button> }
   </app-testa-scheda>
   @if (modifica$()) { <div class="azioni-scheda" style="display:flex;justify-content:flex-end;gap:8px;margin:-6px 0 12px"><button class="btn btn-light" (click)="stampaNota()">🖨️ Stampa nota</button></div> }

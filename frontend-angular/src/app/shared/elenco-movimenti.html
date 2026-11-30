@@ -55,6 +55,7 @@
           <th [class.num]="c === 'tot_art' || c === 'totale' || c === 'pezzi'" [class.sort]="ordinabile(c)" (click)="ordinaPer(c)">{{ titolo(c) }}
             @if (ordinabile(c)) { <span class="freccia">{{ ordine().colonna === c ? (ordine().crescente ? '▲' : '▼') : '▾' }}</span> }</th>
         }
+        @if (config().menuRiga) { <th style="width:44px"></th> }
       </tr></thead>
       <tbody>
         @for (r of righe(); track r.tipo + r.id) {
@@ -82,9 +83,21 @@
                 @case ('pezzi') { <td class="num">{{ toNumber(r.pezzi).toLocaleString('it-IT') }}</td> }
               }
             }
+            @if (config().menuRiga) {
+              <td class="menu-riga">
+                <button class="btn-menu" title="Altre azioni" (click)="apriMenu(r, $event)">⋮</button>
+                @if (menuAperto() === r.tipo + r.id) {
+                  <div class="menu-tendina">
+                    <button (click)="azioneMenu(r, 'modifica', $event)">✎ Modifica</button>
+                    <button (click)="azioneMenu(r, 'stampa', $event)">🖨️ Stampa movimento</button>
+                    <button class="rosso" (click)="annullaDaMenu(r, $event)">✕ Annulla movimento</button>
+                  </div>
+                }
+              </td>
+            }
           </tr>
         } @empty {
-          <tr><td [attr.colspan]="config().colonne.length + 1"><div class="vuoto">
+          <tr><td [attr.colspan]="config().colonne.length + (config().menuRiga ? 2 : 1)"><div class="vuoto">
             <b>{{ caricamento() ? 'Caricamento…' : conteggio()('') ? 'Nessun movimento con questi filtri' : 'Ancora nessun movimento in ' + config().titolo }}</b>
             @if (!caricamento()) { <span>{{ conteggio()('') ? 'Prova a cambiare o azzerare i filtri (anche l\'anno).' : config().nuovo ? 'Usa "' + config().nuovo!.testo + '" in alto per registrare il primo.' : 'I movimenti compariranno qui da soli.' }}</span> }
           </div></td></tr>

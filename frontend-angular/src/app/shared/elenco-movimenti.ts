@@ -40,6 +40,8 @@ export interface ConfigElencoMovimenti {
   /** etichetta del filtro sulla controparte (Fornitore, Cliente, Sede…); senza = niente filtro */
   controparte?: string;
   nota?: string;
+  /** menu ⋮ in fondo a ogni riga (come il prototipo): Modifica, Stampa movimento, Annulla movimento (annulla_movimento, database/41) */
+  menuRiga?: boolean;
 }
 
 const TITOLI: Record<ColonnaMovimento, string> = {
@@ -62,6 +64,15 @@ const ORDINA: Partial<Record<ColonnaMovimento, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './elenco-movimenti.html',
   styles: `
+    /* menu ⋮ della riga (Modifica, Stampa movimento, Annulla movimento) */
+    .menu-riga { position: relative; width: 44px; }
+    .btn-menu { border: none; background: none; font-size: 1.2rem; line-height: 1; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+    .btn-menu:hover { background: #eef1f6; color: var(--text); }
+    .menu-tendina { position: absolute; right: 8px; top: 34px; z-index: 20; min-width: 200px; background: #fff; border: 1px solid var(--line);
+      border-radius: 10px; box-shadow: 0 8px 24px rgba(20,30,50,0.15); padding: 6px; display: flex; flex-direction: column; }
+    .menu-tendina button { text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 7px; font: inherit; cursor: pointer; color: var(--text); }
+    .menu-tendina button:hover { background: #eef5ff; }
+    .menu-tendina button.rosso { color: var(--ko); }
     tr.cliccabile { cursor: pointer; }
     .azioni-top { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
     .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; font-size: 0.7rem; font-weight: 600; }
@@ -178,6 +189,36 @@ export class ElencoMovimenti {
   protected percentuale(r: MovimentoElencoRiga): number { const t = toNumber(r.pezzi); return t ? Math.round(toNumber(r.ricevuti) / t * 100) : 0; }
   protected classeTipo(r: MovimentoElencoRiga): [string, string] {
     return r.tipo === 'riallineamento' ? ['rettifica', '⇅'] : r.segno > 0 || r.tipo === 'ordine_fornitore' ? ['entrata', '↓'] : ['uscita', '↑'];
+  }
+
+  // ---------- Menu ⋮ della riga ----------
+  protected readonly menuAperto = signal<string | null>(null);
+  protected apriMenu(r: MovimentoElencoRiga, e: Event): void { e.stopPropagation(); this.menuAperto.set(this.menuAperto() === r.tipo + r.id ? null : r.tipo + r.id); }
+  /** Modifica / Stampa: si apre la scheda che entra subito in modifica o stampa (?modifica=1 / ?stampa=1). */
+  protected azioneMenu(r: MovimentoElencoRiga, azione: 'modifica' | 'stampa', e: Event): void {
+    e.stopPropagation();
+    this.menuAperto.set(null);
+    const p = percorsoMovimento(r.tipo, r.id);
+    if (p) void this.router.navigate(p, { queryParams: { [azione]: 1 } });
+  }
+  /** Annulla movimento: il database controlla (niente di collegato, trasferimento non ricevuto, giacenza) e annulla; resta barrato. */
+  protected async annullaDaMenu(r: MovimentoElencoRiga, e: Event): Promise<void> {
+    e.stopPropagation();
+    this.menuAperto.set(null);
+    if (r.stato === 'Annullato') { this.avvisi.mostra('Questo movimento è già annullato'); return; }
+    try {
+      const motivo = await this.supabase.rpc('motivo_non_eliminabile', { p_id: r.id });
+      if (motivo) { this.avvisi.mostra('Non si può annullare: ' + motivo, true); return; }
+      const nome = r.tipo === 'ordine_fornitore' ? "l'ordine" : r.tipo === 'carico_fornitore' ? 'il carico' : r.tipo === 'trasferimento_a_filiale' ? 'il trasferimento' : 'il movimento';
+      const definitivo = ['Definitivo', 'Evaso', 'Da ricevere'].includes(r.stato);
+      const merce = r.tipo === 'trasferimento_a_filiale' && definitivo ? '\nLa merce torna nella giacenza di questa sede e gli articoli tornano negli inevasi.'
+        : r.tipo === 'carico_fornitore' && definitivo ? '\nLa merce di questo carico esce dalla giacenza.'
+        : r.tipo === 'ordine_fornitore' ? '\nNon sarà più da caricare né da preparare.' : '';
+      if (!confirm(`Annullare ${nome} ${r.protocollo || '#' + r.id}?\n\nResta nell'elenco barrato come Annullato.${merce}`)) return;
+      await this.supabase.rpc('annulla_movimento', { p_id: r.id });
+      this.avvisi.mostra(nome[0].toUpperCase() + nome.slice(1) + ' annullato');
+      this.ricarica();
+    } catch (err) { this.avvisi.errore(err); }
   }
 
   protected apriRiga(r: MovimentoElencoRiga): void {

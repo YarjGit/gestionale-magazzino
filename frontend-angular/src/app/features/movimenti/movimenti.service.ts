@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import type { Cliente, Fornitore, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
+import type { Cliente, EsitoInventario, Fornitore, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { cent } from '../../shared/formato';
@@ -8,12 +8,12 @@ import type { ArticoloRiga, RigaMovimento } from '../../shared/righe-movimento';
 /** Movimento letto con le sue righe (articolo con la giacenza della sede di lavoro). */
 export interface MovimentoLetto {
   mov: Movimento & { fornitori: Pick<Fornitore, 'id' | 'codice' | 'ragione_sociale' | 'sede_collegata'> | null; clienti: Cliente | null };
-  righe: (RigaMovimento & { id: number; quantitaContata: number | null; azione: 'elimina' | null })[];
+  righe: (RigaMovimento & { id: number; quantitaContata: number | null; azione: MovimentoRiga['azione']; annoRiga: number | null })[];
 }
 
 type ArticoloDb = { id: string; codice: string; descrizione: string; barcode: string | null; fornitore_id: string | null; costo_netto: number | string;
   prezzo_vendita_ivato: number | string; anno_listino: number | null; unita_misura: string | null; aliquote_iva: { aliquota: number | string } | null };
-type RigaDb = Pick<MovimentoRiga, 'id' | 'quantita' | 'quantita_ordinata' | 'ordine_riga_id' | 'prezzo' | 'sconto' | 'etichette' | 'aggiunto_il' | 'quantita_contata' | 'azione'> & { articoli: ArticoloDb };
+type RigaDb = Pick<MovimentoRiga, 'id' | 'quantita' | 'quantita_ordinata' | 'ordine_riga_id' | 'prezzo' | 'sconto' | 'etichette' | 'aggiunto_il' | 'quantita_contata' | 'azione' | 'anno_acquisto'> & { articoli: ArticoloDb };
 
 export const articoloDaDb = (a: ArticoloDb, giacenza: number | null): ArticoloRiga => ({
   id: a.id, codice: a.codice, descrizione: a.descrizione, barcode: a.barcode, fornitore_id: a.fornitore_id, costo: cent(toNumber(a.costo_netto)),
@@ -33,7 +33,7 @@ export class MovimentiService {
 
   async leggi(id: number, sede: SedeId): Promise<MovimentoLetto | null> {
     const { data, error } = await this.supabase.client.from('movimenti')
-      .select(`*, fornitori(id, codice, ragione_sociale, sede_collegata), clienti(*), movimenti_righe(id, quantita, quantita_ordinata, ordine_riga_id, prezzo, sconto, etichette, aggiunto_il, quantita_contata, azione, articoli(${CAMPI_ARTICOLO}))`)
+      .select(`*, fornitori(id, codice, ragione_sociale, sede_collegata), clienti(*), movimenti_righe(id, quantita, quantita_ordinata, ordine_riga_id, prezzo, sconto, etichette, aggiunto_il, quantita_contata, azione, anno_acquisto, articoli(${CAMPI_ARTICOLO}))`)
       .eq('id', id).maybeSingle();
     if (error) throw new ErroreDatabase(error);
     if (!data) return null;
@@ -47,7 +47,7 @@ export class MovimentiService {
         id: r.id, pos: i + 1, articolo: articoloDaDb(r.articoli, giac.get(r.articoli.id) ?? null), qta: r.quantita_ordinata != null ? toNumber(r.quantita_ordinata) : q, sped: q,
         prezzo: toNumber(r.prezzo), sconto: toNumber(r.sconto), iva: '22', etichette: r.etichette ?? q, etichetteMan: (r.etichette ?? q) !== q,
         ordinata: r.quantita_ordinata == null ? null : toNumber(r.quantita_ordinata), ordineRigaId: r.ordine_riga_id, oltreAttesa: false,
-        ora: r.aggiunto_il ?? m.creato_il, giaScaricati: 0, quantitaContata: r.quantita_contata == null ? null : toNumber(r.quantita_contata), azione: r.azione
+        ora: r.aggiunto_il ?? m.creato_il, giaScaricati: 0, quantitaContata: r.quantita_contata == null ? null : toNumber(r.quantita_contata), azione: r.azione, annoRiga: r.anno_acquisto ?? null
       };
     });
     const { movimenti_righe: _, ...mov } = m;
@@ -88,9 +88,25 @@ export class MovimentiService {
   }
   confermaRicezione(id: number): Promise<null> { return this.supabase.rpc('conferma_ricezione', { p_id: id }); }
   annulla(id: number): Promise<null> { return this.supabase.rpc('annulla_movimento', { p_id: id }); }
+  /** 🗑️ Elimina (database/41): il movimento sparisce del tutto; i controlli li fa il database. */
+  elimina(id: number): Promise<null> { return this.supabase.rpc('elimina_movimento', { p_id: id }); }
+  /** Perché non si può eliminare o annullare (null = si può): per avvisare prima di chiedere conferma. */
+  motivoNonEliminabile(id: number): Promise<string | null> { return this.supabase.rpc('motivo_non_eliminabile', { p_id: id }); }
+  /**
+   * Tasto 🗑️ Elimina delle schede (carico, ordine, trasferimento), come eliminaDaScheda del prototipo: controlla, chiede conferma, elimina.
+   * Restituisce true se eliminato.
+   */
+  async eliminaConConferma(id: number, nome: string, merce: string, avvisa: (testo: string, errore?: boolean) => void): Promise<boolean> {
+    const motivo = await this.motivoNonEliminabile(id);
+    if (motivo) { avvisa('Non si può eliminare: ' + motivo, true); return false; }
+    if (!confirm(`ELIMINARE ${nome}?\n\nSparisce del tutto dagli elenchi e non si può recuperare (resta solo la riga in Attività Utenti).${merce ? '\n' + merce : ''}`)) return false;
+    await this.elimina(id);
+    avvisa(nome[0].toUpperCase() + nome.slice(1) + ' eliminato');
+    return true;
+  }
   aggiornaDocumento(id: number, dati: Partial<Movimento>): Promise<null> { return this.supabase.rpc('aggiorna_documento_movimento', { p_id: id, p_dati: dati }); }
   scalaOrdineCliente(id: number): Promise<number> { return this.supabase.rpc('scala_ordine_cliente', { p_ordine: id }); }
-  confermaInventario(id: number): Promise<{ contati: number; eliminati: number; non_disattivati: string[] }> { return this.supabase.rpc('conferma_inventario', { p_id: id }); }
+  confermaInventario(id: number): Promise<EsitoInventario> { return this.supabase.rpc('conferma_inventario', { p_id: id }); }
   annullaInevaso(riga: number, quantita: number, motivo: string): Promise<null> { return this.supabase.rpc('annulla_inevaso', { p_riga: riga, p_quantita: quantita, p_motivo: motivo }); }
 
   /** Inventario in corso nella sede (riallineamento provvisorio): vendite, scarichi, diminuzioni e trasferimenti lo dicono in rosso. */

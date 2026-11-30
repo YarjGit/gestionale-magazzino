@@ -100,6 +100,15 @@ export abstract class SchedaBase implements OnDestroy {
   }
   ngOnDestroy(): void { this.modifiche.imposta(false); }
 
+  /**
+   * Scheda aperta dal menu ⋮ di un elenco (come il prototipo): ?modifica=1 entra subito in modifica, ?stampa=1 stampa subito.
+   * Da chiamare quando il movimento è letto.
+   */
+  protected azioneDaElenco(modifica: (() => void) | null, stampa: (() => void) | null): void {
+    if (this.nuovo || this.errore()) return;
+    if (this.query.get('modifica') === '1' && modifica) modifica();
+    if (this.query.get('stampa') === '1' && stampa) setTimeout(stampa, 300);
+  }
   protected entraInModifica(): void { this.modifica.set(true); this.modifiche.imposta(true); }
   protected esciDaModifica(): void { this.modifica.set(false); this.modifiche.imposta(false); }
 

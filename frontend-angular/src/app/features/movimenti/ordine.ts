@@ -83,6 +83,12 @@ export class Ordine extends SchedaBase {
    * "⛔ Annulla ordine" (come nel prototipo): l'ordine diventa Annullato, non si cancella. Il database (annulla_ordine, database/34)
    * controlla permessi, stato (solo Provvisorio o Definitivo) e che non sia arrivato niente.
    */
+  /** 🗑️ Elimina (database/41): solo se non è arrivato niente. */
+  protected elimina(): void {
+    void this.conSalvataggio(async () => {
+      if (await this.mov.eliminaConConferma(this.id()!, "l'ordine", '', (t, e) => this.avvisi.mostra(t, e))) { this.esciDaModifica(); void this.router.navigateByUrl('/movimenti/ordini-fornitori'); }
+    });
+  }
   protected annullaOrdine(): void {
     const nome = this.protocollo() || '#' + this.id();
     if (!confirm(`Annullare l'ordine ${nome}?\n\nResta nell'elenco come Annullato, ma non sarà più da caricare né da preparare.`)) return;
@@ -114,6 +120,7 @@ export class Ordine extends SchedaBase {
     } finally {
       this.caricamento.set(false);
     }
+    this.azioneDaElenco(() => this.modificaOrdine(), () => this.stampa());
   }
 
   /** Fornitori della sede; nessuna sede può fare un ordine a se stessa (resta solo negli ordini vecchi già fatti così). */

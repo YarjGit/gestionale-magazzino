@@ -39,7 +39,7 @@ export class CarichiFornitori {
   protected readonly q = q;
   protected readonly ordini = signal<Ritorno<'ordini_da_caricare'>>([]);
   protected readonly config: ConfigElencoMovimenti = {
-    titolo: 'Carichi da Fornitori', tipo: 'carico_fornitore', csv: 'carichi-fornitori', controparte: 'Fornitore',
+    titolo: 'Carichi da Fornitori', tipo: 'carico_fornitore', csv: 'carichi-fornitori', controparte: 'Fornitore', menuRiga: true,
     stati: ['Definitivo', 'Provvisorio', 'Annullato'],
     colonne: ['numero', 'stato', 'data', 'controparte', 'bolla', 'causale', 'tot_art', 'totale', 'pezzi'],
     titoli: { data: 'Carico', controparte: 'Fornitore' },
@@ -70,7 +70,7 @@ export class OrdiniFornitori {
   protected readonly articoliInAttesa = signal(0);
   protected readonly mostraInevasi = computed(() => this.sede.sedeId() !== 'magazzino-centrale' || this.articoliInAttesa() > 0);
   protected readonly config: ConfigElencoMovimenti = {
-    titolo: 'Ordini a Fornitori', tipo: 'ordine_fornitore', csv: 'ordini-fornitori', controparte: 'Fornitore',
+    titolo: 'Ordini a Fornitori', tipo: 'ordine_fornitore', csv: 'ordini-fornitori', controparte: 'Fornitore', menuRiga: true,
     stati: ['Provvisorio', 'Definitivo', 'Con inevasi', 'Evaso', 'Annullato'],
     colonne: ['numero', 'stato', 'data', 'controparte', 'causale', 'arrivato', 'totale', 'pezzi'],
     titoli: { numero: 'Protocollo / Mov.', controparte: 'Fornitore' },
@@ -116,7 +116,7 @@ export class TrasferimentiAFiliali {
   protected readonly ordiniInevasi = signal(0);
   protected readonly mostraInevasi = computed(() => this.sede.sedeId() === 'magazzino-centrale' || this.ordiniInevasi() > 0);
   protected readonly config: ConfigElencoMovimenti = {
-    titolo: 'Trasferimenti a Filiali', tipo: 'trasferimento_a_filiale', csv: 'trasferimenti-a-filiali', controparte: 'Sede di destinazione',
+    titolo: 'Trasferimenti a Filiali', tipo: 'trasferimento_a_filiale', csv: 'trasferimenti-a-filiali', controparte: 'Sede di destinazione', menuRiga: true,
     nota: '🔄 Scegli la <b>sede che riceve</b>: quando il trasferimento è <b>definitivo</b> la merce esce da qui; entra nella giacenza dell\'altra sede quando lei <b>conferma il ricevuto</b>. Verso le sedi estere senza IVA (0%).',
     stati: ['Definitivo', 'Provvisorio', 'Annullato'],
     colonne: ['numero', 'stato', 'data', 'controparte', 'causale', 'totale', 'pezzi'],

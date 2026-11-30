@@ -99,6 +99,7 @@ export class Carico extends SchedaBase {
     } finally {
       this.caricamento.set(false);
     }
+    this.azioneDaElenco(() => this.modificaCarico(), () => this.stampa());
   }
 
   protected campo(k: keyof DocCarico, e: Event): void { const v = this.testo(e); this.doc.update(d => ({ ...d, [k]: v })); }
@@ -156,6 +157,13 @@ export class Carico extends SchedaBase {
     } catch (e) { this.avvisi.errore(e); }
   }
 
+  /** 🗑️ Elimina (database/41): se Definitivo la merce del carico esce dalla giacenza. */
+  protected elimina(): void {
+    void this.conSalvataggio(async () => {
+      const merce = ['Definitivo', 'Evaso'].includes(this.statoSalvato()) ? 'La merce di questo carico esce dalla giacenza.' : '';
+      if (await this.mov.eliminaConConferma(this.id()!, 'il carico', merce, (t, e) => this.avvisi.mostra(t, e))) { this.esciDaModifica(); void this.router.navigateByUrl('/movimenti/carichi-fornitori'); }
+    });
+  }
   protected modificaCarico(): void {
     this.prima = { stato: this.stato(), fornitore: this.fornitore(), doc: { ...this.doc() }, spese: [...this.spese()], righe: this.righe().map(r => ({ ...r })) };
     this.entraInModifica();

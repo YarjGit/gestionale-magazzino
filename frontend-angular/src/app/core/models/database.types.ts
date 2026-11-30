@@ -196,6 +196,9 @@ export interface Movimento {
   modificato_da: string | null;
 }
 
+/** Esito della conferma di un inventario (conferma_inventario, database/38). */
+export interface EsitoInventario { contati: number; azzerati: number; lasciati: number; eliminati: number; non_disattivati: string[] }
+
 export interface MovimentoRiga {
   id: number;
   movimento_id: number;
@@ -204,7 +207,10 @@ export interface MovimentoRiga {
   /** Pezzi del movimento (con segno solo nel riallineamento). */
   quantita: Numerico;
   quantita_contata: Numerico | null; // inventario
-  azione: 'elimina' | null;          // inventario: articolo non sparato da eliminare
+  /** inventario: non sparato da eliminare (a zero e disattivato), da lasciare com'è o messo a zero (database/38) */
+  azione: 'elimina' | 'lascia' | 'azzera' | null;
+  /** anno di acquisto della singola riga (inventario per anno, montaggio: database/38); null = quello del movimento */
+  anno_acquisto: number | null;
   ordine_riga_id: number | null;     // riga d'ordine evasa da questa riga (trasferimenti, scarichi cliente)
   prezzo: Numerico;
   sconto: Numerico;
@@ -215,7 +221,7 @@ export interface MovimentoRiga {
 
 /** Riga da mandare a `salva_movimento` (senza id, movimento_id e totale). */
 export type RigaDaSalvare = Pick<MovimentoRiga, 'articolo_id'> &
-  Partial<Pick<MovimentoRiga, 'quantita_ordinata' | 'quantita_contata' | 'azione' | 'ordine_riga_id' | 'sconto' | 'etichette'>> & {
+  Partial<Pick<MovimentoRiga, 'quantita_ordinata' | 'quantita_contata' | 'azione' | 'anno_acquisto' | 'ordine_riga_id' | 'sconto' | 'etichette'>> & {
     quantita: number;
     aggiunto_il?: string | null;
     prezzo: number;
@@ -307,12 +313,17 @@ export interface RpcFunzioni {
   conferma_ricezione: { args: { p_id: number }; ritorno: null };
   /** Annulla un movimento; un trasferimento già ricevuto non si annulla; controllo giacenza. */
   annulla_movimento: { args: { p_id: number }; ritorno: null };
+  /** database/41: toglie del tutto un movimento (stessi controlli di annulla_movimento) */
+  elimina_movimento: { args: { p_id: number }; ritorno: null };
+  /** database/41: perché un movimento non si può eliminare/annullare (null = si può) */
+  motivo_non_eliminabile: { args: { p_id: number }; ritorno: string | null };
   /** Cancella in tutto o in parte un inevaso (resta registrato). */
   annulla_inevaso: { args: { p_riga: number; p_quantita: number; p_motivo: string }; ritorno: null };
   /** Ordine scalato: si aggiornano solo i dati del documento. */
   aggiorna_documento_movimento: { args: { p_id: number; p_dati: Partial<Movimento> }; ritorno: null };
   /** Conferma l'inventario calcolando le differenze nel database. */
-  conferma_inventario: { args: { p_id: number }; ritorno: { contati: number; eliminati: number; non_disattivati: string[] } };
+  /** database/38: contati, non sparati messi a zero, lasciati, eliminati (disattivati) e quelli non disattivati perché in altre sedi */
+  conferma_inventario: { args: { p_id: number }; ritorno: EsitoInventario };
   salva_articolo: { args: { p_id: string | null; p_dati: Partial<Articolo>; p_versione: string | null }; ritorno: string };
   salva_fornitore: { args: { p_id: string | null; p_dati: Partial<Fornitore>; p_sedi: SedeId[] | null }; ritorno: string };
   salva_cliente: { args: { p_id: string | null; p_dati: Partial<Cliente> }; ritorno: string };

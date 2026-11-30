@@ -10,6 +10,7 @@
     (modificaClick)="modificaCarico()" (annulla)="annullaModifica()" (salva)="salva($event)">
     <button class="btn btn-light" (click)="etichette()">🏷️ Etichette movimento</button>
     <button class="btn btn-light" (click)="stampa()">🖨️ Stampa</button>
+    @if (id() && !modifica()) { <button class="btn btn-light" style="color:var(--ko)" [disabled]="salvataggio()" (click)="elimina()" title="Toglie del tutto il carico (con i controlli su giacenza e collegamenti)">🗑️ Elimina</button> }
     <button class="btn btn-light" (click)="excel()">📤 Excel</button>
   </app-testa-scheda>
 

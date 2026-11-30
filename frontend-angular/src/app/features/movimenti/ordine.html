@@ -10,6 +10,7 @@
     [testoModifica]="nuovo ? 'Nuovo ordine: scegli il fornitore (obbligatorio) e aggiungi gli articoli nella scheda Articoli.' : 'Stai modificando l\'ordine. Ricordati di salvare.'"
     (modificaClick)="modificaOrdine()" (annulla)="annullaModifica()" (salva)="salva($event)">
     <button class="btn btn-light" (click)="stampa()">🖨️ Stampa</button>
+    @if (id() && !modifica()) { <button class="btn btn-light" style="color:var(--ko)" [disabled]="salvataggio()" (click)="elimina()" title="Toglie del tutto l'ordine (solo se non è arrivato niente)">🗑️ Elimina</button> }
     <button class="btn btn-light" (click)="excel()">📤 Excel</button>
     <!-- solo un ordine salvato e non ancora arrivato: i controlli veri li fa il database (annulla_ordine) -->
     @if (id() && !modifica() && modificabile()) {
