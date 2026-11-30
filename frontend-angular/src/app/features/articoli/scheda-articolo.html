@@ -40,6 +40,8 @@
       <button class="scheda-tab" [class.active]="tab() === 'dettagli'" (click)="apriTab('dettagli')">📄 Dettagli</button>
       <button class="scheda-tab" [class.active]="tab() === 'materiali'" (click)="apriTab('materiali')">🧵 Materiali
         @if (modulo().materiali.length) { <span class="n">{{ modulo().materiali.length }}</span> }</button>
+      <button class="scheda-tab" [class.active]="tab() === 'componenti'" (click)="apriTab('componenti')">🧩 Composto da
+        @if (modulo().componenti.length) { <span class="n">{{ modulo().componenti.length }}</span> }</button>
       <!-- articolo nuovo: giacenze, movimenti e storico arrivano dopo il salvataggio -->
       @if (!nuovo) {
         <button class="scheda-tab" [class.active]="tab() === 'giacenza'" (click)="apriTab('giacenza')">📦 Giacenza</button>
@@ -170,6 +172,51 @@
       </table></div>
       <datalist id="elencoFornMat">@for (f of fornitori(); track f.id) { <option [value]="f.nome"></option> }</datalist>
       @if (inModifica()) { <button class="btn btn-light" style="margin-top:10px" (click)="aggiungiMateriale()">＋ Aggiungi materiale</button> }
+    </div>
+    }
+
+    <!-- ===== COMPOSTO DA: pezzi da montare (es. calice = nodo in alabastro + coppa), database/40 ===== -->
+    @if (tab() === 'componenti') {
+    <div class="pannello-tab">
+      <div class="nota-viola">🧩 Se questo articolo si ottiene <b>montando altri articoli</b> (es. calice = nodo in alabastro + coppa), scrivi qui i pezzi
+        e quanti ne servono per farne uno. Quando un carico o un aumento giacenza Definitivo porta questi pezzi, il gestionale propone di <b>montarli</b>:
+        i pezzi escono dalla giacenza ed entrano gli articoli montati, con l'anno del montaggio.</div>
+      <div class="table-wrap"><table class="tab-materiali">
+        <thead><tr><th>Pezzo</th><th class="num" style="width:14%">Per 1 pezzo</th><th class="num" style="width:14%">Costo pezzo</th><th class="num" style="width:14%">Totale</th>@if (inModifica()) { <th style="width:40px"></th> }</tr></thead>
+        <tbody>
+          @for (c of modulo().componenti; track c.articolo_id; let i = $index) {
+            <tr>
+              <td><span class="codice">{{ c.codice }}</span> {{ c.descrizione }}</td>
+              <td class="num">@if (inModifica()) { <input class="in-mat" style="text-align:right" [value]="percento(c.quantita)" (change)="cambiaQuantitaPezzo(i, $event)"> } @else { {{ percento(c.quantita) }} }</td>
+              <td class="num">{{ numero(c.costo) }}</td>
+              <td class="num">{{ numero(c.costo * c.quantita) }}</td>
+              @if (inModifica()) { <td><button class="btn-riga cestino" title="Togli il pezzo" (click)="togliPezzo(i)">🗑</button></td> }
+            </tr>
+          } @empty {
+            <tr><td colspan="5"><div class="vuoto"><b>Non è un articolo montato</b><span>{{ inModifica() ? 'Scrivi o spara qui sotto il codice di un pezzo (es. il nodo, poi la coppa).' : 'Per indicare i pezzi premi Modifica.' }}</span></div></td></tr>
+          }
+        </tbody>
+        <tfoot><tr><td colspan="3">Costo dai pezzi <small style="font-weight:500;color:var(--muted)">(provvisorio: il calcolo del costo è ancora da decidere)</small></td>
+          <td class="num">{{ numero(totaleComponenti()) }}</td>@if (inModifica()) { <td></td> }</tr></tfoot>
+      </table></div>
+      @if (inModifica()) {
+        <div style="margin-top:10px;max-width:560px;position:relative">
+          <input #cercaPezzo class="in-mat" placeholder="＋ Scrivi parte del codice o della descrizione, o spara il barcode" autocomplete="off"
+            (input)="scriviPezzo($event)" (keydown)="tastoPezzo($event)" (blur)="pezziTrovati.set([])">
+          @if (pezziTrovati().length) {
+            <div class="suggerimenti show">
+              @for (p of pezziTrovati(); track p.id; let i = $index) {
+                <div class="sugg" [class.attivo]="i === pezzoAttivo()" (mousedown)="$event.preventDefault(); scegliPezzo(p, cercaPezzo)"><span class="codice">{{ p.codice }}</span>{{ p.descrizione }}</div>
+              }
+            </div>
+          }
+        </div>
+      } @else if (articolo() && modulo().componenti.length) {
+        <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-primary" type="button" [disabled]="salvataggio()" (click)="montaAdesso()">🧩 Monta adesso</button>
+          <small style="color:var(--muted)">con i pezzi che sono già in giacenza in questa sede (es. pezzi caricati prima, montati finora "a mente")</small>
+        </div>
+      }
     </div>
     }
 

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { Articolo, LottoArticolo, MovimentoArticolo, PrevistoSede, RegistroAttivita, SedeId } from '../../core/models/database.types';
+import { toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 
 /** Articolo letto per la scheda, con la percentuale IVA della sua aliquota. */
@@ -17,6 +18,22 @@ export class SchedaArticoloService {
     const { data, error } = await this.supabase.client.from('articoli').select('*, aliquote_iva(aliquota)').eq('codice', codice).maybeSingle();
     if (error) throw new ErroreDatabase(error);
     return (data as ArticoloScheda | null) ?? null;
+  }
+
+  /** Codice, descrizione e costo dei pezzi di un articolo montato (scheda "Composto da"). */
+  async pezzi(ids: string[]): Promise<Map<string, { codice: string; descrizione: string; costo: number }>> {
+    const m = new Map<string, { codice: string; descrizione: string; costo: number }>();
+    if (!ids.length) return m;
+    const { data, error } = await this.supabase.client.from('articoli').select('id, codice, descrizione, costo_netto').in('id', ids);
+    if (error) throw new ErroreDatabase(error);
+    (data ?? []).forEach(x => m.set(x.id, { codice: x.codice, descrizione: x.descrizione, costo: Math.round(toNumber(x.costo_netto) * 100) / 100 }));
+    return m;
+  }
+
+  /** Ricerca di un pezzo da montare: codice o barcode esatto in cima, poi parte del codice o della descrizione (cerca_articoli). */
+  async cercaPezzi(testo: string, sede: SedeId): Promise<{ id: string; codice: string; descrizione: string; costo: number; esatto: boolean }[]> {
+    const l = await this.supabase.rpc('cerca_articoli', { p_testo: testo, p_sede: sede, p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 15 });
+    return l.map(a => ({ id: a.id, codice: a.codice, descrizione: a.descrizione, costo: Math.round(toNumber(a.costo_netto) * 100) / 100, esatto: a.esatto }));
   }
 
   lotti(articolo: string, sede: SedeId): Promise<LottoArticolo[]> {

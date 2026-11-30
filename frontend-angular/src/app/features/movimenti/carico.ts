@@ -2,17 +2,23 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { RouterLink } from '@angular/router';
 import type { Fornitore, MovimentoDaSalvare, RpcFunzioni } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
-import { SupabaseService } from '../../core/services/supabase.service';
+import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { CercaFornitore } from '../../shared/cerca-fornitore';
 import { excelMovimento, riepilogoFornitore } from '../../shared/excel';
 import { cent, dataIt, leggiNumero, numero } from '../../shared/formato';
 import { righeDestinatario, salvaPerStampa } from '../../shared/intestazioni';
-import { RigheMovimentoComponent, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
+import { RigheMovimentoComponent, type ArticoloRiga, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import { FornitoriSedeService, type FornitoreBreve } from '../fornitori/fornitori-sede.service';
+import { MontaggioService } from '../../shared/montaggio';
 import { MovimentiService } from './movimenti.service';
 
 type OrdineAperto = RpcFunzioni['ordini_da_caricare']['ritorno'][number];
+/** Articolo dell'ordine non arrivato del tutto (scheda Mancanti). */
+interface Mancante { ordineRigaId: number; articolo: ArticoloRiga; ordinata: number; arrivata: number }
+/** Riga della vista inevasi_fornitori (database/39). */
+interface InevasoFornitore { ordine_riga_id: number; ordine_id: number; protocollo: string | null; data_ordine: string; fornitore_id: string | null;
+  fornitore: string | null; articolo_id: string; prezzo: number; ordinata: number; residuo: number }
 interface DocCarico { data: string; dataDoc: string; dataBolla: string; numBolla: string; porto: string; condPag: string; sped: string; tracking: string; causale: string; annot: string }
 const SPESE = ['Spese', 'Spese trasporto', 'Spese fisse corriere', 'Spese % corriere', 'Spese accessorie', 'Spese volo'];
 
@@ -32,10 +38,14 @@ export class Carico extends SchedaBase {
   private readonly supabase = inject(SupabaseService);
   private readonly fornitoriSede = inject(FornitoriSedeService);
   private readonly righeComp = viewChild(RigheMovimentoComponent);
+  private readonly montaggio = inject(MontaggioService);
+  /** tasto "🧩 Monta": carico Definitivo con pezzi di articoli composti che si possono montare */
+  protected readonly puoMontare = signal(false);
 
   protected readonly SPESE = SPESE;
   protected readonly numero = numero;
   protected readonly dataIt = dataIt;
+  protected readonly cent = cent;
   protected readonly perEstero = computed(() => this.sede.sedeId() === 'cal-roma-estero');
   /** CAL SMM Roma non usa condizione di pagamento, sede che riceve e spedizione nei carichi (chiesto dall'utente, come nel prototipo) */
   protected readonly caricoSemplice = computed(() => this.sede.sedeId() === 'cal-smm-roma');
@@ -63,7 +73,25 @@ export class Carico extends SchedaBase {
   protected readonly pezzi = computed(() => this.righe().reduce((s, r) => s + (r.articolo ? r.sped : 0), 0));
   protected readonly totSpese = computed(() => cent(this.spese().reduce((s, v) => s + v, 0)));
   protected readonly anno = computed(() => Number(this.doc().data.slice(0, 4)) || new Date().getFullYear());
-  protected readonly mancanti = computed(() => this.righe().filter(r => r.articolo && r.ordinata != null && r.sped < r.ordinata));
+  /**
+   * Righe d'ordine collegate a questo carico (ordine o inevasi del fornitore): restano anche se la riga si toglie col cestino,
+   * così un articolo non arrivato del tutto compare tra i Mancanti.
+   */
+  private readonly righeOrdine = signal<Map<number, { articolo: ArticoloRiga; ordinata: number }>>(new Map());
+  /** scelta per ogni articolo mancante (chiave = riga d'ordine): negli inevasi o non arriverà più, col motivo */
+  protected readonly scelteMancanti = signal<Map<number, { scelta: 'inevaso' | 'cancella'; motivo: string }>>(new Map());
+  /** Mancanti: ordinato ma non arrivato (database/39: restano negli inevasi del fornitore o si cancellano col motivo). */
+  protected readonly mancanti = computed((): Mancante[] => {
+    const per = new Map<number, Mancante>();
+    this.righeOrdine().forEach((o, id) => per.set(id, { ordineRigaId: id, articolo: o.articolo, ordinata: o.ordinata, arrivata: 0 }));
+    this.righe().forEach(r => {
+      if (!r.articolo || !r.ordineRigaId || r.ordinata == null) return;
+      const m = per.get(r.ordineRigaId) ?? { ordineRigaId: r.ordineRigaId, articolo: r.articolo, ordinata: r.ordinata, arrivata: 0 };
+      m.arrivata = cent(m.arrivata + r.sped);
+      per.set(r.ordineRigaId, m);
+    });
+    return [...per.values()].filter(m => m.arrivata < m.ordinata);
+  });
   protected readonly etichetteTot = computed(() => this.righe().reduce((s, r) => s + (r.articolo && r.sped > 0 ? r.etichette : 0), 0));
 
   constructor() {
@@ -79,6 +107,8 @@ export class Carico extends SchedaBase {
         this.fornitori.set(await this.fornitoriSede.elenco(this.sedeId));
         const ordine = Number(this.query.get('ordine'));
         if (ordine) await this.apriOrdine(ordine);
+        const righeInevasi = (this.query.get('righe') ?? '').split(',').map(Number).filter(Boolean);
+        if (righeInevasi.length) await this.apriInevasi(righeInevasi);
         return;
       }
       const letto = await this.mov.leggi(this.id()!, this.sedeId);
@@ -94,6 +124,7 @@ export class Carico extends SchedaBase {
       this.collegatoDaOrdine.set(letto.righe.some(r => r.ordineRigaId));
       this.fornitori.set(await this.fornitoriSede.elenco(this.sedeId, [m.fornitore_id]));
       this.testoModifica.set('Stai modificando il carico. Ricordati di salvare.');
+      if (m.stato === 'Definitivo') void this.montaggio.siPuoMontare(this.sedeId, this.righeMontaggio()).then(si => this.puoMontare.set(si));
     } catch (e) {
       this.errore.set(e instanceof Error ? e.message : String(e));
     } finally {
@@ -129,6 +160,60 @@ export class Carico extends SchedaBase {
     this.testoModifica.set(`Carico dall'ordine ${o.prot} del ${dataIt(o.data)}: le quantità sono quelle ancora da arrivare. Correggile con − / +, metti lo sconto riga per riga o togli con il cestino quello che non è arrivato, poi salva.`);
   }
 
+  /**
+   * ?righe=5,9 (Dashboard o pagina Inevasi, scheda "Da ricevere dai fornitori"): carico degli inevasi del fornitore scelti,
+   * di ordini già Evasi. Spedita = quanto manca, poi − / + o cestino; quello che non arriva torna tra i Mancanti.
+   */
+  private async apriInevasi(ids: number[]): Promise<void> {
+    const { data, error } = await this.supabase.client.from('inevasi_fornitori')
+      .select('ordine_riga_id, ordine_id, protocollo, data_ordine, fornitore_id, fornitore, articolo_id, prezzo, ordinata, residuo')
+      .eq('sede_richiedente', this.sedeId).in('ordine_riga_id', ids).gt('residuo', 0);
+    if (error) throw new ErroreDatabase(error);
+    const lista = (data ?? []) as InevasoFornitore[];
+    if (!lista.length) { this.avvisi.mostra("Questi inevasi sono già arrivati o cancellati: non c'è più niente da caricare", true); return; }
+    const forn = lista[0].fornitore_id;
+    if (lista.some(r => r.fornitore_id !== forn)) this.avvisi.mostra('Attenzione: gli inevasi scelti sono di fornitori diversi; qui ci sono solo quelli del primo', true);
+    const delForn = lista.filter(r => r.fornitore_id === forn);
+    if (forn && !this.fornitori().some(f => f.id === forn)) this.fornitori.set(await this.fornitoriSede.elenco(this.sedeId, [forn]));
+    await this.scegliFornitore(forn);
+    const art = await this.mov.articoli([...new Set(delForn.map(r => r.articolo_id))], this.sedeId);
+    let pos = this.righe().reduce((m, r) => Math.max(m, r.pos), 0);
+    const nuove: RigaMovimento[] = delForn.filter(r => art.has(r.articolo_id)).map(r => {
+      const a = art.get(r.articolo_id)!, residuo = toNumber(r.residuo);
+      return { pos: ++pos, articolo: a, qta: residuo, sped: residuo, prezzo: cent(toNumber(r.prezzo)), sconto: 0, iva: a.iva === 4 ? '04' : a.iva === 0 ? '0' : '22',
+        etichette: residuo, etichetteMan: false, ordinata: residuo, ordineRigaId: r.ordine_riga_id, oltreAttesa: false, ora: new Date().toISOString(), giaScaricati: 0 };
+    });
+    this.ricordaRigheOrdine(nuove);
+    this.righe.update(l => [...l.filter(r => r.articolo), ...nuove]);
+    // gli ordini sono già Evasi: si mostrano tra i collegati (salva_carico non li cambia)
+    const ordini = [...new Map(delForn.map(r => [r.ordine_id, r])).values()];
+    this.ordiniCollegati.update(l => [...l, ...ordini.map(r => ({ id: r.ordine_id, prot: r.protocollo ?? '#' + r.ordine_id, data: r.data_ordine, stato: 'Evaso',
+      fornitore: r.fornitore ?? '', fornitore_id: r.fornitore_id, righe: delForn.filter(x => x.ordine_id === r.ordine_id).length,
+      pezzi: delForn.filter(x => x.ordine_id === r.ordine_id).reduce((s, x) => s + toNumber(x.residuo), 0) }))]);
+    const prot = ordini.map(r => r.protocollo ?? '#' + r.ordine_id).join(', ');
+    this.tab.set('articoli');
+    this.testoModifica.set(`Carico degli inevasi del fornitore (ordini ${prot}): le quantità sono quelle che mancavano. Correggile con − / + o togli con il cestino quello che non è arrivato, poi salva.`);
+  }
+
+  private ricordaRigheOrdine(righe: RigaMovimento[]): void {
+    this.righeOrdine.update(m => {
+      const n = new Map(m);
+      righe.forEach(r => r.articolo && r.ordineRigaId && r.ordinata != null && n.set(r.ordineRigaId, { articolo: r.articolo, ordinata: r.ordinata }));
+      return n;
+    });
+  }
+
+  protected sceltaMancante(id: number): { scelta: 'inevaso' | 'cancella'; motivo: string } { return this.scelteMancanti().get(id) ?? { scelta: 'inevaso', motivo: '' }; }
+  protected cambiaMancante(id: number, campo: 'scelta' | 'motivo', e: Event): void {
+    const v = this.testo(e);
+    this.scelteMancanti.update(m => {
+      const n = new Map(m), s = { ...this.sceltaMancante(id) };
+      if (campo === 'scelta') s.scelta = v === 'cancella' ? 'cancella' : 'inevaso'; else s.motivo = v;
+      n.set(id, s);
+      return n;
+    });
+  }
+
   protected async collegaScelto(): Promise<void> {
     const o = this.ordiniFornitore().find(x => x.id === this.ordineScelto());
     if (o) await this.collega(o, false);
@@ -147,6 +232,7 @@ export class Carico extends SchedaBase {
           iva: a.iva === 4 ? '04' : a.iva === 0 ? '0' : '22', etichette: precompila ? residuo : 0, etichetteMan: false, ordinata: residuo,
           ordineRigaId: r.ordine_riga_id, oltreAttesa: false, ora: new Date().toISOString(), giaScaricati: 0 };
       });
+      this.ricordaRigheOrdine(nuove);
       this.righe.update(l => [...l.filter(r => r.articolo), ...nuove]);
       this.ordiniCollegati.update(l => [...l, o]);
       this.ordiniFornitore.update(l => l.filter(x => x.id !== o.id));
@@ -190,11 +276,42 @@ export class Carico extends SchedaBase {
         causale: t(d.causale), annotazioni: t(d.annot), porto: d.porto, condizione_pagamento: t(d.condPag), spedizioniere: t(d.sped), tracking: t(d.tracking),
         spese: this.totSpese()
       };
+      // Articoli dell'ordine non arrivati: negli inevasi del fornitore o cancellati col motivo (solo quando il carico è Definitivo)
+      const mancanti = m.stato === 'Definitivo' ? this.mancanti() : [];
+      const daCancellare = mancanti.filter(x => this.sceltaMancante(x.ordineRigaId).scelta === 'cancella');
+      if (daCancellare.some(x => !this.sceltaMancante(x.ordineRigaId).motivo.trim())) {
+        this.tab.set('riordini');
+        this.avvisi.mostra('Scheda Mancanti: per gli articoli che non arriveranno più scrivi il motivo', true);
+        return;
+      }
+      if (mancanti.length && !confirm(`Non sono arrivati ${mancanti.length} articoli dell'ordine:\n` +
+          `• ${mancanti.length - daCancellare.length} vanno negli inevasi del fornitore (arriveranno dopo)\n` +
+          `• ${daCancellare.length} non arriveranno più (cancellati con il motivo)\n\nSalvare il carico?`)) { this.tab.set('riordini'); return; }
       const righe = this.mov.daSalvare(this.righe(), { spedita: true, conOrdinata: true });
       const ordini = [...new Set([...this.ordiniCollegati().map(o => o.id)])];
+      // salva_carico (database/39): gli ordini collegati diventano Evasi anche se arrivati in parte
       const nuovoId = await this.mov.salvaCarico(this.id(), m, righe, this.versione, ordini);
+      for (const x of daCancellare) {
+        await this.mov.annullaInevaso(x.ordineRigaId, cent(x.ordinata - x.arrivata), this.sceltaMancante(x.ordineRigaId).motivo.trim())
+          .catch((e: unknown) => this.avvisi.mostra(`Carico salvato, ma ${x.articolo.codice} non sono riuscito a toglierlo dagli inevasi: ${e instanceof Error ? e.message : String(e)}`, true));
+      }
       this.avvisi.mostra(m.stato === 'Definitivo' ? `Carico salvato: ${this.pezzi()} pezzi caricati in giacenza` : `Carico salvato come ${m.stato.toLowerCase()}: la giacenza non cambia finché non è definitivo`);
+      // pezzi di articoli da montare (es. nodi e coppe → calici): si propone il montaggio prima di andare avanti
+      if (m.stato === 'Definitivo') {
+        this.esciDaModifica();
+        if (await this.montaggio.proponi(this.sedeId, this.righeMontaggio(), nuovoId, 'carico')) return;
+      }
       this.dopoSalvataggio('/carico', nuovoId, chiudi, '/movimenti/carichi-fornitori');
+    });
+  }
+
+  private righeMontaggio(): { articolo_id: string; quantita: number }[] {
+    return this.righe().filter(r => r.articolo && r.sped > 0).map(r => ({ articolo_id: r.articolo!.id, quantita: r.sped }));
+  }
+  /** 🧩 Monta: articoli composti con i pezzi di questo carico (e quelli in giacenza); chiusa la finestra si rilegge la scheda. */
+  protected monta(): void {
+    void this.conSalvataggio(async () => {
+      if (!(await this.montaggio.proponi(this.sedeId, this.righeMontaggio(), this.id(), 'carico'))) this.dopoSalvataggio('/carico', this.id()!, false, '');
     });
   }
 

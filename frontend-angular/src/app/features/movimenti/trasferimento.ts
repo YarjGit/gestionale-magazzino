@@ -24,6 +24,12 @@ interface RigaTrasf {
   dataOrdine: string | null;
   sez: Sezione;
   scelto: boolean;
+  /** id della riga nel database (trasferimento salvato) */
+  rigaDbId?: number;
+  /** ricezione: pezzi non arrivati, cosa farne e perché (ricevi_con_mancanti) */
+  nonArr?: number;
+  sceltaRic?: 'inevaso' | 'cancella';
+  motivoRic?: string;
 }
 
 const daInevaso = (r: InevasoDettaglio): ArticoloRiga => ({
@@ -60,6 +66,9 @@ const daInevaso = (r: InevasoDettaglio): ArticoloRiga => ({
     .inevaso { color: var(--ko); font-weight: 700; } .ok-tutto { color: var(--ok); font-weight: 700; }
     .riepilogo-tr { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; font-size: .88rem; color: var(--muted); }
     .riepilogo-tr b { color: var(--text); }
+    .mancanti-ric { margin-top: 16px; border: 2px dashed #f0b35a; border-radius: 12px; padding: 12px 16px; background: #fffaf2; }
+    .mancanti-ric .testa { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .mancanti-ric .aiuto { color: var(--muted); font-size: .86rem; }
   `
 })
 export class Trasferimento extends SchedaBase {
@@ -88,6 +97,9 @@ export class Trasferimento extends SchedaBase {
   protected readonly vecchiAperti = signal(false);
   protected readonly inventario = signal<number | null>(null);
   protected readonly conferma = signal(false);
+  /** riquadro "Segna articoli non arrivati" aperto */
+  protected readonly mancantiAperto = signal(false);
+  protected readonly conMancanti = computed(() => this.righe().filter(r => (r.nonArr ?? 0) > 0));
   private readonly fornitoriSede = new Map<string, Fornitore>();
 
   // ricerca a mano (pistola)
@@ -154,7 +166,7 @@ export class Trasferimento extends SchedaBase {
     this.data.set(m.data_movimento); this.causale.set(m.causale ?? '');
     this.ricevutoIl.set(m.ricevuto_il); this.ricevutoDa.set(m.ricevuto_da);
     this.righe.set(letto.righe.filter(r => r.articolo).map((r, i) => ({ pos: i + 1, articolo: r.articolo!, ordinata: r.ordinata, manda: r.sped, prezzo: r.prezzo,
-      ordineRigaId: r.ordineRigaId, ordineId: null, dataOrdine: null, sez: 'A' as Sezione, scelto: false })));
+      ordineRigaId: r.ordineRigaId, ordineId: null, dataOrdine: null, sez: 'A' as Sezione, scelto: false, rigaDbId: r.id })));
     this.esciDaModifica();
   }
 
@@ -306,12 +318,33 @@ export class Trasferimento extends SchedaBase {
     });
   }
 
-  /** La sede che riceve conferma: solo ora la merce entra nella sua giacenza (conferma_ricezione). */
+  // ---------- Ricezione: articoli NON arrivati (database/39, ricevi_con_mancanti) ----------
+  // Chi riceve segna i pezzi non arrivati e per ognuno sceglie: negli inevasi (li manderanno dopo) o "non arriverà più" (con motivo).
+  // Alla conferma la riga del trasferimento si riduce: quei pezzi restano nella giacenza di chi manda.
+  protected cambiaNonArr(r: RigaTrasf, e: Event): void {
+    const v = Math.min(r.manda, Math.max(0, cent(leggiNumero(this.testo(e)))));
+    this.aggiorna(r.pos, x => (x.nonArr = v));
+  }
+  protected cambiaSceltaRic(r: RigaTrasf, e: Event): void { const v = this.testo(e) === 'cancella' ? 'cancella' : 'inevaso'; this.aggiorna(r.pos, x => (x.sceltaRic = v)); }
+  protected cambiaMotivoRic(r: RigaTrasf, e: Event): void { const v = this.testo(e); this.aggiorna(r.pos, x => (x.motivoRic = v)); }
+
+  /** La sede che riceve conferma: solo ora la merce entra nella sua giacenza (conferma_ricezione o ricevi_con_mancanti). */
   protected confermaRicevuto(): void {
-    const pezzi = this.pezzi();
-    if (!confirm(`Confermi di aver ricevuto ${this.righe().length} articoli (${pezzi} pezzi) da ${this.nomeSede_(this.mittenteId())}?\n\nDa adesso entrano nella giacenza di ${this.nomeSede}.`)) return;
+    const mancanti = this.conMancanti();
+    if (mancanti.some(r => r.sceltaRic === 'cancella' && !(r.motivoRic ?? '').trim())) {
+      this.mancantiAperto.set(true);
+      this.avvisi.mostra('Per gli articoli che non arriveranno più scrivi il motivo', true);
+      return;
+    }
+    const pezzi = cent(this.righe().reduce((s, r) => s + r.manda - (r.nonArr ?? 0), 0));
+    const articoli = this.righe().filter(r => r.manda - (r.nonArr ?? 0) > 0).length;
+    if (!confirm(`Confermi di aver ricevuto ${articoli} articoli (${pezzi} pezzi) da ${this.nomeSede_(this.mittenteId())}?` +
+      (mancanti.length ? `\n\nNon arrivati: ${mancanti.map(r => `${r.articolo.codice} (${r.nonArr})`).join(', ')}` : '') +
+      `\n\nDa adesso entrano nella giacenza di ${this.nomeSede}.`)) return;
     void this.conSalvataggio(async () => {
-      await this.mov.confermaRicezione(this.id()!);
+      await this.mov.riceviConMancanti(this.id()!, mancanti.map(r => ({ riga: r.rigaDbId!, quantita: r.nonArr ?? 0,
+        scelta: r.sceltaRic === 'cancella' ? 'cancella' as const : 'inevaso' as const, motivo: (r.motivoRic ?? '').trim() })));
+      this.mancantiAperto.set(false);
       this.avvisi.mostra(`Ricevuto: ${pezzi} pezzi aggiunti alla giacenza di ${this.nomeSede}`);
       await this.leggiSalvato();
     });

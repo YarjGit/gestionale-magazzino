@@ -33,7 +33,8 @@ export type TipoMovimentoCodice =
   | 'diminuzione_giacenza'    // -1
   | 'altro_scarico'           // -1
   | 'esistenza'               // +1 (giacenza iniziale importata)
-  | 'riallineamento';         // +1 con quantità con segno (inventario)
+  | 'riallineamento'          // +1 con quantità con segno (inventario)
+  | 'montaggio';              // +1 con quantità con segno: +articoli montati, −pezzi usati (database/40)
 
 export type StatoMovimento = 'Provvisorio' | 'Definitivo' | 'Riordino' | 'Evaso' | 'Annullato';
 
@@ -319,6 +320,11 @@ export interface RpcFunzioni {
   salva_movimento_ed_evadi: { args: { p_id: number | null; p_mov: MovimentoDaSalvare; p_righe: RigaDaSalvare[]; p_evadi: number[] }; ritorno: number };
   /** La sede che riceve conferma l'arrivo di un trasferimento (la merce entra nella sua giacenza). */
   conferma_ricezione: { args: { p_id: number }; ritorno: null };
+  /**
+   * database/39: conferma l'arrivo segnando i pezzi NON arrivati: la riga si riduce, i pezzi restano a chi manda e
+   * tornano negli inevasi ('inevaso') o si cancellano col motivo ('cancella'); tutto scritto nelle annotazioni.
+   */
+  ricevi_con_mancanti: { args: { p_id: number; p_mancanti: MancanteRicezione[] }; ritorno: null };
   /** Annulla un movimento; un trasferimento già ricevuto non si annulla; controllo giacenza. */
   annulla_movimento: { args: { p_id: number }; ritorno: null };
   /** database/41: toglie del tutto un movimento (stessi controlli di annulla_movimento) */
@@ -388,6 +394,16 @@ export interface RpcFunzioni {
   /** "Usalo anche a …": aggiunge un fornitore esistente ai fornitori della sede. */
   aggiungi_fornitore_sede: { args: { p_fornitore: string; p_sede: SedeId }; ritorno: null };
   articoli_simili: { args: { p_codice: string | null; p_barcode: string | null; p_escludi: string | null }; ritorno: { codice: string; descrizione: string; motivo: 'codice' | 'barcode' }[] };
+}
+
+/** Un articolo non arrivato alla ricezione di un trasferimento (ricevi_con_mancanti). */
+export interface MancanteRicezione {
+  /** id della riga del trasferimento */
+  riga: number;
+  quantita: number;
+  /** inevaso = arriverà dopo; cancella = non arriverà più (motivo obbligatorio) */
+  scelta: 'inevaso' | 'cancella';
+  motivo: string;
 }
 
 export interface ArticoloTrovato {

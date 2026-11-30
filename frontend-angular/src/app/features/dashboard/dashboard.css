@@ -112,3 +112,26 @@
     .card-body { grid-template-columns: 1fr 1fr; }
     .card-body .r { text-align: left; }
   }
+
+/* Due colonne: a sinistra gli ordini ricevuti dalle filiali, a destra i nostri ordini da caricare (come il prototipo) */
+.colonne { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; margin-top: 30px; }
+.colonne.una { grid-template-columns: 1fr; }
+.colonne .cards { grid-template-columns: 1fr; }
+.colonne.una .cards { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.colonne .section + .section { margin-top: 0; }
+.sezione-dopo-colonne { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+.titolo-col { font-size: 1rem; }
+.tipo-inev { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 500; }
+.tipo-inev.mandare { background: #fff1e0; color: #c2410c; }
+.tipo-inev.sede { background: #e7f6f8; color: #0e7490; }
+.tipo-inev.forn { background: #e8f1ff; color: #1f4f80; }
+.card-head.inev { background: linear-gradient(135deg, #ff9f1a, #e5631a); }
+.card-head.inev-forn { background: linear-gradient(135deg, #5b8def, #2f5fb3); }
+.filtro-inev { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.filtro-inev select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; min-width: 220px; }
+.tab-inev { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.tab-inev th { text-align: left; padding: 8px 10px; background: #f3f5f9; color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+.tab-inev td { padding: 9px 10px; border-top: 1px solid var(--line); }
+.tab-inev td.num, .tab-inev th.num { text-align: right; }
+.tab-inev .codice { display: block; color: var(--muted); font-size: 0.76rem; }
+@media (max-width: 900px) { .colonne { grid-template-columns: 1fr; } }

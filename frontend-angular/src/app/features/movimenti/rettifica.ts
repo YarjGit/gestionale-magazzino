@@ -6,6 +6,7 @@ import { salvaPerStampa } from '../../shared/intestazioni';
 import { excelMovimento } from '../../shared/excel';
 import { percIvaRiga, RigheMovimentoComponent, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
+import { MontaggioService } from '../../shared/montaggio';
 import { MovimentiService } from './movimenti.service';
 
 type Motivo = { k: string; ico: string; t: string; s: string; es: string };
@@ -50,6 +51,9 @@ const MOTIVI_DIMINUZIONE: Motivo[] = [
 export class Rettifica extends SchedaBase {
   private readonly mov = inject(MovimentiService);
   private readonly righeComp = viewChild(RigheMovimentoComponent);
+  private readonly montaggio = inject(MontaggioService);
+  /** tasto "🧩 Monta" (solo aumento Definitivo): pezzi di articoli composti che si possono montare */
+  protected readonly puoMontare = signal(false);
   protected readonly numero = numero;
 
   protected readonly aumento = this.route.snapshot.data['tipo'] === 'aumento';
@@ -96,6 +100,7 @@ export class Rettifica extends SchedaBase {
       this.motivo.set(m.motivo ?? ''); this.causale.set(m.causale ?? ''); this.annot.set(m.annotazioni ?? '');
       this.righe.set(letto.righe.map(r => ({ ...r, qta: r.sped, iva: r.articolo ? (r.articolo.iva === 4 ? '04' : r.articolo.iva === 0 ? '0' : '22') : '22',
         giaScaricati: !this.aumento && m.stato === 'Definitivo' ? r.sped : 0 })));
+      if (this.aumento && m.stato === 'Definitivo') void this.montaggio.siPuoMontare(this.sedeId, this.righeMontaggio()).then(si => this.puoMontare.set(si));
     } catch (e) {
       this.errore.set(e instanceof Error ? e.message : String(e));
     } finally {
@@ -137,7 +142,22 @@ export class Rettifica extends SchedaBase {
       this.avvisi.mostra(m.stato === 'Definitivo'
         ? (this.aumento ? `Aumento salvato: ${this.pezzi()} pezzi entrati nella giacenza di ${this.nomeSede}, anno ${this.anno()}` : `Diminuzione salvata: ${this.pezzi()} pezzi tolti dalla giacenza di ${this.nomeSede}`)
         : `Salvato come provvisorio: la giacenza non cambia finché non è definitivo`);
+      // aumento Definitivo con pezzi di articoli da montare: si propone il montaggio (dal 29/11/2026, come il carico)
+      if (this.aumento && m.stato === 'Definitivo') {
+        this.esciDaModifica();
+        if (await this.montaggio.proponi(this.sedeId, this.righeMontaggio(), nuovoId, 'aumento')) return;
+      }
       this.dopoSalvataggio(this.pagina, nuovoId, chiudi, this.elenco);
+    });
+  }
+
+  private righeMontaggio(): { articolo_id: string; quantita: number }[] {
+    return this.righe().filter(r => r.articolo && r.sped > 0).map(r => ({ articolo_id: r.articolo!.id, quantita: r.sped }));
+  }
+  /** 🧩 Monta: articoli composti con i pezzi di questo aumento (e quelli in giacenza); chiusa la finestra si rilegge la scheda. */
+  protected monta(): void {
+    void this.conSalvataggio(async () => {
+      if (!(await this.montaggio.proponi(this.sedeId, this.righeMontaggio(), this.id(), 'aumento'))) this.dopoSalvataggio(this.pagina, this.id()!, false, this.elenco);
     });
   }
 

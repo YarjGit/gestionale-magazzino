@@ -9,6 +9,7 @@
   <div class="schede">
     <button class="scheda-tab" [class.active]="tab() === 'mandare'" (click)="tab.set('mandare')">📤 Ordini con inevasi da mandare <span class="n">{{ caricamento() ? '…' : ordiniMandare().length }}</span></button>
     <button class="scheda-tab" [class.active]="tab() === 'attesa'" (click)="tab.set('attesa')">📥 In attesa per noi (da non riordinare) <span class="n">{{ caricamento() ? '…' : articoliAttesa() }}</span></button>
+    <button class="scheda-tab" [class.active]="tab() === 'fornitori'" (click)="tab.set('fornitori')">🏭 Da ricevere dai fornitori <span class="n">{{ caricamento() ? '…' : ordiniForn().length }}</span></button>
     <button class="scheda-tab" [class.active]="tab() === 'cancellati'" (click)="tab.set('cancellati')">🗂️ Cancellati <span class="n">{{ caricamento() ? '…' : annullati().length }}</span></button>
   </div>
 
@@ -100,11 +101,44 @@
       } @else { <div class="vuoto"><b>Niente in attesa</b><span>Qui compaiono gli articoli che questa sede ha ordinato a un'altra sede e non sono ancora arrivati.</span></div> }
     </div>
   }
+  @else if (tab() === 'fornitori') {
+    <div class="pannello-tab">
+      @if (ordiniForn().length) {
+        <div class="nota-viola" style="margin-bottom:14px">🏭 Ordini ai fornitori <b>arrivati solo in parte</b>: l'ordine è Evaso e quello che manca è qui. Quando il fornitore manda il resto,
+          spunta gli articoli arrivati e premi <b>Prepara carico</b>; se non arriveranno più, cancellali con il cestino (resta registrato il motivo).</div>
+        <div class="barra-sel">
+          <span class="spazio"></span>
+          <span style="color:var(--muted)">@if (selezioneF().n) { Selezionati: <b style="color:var(--text)">{{ selezioneF().n }} articoli, {{ selezioneF().pezzi }} pezzi</b> } @else { Nessun articolo selezionato }</span>
+          <button class="btn btn-primary" (click)="preparaCarico()">📦 Prepara carico con i selezionati</button>
+        </div>
+        @for (o of ordiniForn(); track o.id) {
+          <div class="blocco-data" [class.evidenziato]="o.id === ordineScelto()" [id]="'ordf-' + o.id">
+            <div class="testa-data" style="background:#e8f1ff;color:#1f4f80">🏭 <span class="data">{{ o.forn }}</span> Ordine {{ o.prot }} del {{ dataIt(o.data) }}
+              <small style="color:#3d6aa0">{{ o.righe.length }} articoli · {{ c(o.pezzi) }} pezzi ancora da arrivare</small><span class="spazio"></span>
+              <label style="font-weight:500;font-size:0.82rem;cursor:pointer"><input type="checkbox" [checked]="tuttoOrdineF(o)" (change)="spuntaOrdineF(o, spuntato($event))"> seleziona tutto l'ordine</label>
+              <a class="btn btn-light" [routerLink]="['/ordine', o.id]" style="padding:4px 10px;font-size:0.78rem">Apri l'ordine</a></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th class="chk"></th><th>Articolo</th><th class="num">Ordinata</th><th class="num">Già arrivata</th><th class="num">Manca</th><th class="num">Giac. qui</th><th style="width:40px"></th></tr></thead>
+              <tbody>@for (r of o.righe; track r.ordine_riga_id) {
+                <tr>
+                  <td class="chk"><input type="checkbox" [checked]="sceltiF().has(r.ordine_riga_id)" (change)="spuntaF(r.ordine_riga_id, spuntato($event))"></td>
+                  <td class="art-cella"><span class="codice">{{ r.codice }}</span><b>{{ r.descrizione }}</b></td>
+                  <td class="num">{{ r.ordinata }}</td><td class="num">{{ r.arrivata || '—' }}</td>
+                  <td class="num"><span class="residuo">{{ r.residuo }}</span></td><td class="num">{{ r.giacenza }}</td>
+                  <td><button class="btn-riga cestino" title="Cancella: questo articolo non arriverà più" (click)="chiediCancellaF(r)">🗑</button></td>
+                </tr>
+              }</tbody>
+            </table></div>
+          </div>
+        }
+      } @else { <div class="vuoto"><b>Niente da ricevere dai fornitori</b><span>Qui compaiono gli ordini ai fornitori arrivati solo in parte (carico con meno pezzi dell'ordine).</span></div> }
+    </div>
+  }
   @else {
     <div class="pannello-tab">
       @if (annullati().length) {
         <div class="table-wrap"><table class="storico-canc">
-          <thead><tr><th>Quando</th><th>Chi</th><th>Articolo</th><th>Filiale</th><th>Ordine</th><th class="num">Pezzi cancellati</th><th>Motivo</th></tr></thead>
+          <thead><tr><th>Quando</th><th>Chi</th><th>Articolo</th><th>Sede che ha ordinato</th><th>Ordine</th><th class="num">Pezzi cancellati</th><th>Motivo</th></tr></thead>
           <tbody>@for (x of annullati(); track x.id) {
             <tr><td>{{ oraIt(x.annullato_il) }}</td><td>{{ x.annullato_da }}</td><td><span class="codice">{{ x.codice }}</span> {{ x.descrizione }}</td>
               <td>{{ x.filiale }}</td><td>#{{ x.ordine_id }}</td><td class="num">{{ toNumber(x.quantita) }}</td><td class="motivo">{{ x.motivo || '—' }}</td></tr>
@@ -118,8 +152,7 @@
 @if (cancella(); as k) {
   <div class="modal-bg show"><div class="modal" style="width:min(500px,100%)">
     <h2>🗑 Cancellare l'inevaso?</h2>
-    <p><b>{{ k.r.codice }} – {{ k.r.descrizione }}</b> per {{ k.r.nome_richiedente }} (ordine #{{ k.r.ordine_id }}): in attesa <b>{{ toNumber(k.r.residuo) }}</b> pezzi.
-      Cancellandolo, la filiale non lo riceverà più. Resta registrato chi, quando e perché.</p>
+    <p><b>{{ k.codice }} – {{ k.descrizione }}</b>: in attesa <b>{{ k.residuo }}</b> pezzi {{ k.testo }} Resta registrato chi, quando e perché.</p>
     <div class="campi" style="margin-bottom:14px">
       <div class="f s2"><label>Pezzi da cancellare</label><input [value]="k.quanti" (input)="aggiornaCancella('quanti', testo($event))" style="text-align:right"></div>
       <div class="f s4"><label>Motivo</label><input [value]="k.motivo" (input)="aggiornaCancella('motivo', testo($event))" placeholder="es. prodotto fuori produzione"></div>

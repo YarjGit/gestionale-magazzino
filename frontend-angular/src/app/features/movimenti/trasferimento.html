@@ -98,6 +98,38 @@
       <span>Articoli: <b>{{ righe().filter(x => x.manda > 0).length }}</b></span><span>Pezzi: <b>{{ pezzi() }}</b></span><span>Valore a costo: <b>{{ euro(valore()) }}</b></span>
       @if (daOrdine()) { <span>{{ ricevente() ? 'Mancano ancora (arriveranno più avanti)' : 'Restano inevasi' }}: <b style="color:var(--ko)">{{ restano().length }} articoli</b></span> }
     </div>
+
+    @if (daRicevere()) {
+      <div class="mancanti-ric">
+        <div class="testa">
+          <b>⚠️ Manca qualcosa?</b><span class="aiuto">Se un articolo non è arrivato (o ne sono arrivati meno), segnalo qui prima di confermare.</span>
+          <span style="flex:1"></span>
+          @if (conMancanti().length) { <span style="color:var(--ko);font-weight:600">{{ conMancanti().length }} articoli non arrivati</span> }
+          <button class="btn btn-light" (click)="mancantiAperto.set(!mancantiAperto())">{{ mancantiAperto() ? 'Chiudi' : 'Segna articoli non arrivati' }}</button>
+        </div>
+        @if (mancantiAperto()) {
+          <div class="table-wrap" style="margin-top:12px"><table>
+            <thead><tr><th>Articolo</th><th class="num">Mandati</th><th class="num">Non arrivati</th><th>Cosa fare</th><th>Motivo</th></tr></thead>
+            <tbody>
+              @for (r of righe(); track r.pos) {
+                <tr>
+                  <td class="art-cella"><span class="codice">{{ r.articolo.codice }}</span><b>{{ r.articolo.descrizione }}</b></td>
+                  <td class="num">{{ r.manda }}</td>
+                  <td class="num"><input class="num-mod" style="width:70px" [value]="r.nonArr ?? 0" (change)="cambiaNonArr(r, $event)"></td>
+                  <td><select [disabled]="!(r.nonArr ?? 0)" (change)="cambiaSceltaRic(r, $event)">
+                    <option value="inevaso" [selected]="r.sceltaRic !== 'cancella'">📥 Negli inevasi (arriverà dopo)</option>
+                    <option value="cancella" [selected]="r.sceltaRic === 'cancella'">⛔ Non arriverà più</option></select></td>
+                  <td><input style="width:100%;min-width:180px" [value]="r.motivoRic ?? ''" [disabled]="!(r.nonArr ?? 0)" (input)="cambiaMotivoRic(r, $event)"
+                    [placeholder]="r.sceltaRic === 'cancella' ? 'Motivo (obbligatorio)' : 'Motivo (es. dimenticato, rotto)'"></td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+          <p class="aiuto" style="margin:10px 0 0">📥 <b>Negli inevasi</b>: i pezzi restano a {{ nomeSede_(mittenteId()) }}{{ daOrdine() ? " e tornano tra gli articoli da mandarvi (inevasi dell'ordine)" : '' }}.
+            ⛔ <b>Non arriverà più</b>: restano a {{ nomeSede_(mittenteId()) }} e l'inevaso si cancella, con il motivo. Il motivo si scrive nelle annotazioni del trasferimento.</p>
+        }
+      </div>
+    }
   </section>
 
   <ng-template #riga let-r>

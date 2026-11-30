@@ -66,7 +66,7 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
 - **🗑️ Elimina** (29/11/2026) in `carico.html`, `ordine.html`, `trasferimento.html` (`eliminaDaScheda` / `eliminaMovimentoDb` in `js/movimenti-db.js`):
   il movimento sparisce del tutto (resta "Movimento eliminato" in Attività Utenti). Bloccato se altri movimenti sono collegati alle sue righe
   (ordine già arrivato), se il trasferimento è già ricevuto (o chi lo apre è chi riceve), se togliere il carico porta la giacenza sotto zero.
-  Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro. "Annulla" resta per chi vuole tenerlo nello storico. Da fare: Angular.
+  Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro. "Annulla" resta per chi vuole tenerlo nello storico. In Angular dal 29/11/2026 (database/41).
   Menu ⋮ delle righe in Ordini a Fornitori, Carichi da Fornitori, Trasferimenti a Filiali (29/11/2026): solo **Modifica** (scheda con `&modifica=1`),
   **Stampa movimento** (`&stampa=1`, stampa subito) e **Annulla movimento** (`annullaDaElenco` / `annullaMovimentoDb`: stessi controlli di Elimina, resta barrato).
 - **Cambio sede con una pagina aperta**: la pagina si ricarica con la sede nuova (prima un movimento aperto restava sulla sede vecchia); se si sta modificando, chiede conferma.
@@ -88,7 +88,7 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   Vista `inevasi_fornitori`; in `inevasi.html` scheda "Da ricevere dai fornitori" → `carico.html?nuovo=1&righe=…`. Alla ricezione di un trasferimento
   "Segna articoli non arrivati" (`ricevi_con_mancanti`): la riga si riduce, i pezzi restano a chi manda e tornano negli inevasi, o si cancellano col motivo.
   Dashboard (tutte le sedi): a sinistra "Ordini da preparare ricevuti dalle filiali" (solo sedi che ricevono ordini), a destra "Ordini da caricare
-  ricevuti dai fornitori", sotto "Ordini con articoli inevasi" e la lista di tutti gli articoli inevasi filtrabile per fornitore/filiale. Da fare: Angular.
+  ricevuti dai fornitori", sotto "Ordini con articoli inevasi" e la lista di tutti gli articoli inevasi filtrabile per fornitore/filiale. In Angular dal 30/11/2026.
 - `inevasi.html`: elenco degli ordini con inevasi (tasto INEVASI in Trasferimenti a Filiali e in Dashboard) → `?filiale=…&ordine=N` inevasi della filiale divisi per data dell'ordine, da spuntare per preparare il trasferimento.
 - Sede **CAL Roma per Estero** (nel vecchio "Apostolato Liturgico Roma per Estero", `database/20-sede-roma-per-estero.sql`): carichi e ordini per le sedi estere, nella causale il paese di spedizione (stampato nelle Note). Carichi con IVA 22% come le altre: non è in `SEDI_ESTERE`. Alle sedi estere si passa la merce al costo + IVA, senza ricarico; il compenso per il servizio non è in bolla.
 - `ordine-cliente.html` (elenco `ordini-clienti.html`, `database/21-ordini-clienti-ddt.sql`): ordine da cliente con **solo il cliente** (nel vecchio c'era anche
@@ -131,7 +131,7 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   (anno in corso) e subito dopo, se serve, il cartellino `ANNO2022` (`cartellini-anni.html`): l'ultimo sparo passa a quell'anno. Conferma solo con
   `conferma_inventario` del database: via tutta la giacenza, poi i contati anno per anno; "Tutto il magazzino" = non sparati a zero (azione 'azzera',
   restano attivi) salvo 'lascia'. Lotti (`_articolo_fifo` nel 38, `lottiSedeDb`, `articolo.html`): anno della riga e, nello stesso movimento, prima le uscite.
-  Se si riesegue il 33, rieseguire anche il 38. "Info online" ha anche il ruolo responsabile_magazzino (27/11/2026). Da fare: Angular.
+  Se si riesegue il 33, rieseguire anche il 38. "Info online" ha anche il ruolo responsabile_magazzino (27/11/2026). In Angular dal 29/11/2026.
   Proposta originale (26/11/2026): le quantità di oggi non sono affidabili
   (vengono dal vecchio gestionale), quindi l'inventario **sostituisce tutto**: giacenza = contati **per articolo e anno**, non sparati a zero
   (senza disattivarli), conferma fatta dal database (`conferma_inventario`, anche nel prototipo, che oggi calcola in pagina). Anno dall'etichetta con
@@ -155,6 +155,8 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   (massimo con i pezzi in giacenza, modificabile) → movimento tipo `montaggio` (segno +1: +articolo montato nell'anno del montaggio,
   righe negative per i pezzi), poi "Stampa etichette dei montati". Pezzi mai venduti da soli. Tasto "🧩 Monta adesso" nella scheda "Composto da" (29/11/2026): monta con i pezzi già in giacenza della sede (quelli montati "a mente" nel vecchio); tasto "🧩 Monta" anche nelle schede di carico e aumento salvati. **Costo: da decidere con l'utente**
   (per ora somma dei pezzi, `costoMontato`). Prova automatica su ERPNext: 8 controlli OK.
+  In Angular dal 30/11/2026: `shared/montaggio.ts` (MontaggioService + una sola finestra nella cornice), scheda "Composto da" con "Monta adesso",
+  proposta dopo carico/aumento Definitivo e tasto "🧩 Monta" nelle schede salvate.
 
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una

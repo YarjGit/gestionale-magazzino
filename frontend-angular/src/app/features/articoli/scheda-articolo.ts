@@ -6,6 +6,7 @@ import { toNumber } from '../../core/models/database.types';
 import { ModificheService } from '../../core/services/modifiche.service';
 import { SedeService } from '../../core/services/sede.service';
 import { AvvisiService } from '../../shared/avvisi.service';
+import { MontaggioService } from '../../shared/montaggio';
 import { barcodeSvg } from '../../shared/barcode';
 import { CercaFornitore } from '../../shared/cerca-fornitore';
 import { cent, dataIt, euro, leggiNumero, numero } from '../../shared/formato';
@@ -15,7 +16,7 @@ import { aiDieciCentesimi, ALIQUOTE_ARTICOLO, arrotondamentoDieci, arrotondament
 import { FornitoriSedeService, type FornitoreBreve } from '../fornitori/fornitori-sede.service';
 import { SchedaArticoloService, type ArticoloScheda } from './scheda-articolo.service';
 
-type Tab = 'dettagli' | 'materiali' | 'giacenza' | 'altre' | 'movimenti' | 'storico';
+type Tab = 'dettagli' | 'materiali' | 'componenti' | 'giacenza' | 'altre' | 'movimenti' | 'storico';
 
 /** Valori della scheda mentre si guarda o si modifica (i prezzi si ricalcolano, il database li ricontrolla al salvataggio). */
 interface Modulo {
@@ -40,18 +41,25 @@ interface Modulo {
   imballaggio: number;
   accessorie: number;
   materiali: MaterialeArticolo[];
+  /** pezzi da montare (articoli.componenti, database/40): codice, descrizione e costo letti dagli articoli */
+  componenti: PezzoScheda[];
 }
+
+/** Un pezzo dell'articolo montato nella scheda "Composto da". */
+interface PezzoScheda { articolo_id: string; codice: string; descrizione: string; costo: number; quantita: number }
+/** Articolo trovato cercando un pezzo. */
+interface PezzoTrovato { id: string; codice: string; descrizione: string; costo: number; esatto: boolean }
 
 const UNITA = ['Numero', 'Metri', 'Litri', 'Chili', 'Paia', 'Conf.', 'Dozz.'];
 const PROVENIENZE = ['Magazzino Centrale', 'Fornitori', 'Laboratorio'];
 const VUOTO: Modulo = {
   codice: '', descrizione: '', barcode: '', attivo: true, provenienza: 'Fornitori', unita: 'Numero', iva: '22', scorta: 0,
   annoListino: String(new Date().getFullYear()), scaffale: '', annotazioni: '', fornitore: null, fornitoreDedotto: false,
-  costoLordo: 0, sconto: 0, ricarico: 100, arrotondamento: 0, confezione: 0, imballaggio: 0, accessorie: 0, materiali: []
+  costoLordo: 0, sconto: 0, ricarico: 100, arrotondamento: 0, confezione: 0, imballaggio: 0, accessorie: 0, materiali: [], componenti: []
 };
 
 /**
- * Scheda articolo (prototipo/articolo.html): Dettagli con il calcolo del prezzo, Materiali, Giacenza per anno di acquisto,
+ * Scheda articolo (prototipo/articolo.html): Dettagli con il calcolo del prezzo, Materiali, Composto da (montaggio), Giacenza per anno di acquisto,
  * Giacenza altre sedi, Movimenti, Storico. Si apre in sola lettura; /articoli/nuovo apre un articolo nuovo già in modifica.
  * Prezzo: (costo netto + spese) × (1 + ricarico) = prezzo senza IVA; + IVA; + arrotondamento = prezzo in etichetta (ai 10 centesimi).
  */
@@ -70,6 +78,7 @@ export class SchedaArticolo implements OnDestroy {
   private readonly avvisi = inject(AvvisiService);
   private readonly modifiche = inject(ModificheService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly montaggio = inject(MontaggioService);
   protected readonly sede = inject(SedeService);
 
   protected readonly UNITA = UNITA;
@@ -85,7 +94,7 @@ export class SchedaArticolo implements OnDestroy {
   protected readonly nuovo = this.route.snapshot.routeConfig?.path === 'articoli/nuovo';
 
   protected readonly articolo = signal<ArticoloScheda | null>(null);
-  protected readonly modulo = signal<Modulo>({ ...VUOTO, materiali: [] });
+  protected readonly modulo = signal<Modulo>({ ...VUOTO, materiali: [], componenti: [] });
   private prima: Modulo | null = null;
   protected readonly inModifica = signal(this.nuovo);
   protected readonly salvataggio = signal(false);
@@ -115,6 +124,12 @@ export class SchedaArticolo implements OnDestroy {
     return this.sanitizer.bypassSecurityTrustHtml(b ? barcodeSvg(b, 38) : '');
   });
   protected readonly magazzinoCentrale = computed(() => this.sede.sedeId() === 'magazzino-centrale');
+  protected readonly totaleComponenti = computed(() => cent(this.modulo().componenti.reduce((t, c) => t + c.costo * c.quantita, 0)));
+  /** ricerca del pezzo (Composto da) */
+  protected readonly pezziTrovati = signal<PezzoTrovato[]>([]);
+  protected readonly pezzoAttivo = signal(-1);
+  private timerPezzo: ReturnType<typeof setTimeout> | undefined;
+  private giroPezzo = 0;
   protected readonly totaleMateriali = computed(() => cent(this.modulo().materiali.reduce((t, m) => t + (Number(m.costo) || 0), 0)));
   protected readonly giacenzaSede = computed(() => toNumber(this.previsto()?.find(p => p.sede_id === this.sede.sedeId())?.giacenza));
   protected readonly previstoSede = computed(() => this.previsto()?.find(p => p.sede_id === this.sede.sedeId()) ?? null);
@@ -146,6 +161,7 @@ export class SchedaArticolo implements OnDestroy {
       if (!a) { this.errore.set(`L'articolo ${this.codiceRotta} non esiste`); return; }
       this.articolo.set(a);
       this.modulo.set(this.daArticolo(a));
+      await this.leggiPezzi(a);
       this.fornitori.set(await this.fornitoriSede.elenco(sede, [a.fornitore_id, a.fornitore2_id]));
       void this.caricaGiacenze(a.id);
     } catch (e) {
@@ -167,11 +183,22 @@ export class SchedaArticolo implements OnDestroy {
       costoLordo: cent(toNumber(a.costo_lordo) || toNumber(a.costo_netto)), sconto: toNumber(a.sconto),
       ricarico: a.ricarico == null ? 100 : toNumber(a.ricarico), arrotondamento: 0,
       confezione: toNumber(a.spese_confezione), imballaggio: toNumber(a.spese_imballaggio), accessorie: toNumber(a.spese_accessorie),
-      materiali: Array.isArray(a.materiali) ? a.materiali.map(x => ({ ...x })) : []
+      materiali: Array.isArray(a.materiali) ? a.materiali.map(x => ({ ...x })) : [],
+      componenti: []   // si completano con leggiPezzi (codice, descrizione e costo dei pezzi)
     };
     const c = calcola({ ...m, iva: perc });
     m.arrotondamento = cent(toNumber(a.prezzo_vendita_ivato) - c.conIva);
     return m;
+  }
+
+  /** Pezzi da montare dell'articolo, con codice, descrizione e costo letti dagli articoli. */
+  private async leggiPezzi(a: ArticoloScheda): Promise<void> {
+    const comp = Array.isArray(a.componenti) ? a.componenti : [];
+    const pezzi = await this.dati.pezzi(comp.map(c => c.articolo_id));
+    this.imposta('componenti', comp.map(c => {
+      const x = pezzi.get(c.articolo_id);
+      return { articolo_id: c.articolo_id, quantita: toNumber(c.quantita) || 1, codice: x?.codice ?? c.articolo_id, descrizione: x?.descrizione ?? '', costo: x?.costo ?? 0 };
+    }));
   }
 
   private async caricaGiacenze(id: string): Promise<void> {
@@ -292,9 +319,76 @@ export class SchedaArticolo implements OnDestroy {
     this.imposta('materiali', this.modulo().materiali.filter((_, j) => j !== i));
   }
 
+  // ---------- Composto da: pezzi da montare (es. calice = nodo in alabastro + coppa) ----------
+  protected cambiaQuantitaPezzo(i: number, e: Event): void {
+    const el = e.target as HTMLInputElement;
+    const q = Math.max(0.01, leggiNumero(el.value) || 1);
+    this.imposta('componenti', this.modulo().componenti.map((c, j) => (j === i ? { ...c, quantita: q } : c)));
+    el.value = this.percento(q);
+  }
+  protected togliPezzo(i: number): void { this.imposta('componenti', this.modulo().componenti.filter((_, j) => j !== i)); }
+  private aggiungiPezzo(p: PezzoTrovato, campo: HTMLInputElement): void {
+    if (p.id === this.articolo()?.id) { this.avvisi.mostra('Un articolo non può essere un pezzo di se stesso', true); return; }
+    const lista = this.modulo().componenti;
+    this.imposta('componenti', lista.some(c => c.articolo_id === p.id)
+      ? lista.map(c => (c.articolo_id === p.id ? { ...c, quantita: c.quantita + 1 } : c))
+      : [...lista, { articolo_id: p.id, codice: p.codice, descrizione: p.descrizione, costo: p.costo, quantita: 1 }]);
+    campo.value = '';
+    this.pezziTrovati.set([]); this.pezzoAttivo.set(-1);
+  }
+  private async cercaPezzi(t: string): Promise<PezzoTrovato[]> {
+    const giro = ++this.giroPezzo;
+    const l = await this.dati.cercaPezzi(t, this.sede.sedeId() ?? '');
+    if (giro === this.giroPezzo) this.pezziTrovati.set(l);
+    return l;
+  }
+  /** Mentre si scrive: suggerimenti con una parte del codice o della descrizione. */
+  protected scriviPezzo(e: Event): void {
+    const t = this.testo(e).trim();
+    clearTimeout(this.timerPezzo);
+    this.pezzoAttivo.set(-1);
+    if (t.length < 2) { this.pezziTrovati.set([]); return; }
+    this.timerPezzo = setTimeout(() => void this.cercaPezzi(t).catch(() => undefined), 200);
+  }
+  /** Frecce + Invio per scegliere; Invio senza scegliere = codice o barcode esatto (pistola), o l'unico suggerimento. */
+  protected async tastoPezzo(e: KeyboardEvent): Promise<void> {
+    const campo = e.target as HTMLInputElement;
+    const l = this.pezziTrovati();
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.pezzoAttivo.set(Math.min(this.pezzoAttivo() + 1, l.length - 1)); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); this.pezzoAttivo.set(Math.max(this.pezzoAttivo() - 1, 0)); return; }
+    if (e.key === 'Escape') { this.pezziTrovati.set([]); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    clearTimeout(this.timerPezzo);
+    if (l[this.pezzoAttivo()]) { this.aggiungiPezzo(l[this.pezzoAttivo()], campo); return; }
+    const t = campo.value.trim();
+    if (!t) return;
+    try {
+      const trovati = await this.cercaPezzi(t);
+      const esatto = trovati.find(x => x.esatto);
+      if (esatto) { this.aggiungiPezzo(esatto, campo); return; }
+      if (trovati.length === 1) { this.aggiungiPezzo(trovati[0], campo); return; }
+      this.avvisi.mostra(trovati.length ? 'Scegli il pezzo dalla lista (frecce e Invio, o clic)' : `Nessun articolo con codice o barcode "${t}"`, !trovati.length);
+    } catch (err) { this.avvisi.errore(err); }
+  }
+  protected scegliPezzo(p: PezzoTrovato, campo: HTMLInputElement): void { this.aggiungiPezzo(p, campo); }
+
+  /** Monta adesso con i pezzi già in giacenza (es. calici montati "a mente" nel vecchio gestionale): stessa finestra del carico. */
+  protected async montaAdesso(): Promise<void> {
+    const a = this.articolo();
+    if (!a || this.salvataggio()) return;
+    this.salvataggio.set(true);
+    try {
+      const etichette = await this.montaggio.proponi(this.sede.sedeId() ?? '', [], null, 'articolo', a.id);
+      if (!etichette) void this.caricaGiacenze(a.id);   // si rilegge la giacenza
+    } finally {
+      this.salvataggio.set(false);
+    }
+  }
+
   // ---------- Modifica / Annulla / Salva ----------
   protected modifica(): void {
-    this.prima = { ...this.modulo(), materiali: this.modulo().materiali.map(x => ({ ...x })) };
+    this.prima = { ...this.modulo(), materiali: this.modulo().materiali.map(x => ({ ...x })), componenti: this.modulo().componenti.map(x => ({ ...x })) };
     this.inModifica.set(true);
     this.modifiche.imposta(true);
   }
@@ -324,7 +418,8 @@ export class SchedaArticolo implements OnDestroy {
       scorta_minima: Math.max(0, Math.round(m.scorta || 0)), anno_listino: Number(m.annoListino) || null,
       provenienza: m.provenienza, unita_misura: m.unita, scaffale: m.scaffale.trim() || null, annotazioni: m.annotazioni.trim() || null,
       ricarico: m.ricarico, spese_confezione: m.confezione, spese_imballaggio: m.imballaggio, spese_accessorie: m.accessorie,
-      arrotondamento: m.arrotondamento, materiali: m.materiali.filter(x => x.materiale || x.fornitore || x.info || x.costo)
+      arrotondamento: m.arrotondamento, materiali: m.materiali.filter(x => x.materiale || x.fornitore || x.info || x.costo),
+      componenti: m.componenti.map(c => ({ articolo_id: c.articolo_id, quantita: c.quantita }))
     };
     // il fornitore scelto a mano non è più "dedotto dal codice"
     if (!a || m.fornitore !== a.fornitore_id) dati.fornitore_dedotto = false;
@@ -349,7 +444,7 @@ export class SchedaArticolo implements OnDestroy {
       else if (this.nuovo || codice !== this.codiceRotta) void this.router.navigate(['/articoli', codice], { replaceUrl: true });
       else {
         const nuovoArt = await this.dati.leggi(codice);
-        if (nuovoArt) { this.articolo.set(nuovoArt); this.modulo.set(this.daArticolo(nuovoArt)); this.storico.set(null); void this.caricaGiacenze(nuovoArt.id); }
+        if (nuovoArt) { this.articolo.set(nuovoArt); this.modulo.set(this.daArticolo(nuovoArt)); await this.leggiPezzi(nuovoArt); this.storico.set(null); void this.caricaGiacenze(nuovoArt.id); }
       }
     } catch (e) {
       const t = e instanceof Error ? e.message : String(e);

@@ -29,49 +29,104 @@
       </section>
     }
 
-    <!-- Ordini ricevuti dalle filiali: si prepara il trasferimento, quello che non c'è resta negli inevasi -->
-    @if (conRicevuti()) {
-      <section class="section">
-        <h2 class="section-title">📦 Ordini ricevuti dalle filiali (da preparare) <span class="count">{{ d.ricevuti.length }}</span></h2>
-        <div class="cards">
-          @for (o of d.ricevuti; track o.id) {
-            <div class="card nuovo-ord" (click)="vai(['/trasferimento', 'nuovo'], { ordine: o.id })" title="Apri l'ordine e prepara il trasferimento a filiale">
-              <div class="card-head trasf"><span class="name">{{ o.da }} · ordine #{{ o.id }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
-              <div class="card-body three">
-                <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
-                <div><div class="k">Articoli</div><div class="v">{{ o.righe }}</div></div>
-                <div class="r"><div class="k">Disponibili ora</div><div class="v">{{ o.disponibili }} di {{ o.righe }}</div></div>
+    <!-- A sinistra gli ordini ricevuti dalle filiali (solo le sedi che ne ricevono), a destra i nostri ordini da caricare -->
+    <div class="colonne" [class.una]="!conRicevuti()">
+      @if (conRicevuti()) {
+        <section class="section">
+          <h2 class="section-title titolo-col">📦 Ordini da preparare ricevuti dalle filiali <span class="count">{{ d.ricevuti.length }}</span></h2>
+          <div class="cards">
+            @for (o of d.ricevuti; track o.id) {
+              <div class="card nuovo-ord" (click)="vai(['/trasferimento', 'nuovo'], { ordine: o.id })" title="Apri l'ordine e prepara il trasferimento a filiale">
+                <div class="card-head trasf"><span class="name">{{ o.da }} · ordine #{{ o.id }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
+                <div class="card-body three">
+                  <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
+                  <div><div class="k">Articoli</div><div class="v">{{ o.righe }}</div></div>
+                  <div class="r"><div class="k">Disponibili ora</div><div class="v">{{ o.disponibili }} di {{ o.righe }}</div></div>
+                </div>
+                <div class="card-apri"><span>Apri e prepara il trasferimento →</span></div>
               </div>
-              <div class="card-apri"><span>Apri e prepara il trasferimento →</span></div>
+            } @empty { <p class="empty">Nessun ordine da preparare.</p> }
+          </div>
+          <a routerLink="/trasferimenti/inevasi" class="btn-inevasi" [class.zero]="!d.inevasi?.articoli">
+            <span class="ico">⏳</span>
+            <span class="t">Inevasi da mandare alle filiali
+              <small>{{ d.inevasi?.ordini ? d.inevasi?.ordini + ' ordini con ' + d.inevasi?.articoli + ' articoli non ancora mandati: aprili per vederli divisi per data e mandarli' : 'Nessun articolo in attesa di essere mandato' }}</small></span>
+            <span class="num">{{ d.inevasi?.ordini ?? 0 }}</span>
+          </a>
+        </section>
+      }
+
+      <section class="section">
+        <h2 class="section-title titolo-col">🏪 Ordini da caricare ricevuti dai fornitori <span class="count">{{ d.in_arrivo.length }}</span></h2>
+        <div class="cards">
+          @for (o of d.in_arrivo; track o.tipo + o.id) {
+            <!-- ordine a una sede: merce partita → si apre il trasferimento da confermare (Ricevi), altrimenti l'ordine; come nel prototipo -->
+            <div class="card" (click)="o.tipo === 'Ordine a sede' ? (o.tr ? vai(['/trasferimento', o.tr]) : vai(['/ordine', o.id])) : vai(['/carico', 'nuovo'], { ordine: o.id })"
+                 [title]="o.tipo === 'Ordine a sede' ? (o.tr ? 'Apri il trasferimento e conferma il ricevuto' : 'Vedi ordine') : 'Apri e prepara carico'">
+              <div class="card-head trasf"><span class="name">{{ o.nome }} ({{ o.prot }})</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
+              <div class="card-body three">
+                <div><div class="k">Tipo di movimento</div><div class="v">{{ o.tipo }}</div></div>
+                <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
+                <div class="r"><div class="k">Articoli da arrivare</div><div class="v">{{ o.righe }}</div></div>
+              </div>
+              <div class="card-apri"><span>{{ o.tipo === 'Ordine a sede' ? (o.tr ? 'Ricevi →' : 'Vedi ordine →') : 'Apri e prepara carico →' }}</span></div>
             </div>
-          } @empty { <p class="empty">Nessun ordine da preparare.</p> }
+          } @empty { <p class="empty">Nessun ordine da caricare: tutto quello che avete ordinato è già arrivato.</p> }
         </div>
-        <a routerLink="/trasferimenti/inevasi" class="btn-inevasi" [class.zero]="!d.inevasi?.articoli">
-          <span class="ico">⏳</span>
-          <span class="t">Inevasi da mandare alle filiali
-            <small>{{ d.inevasi?.ordini ? d.inevasi?.ordini + ' ordini con ' + d.inevasi?.articoli + ' articoli non ancora mandati: aprili per vederli divisi per data e mandarli' : 'Nessun articolo in attesa di essere mandato' }}</small></span>
-          <span class="num">{{ d.inevasi?.ordini ?? 0 }}</span>
-        </a>
       </section>
-    }
+    </div>
+
+    <!-- Inevasi (database/39): ordini con articoli mancanti e lista di tutti gli articoli, filtrabile -->
+    <section class="section sezione-dopo-colonne">
+      <h2 class="section-title">⏱️ Ordini con articoli inevasi <span class="count">{{ inevasi() === null ? '…' : ordiniInevasi().length }}</span></h2>
+      <div class="cards">
+        @if (inevasi() === null) { <p class="empty">Lettura degli inevasi…</p> }
+        @else {
+          @for (o of ordiniInevasi(); track o.chiave) {
+            <div class="card" (click)="vai(o.link, o.query)" title="Apri gli inevasi di questo ordine">
+              <div class="card-head" [class.inev]="o.tipo !== 'forn'" [class.inev-forn]="o.tipo === 'forn'"><span class="name">{{ o.nome }} · ordine {{ o.prot }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
+              <div class="card-body three">
+                <div><div class="k">Inevaso</div><div class="v"><span class="tipo-inev" [class]="'tipo-inev ' + o.tipo">{{ TIPI_INEV[o.tipo] }} <b>{{ o.nome }}</b></span></div></div>
+                <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
+                <div class="r"><div class="k">Articoli mancanti</div><div class="v">{{ o.articoli }}</div></div>
+              </div>
+              <div class="card-apri"><span>Apri →</span></div>
+            </div>
+          } @empty { <p class="empty">Nessun ordine con articoli inevasi.</p> }
+        }
+      </div>
+    </section>
 
     <section class="section">
-      <h2 class="section-title">🏪 I nostri ordini in arrivo <span class="count">{{ d.in_arrivo.length }}</span></h2>
-      <div class="cards">
-        @for (o of d.in_arrivo; track o.tipo + o.id) {
-          <!-- ordine a una sede: merce partita → si apre il trasferimento da confermare (Ricevi), altrimenti l'ordine; come nel prototipo -->
-          <div class="card" (click)="o.tipo === 'Ordine a sede' ? (o.tr ? vai(['/trasferimento', o.tr]) : vai(['/ordine', o.id])) : vai(['/carico', 'nuovo'], { ordine: o.id })"
-               [title]="o.tipo === 'Ordine a sede' ? (o.tr ? 'Apri il trasferimento e conferma il ricevuto' : 'Vedi ordine') : 'Crea carico'">
-            <div class="card-head trasf"><span class="name">{{ o.nome }} ({{ o.prot }})</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
-            <div class="card-body three">
-              <div><div class="k">Tipo di movimento</div><div class="v">{{ o.tipo }}</div></div>
-              <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
-              <div class="r"><div class="k">Articoli da arrivare</div><div class="v">{{ o.righe }}</div></div>
-            </div>
-            <div class="card-apri"><span>{{ o.tipo === 'Ordine a sede' ? (o.tr ? 'Ricevi →' : 'Vedi ordine →') : 'Crea carico →' }}</span></div>
-          </div>
-        } @empty { <p class="empty">Nessun ordine in arrivo: tutto quello che avete ordinato è già arrivato.</p> }
+      <h2 class="section-title">📋 Tutti gli articoli inevasi <span class="count">{{ inevasi() === null ? '…' : inevasiVisti().length }}</span></h2>
+      <div class="filtro-inev">
+        <label for="filtroInev">Fornitore o filiale</label>
+        <select id="filtroInev" (change)="filtroNome.set(testo($event))">
+          <option value="">Tutti</option>
+          @for (n of nomiInevasi(); track n) { <option [value]="n" [selected]="n === filtroNome()">{{ n }}</option> }
+        </select>
+        <select (change)="scegliTipo($event)">
+          <option value="">Tutti i tipi</option>
+          <option value="mandare">Da mandare alle filiali</option>
+          <option value="sede">Da ricevere dalle sedi</option>
+          <option value="forn">Da ricevere dai fornitori</option>
+        </select>
       </div>
+      @if (inevasi() === null) { <p class="empty">Lettura degli inevasi…</p> }
+      @else if (inevasiVisti().length) {
+        <div class="table-wrap"><table class="tab-inev">
+          <thead><tr><th>Inevaso</th><th>Articolo</th><th>Ordine</th><th class="num">Ordinata</th><th class="num">Manca</th><th></th></tr></thead>
+          <tbody>@for (x of inevasiVisti(); track $index) {
+            <tr>
+              <td><span [class]="'tipo-inev ' + x.tipo">{{ TIPI_INEV[x.tipo] }} <b>{{ x.nome }}</b></span></td>
+              <td><span class="codice">{{ x.codice }}</span>{{ x.descrizione }}</td>
+              <td>{{ x.prot }} del {{ dataIt(x.data) }}</td>
+              <td class="num">{{ q(x.ordinata) }}</td><td class="num"><b>{{ q(x.residuo) }}</b></td>
+              <td><a class="btn btn-light" style="padding:4px 10px;font-size:0.78rem" [routerLink]="x.link" [queryParams]="x.query">Apri</a></td>
+            </tr>
+          }</tbody>
+        </table></div>
+      } @else { <p class="empty">Nessun articolo inevaso.</p> }
     </section>
 
     <section class="section">

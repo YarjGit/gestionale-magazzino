@@ -12,6 +12,7 @@
     <button class="btn btn-light" (click)="stampa()">🖨️ Stampa</button>
     @if (id() && !modifica()) { <button class="btn btn-light" style="color:var(--ko)" [disabled]="salvataggio()" (click)="elimina()" title="Toglie del tutto il carico (con i controlli su giacenza e collegamenti)">🗑️ Elimina</button> }
     <button class="btn btn-light" (click)="excel()">📤 Excel</button>
+    @if (puoMontare() && !modifica()) { <button class="btn btn-light" [disabled]="salvataggio()" (click)="monta()" title="Monta gli articoli composti con i pezzi in giacenza">🧩 Monta</button> }
   </app-testa-scheda>
 
   <section class="panel">
@@ -19,7 +20,7 @@
       <button class="scheda-tab" [class.active]="tab() === 'dettagli'" (click)="apriTab('dettagli')">📄 Dettagli</button>
       <button class="scheda-tab" [class.active]="tab() === 'collegati'" (click)="apriTab('collegati')">🚚 Movimenti collegati <span class="n">{{ ordiniCollegati().length + (collegatoDaOrdine() ? 1 : 0) }}</span></button>
       <button class="scheda-tab" [class.active]="tab() === 'articoli'" (click)="apriTab('articoli')">📦 Articoli <span class="n">{{ righe().length }}</span></button>
-      <button class="scheda-tab" [class.active]="tab() === 'riordini'" (click)="apriTab('riordini')">🧩 Riordini <span class="n">{{ mancanti().length }}</span></button>
+      <button class="scheda-tab" [class.active]="tab() === 'riordini'" (click)="apriTab('riordini')">🧩 Mancanti (inevasi) <span class="n">{{ mancanti().length }}</span></button>
       <button class="scheda-tab" [class.active]="tab() === 'storico'" (click)="apriTab('storico')">🕑 Storico modifiche</button>
     </div>
 
@@ -102,12 +103,23 @@
     @if (tab() === 'riordini') {
     <div class="pannello-tab">
       @if (mancanti().length) {
-        <div class="nota-viola">🧩 Questi articoli erano negli ordini collegati ma non sono arrivati tutti: restano da arrivare (l'ordine non diventa Evaso finché non arriva tutto).</div>
+        <div class="nota-viola">🧩 Questi articoli erano nell'ordine ma non sono arrivati tutti. Per ognuno scegli:
+          <b>📥 Negli inevasi</b> = arriverà più avanti (resta negli inevasi del fornitore, in Dashboard e nella pagina Inevasi, e si carica da lì);
+          <b>⛔ Non arriverà più</b> = si cancella subito, scrivendo il motivo (es. fuori produzione). Vale quando salvi il carico come <b>Definitivo</b>: l'ordine diventa Evaso.</div>
         <div class="table-wrap"><table>
-          <thead><tr><th>Articolo</th><th class="num">Ordinata</th><th class="num">Arrivata</th><th class="num">Da riordinare</th></tr></thead>
-          <tbody>@for (r of mancanti(); track r.pos) { <tr><td class="art-cella"><span class="codice">{{ r.articolo?.codice }}</span><b>{{ r.articolo?.descrizione }}</b></td><td class="num">{{ r.ordinata }}</td><td class="num">{{ r.sped }}</td><td class="num"><span class="arrivo parziale">{{ (r.ordinata ?? 0) - r.sped }}</span></td></tr> }</tbody>
+          <thead><tr><th>Articolo</th><th class="num">Ordinata</th><th class="num">Arrivata</th><th class="num">Manca</th><th>Cosa fare</th><th>Motivo</th></tr></thead>
+          <tbody>@for (x of mancanti(); track x.ordineRigaId) {
+            <tr><td class="art-cella"><span class="codice">{{ x.articolo.codice }}</span><b>{{ x.articolo.descrizione }}</b></td>
+              <td class="num">{{ x.ordinata }}</td><td class="num">{{ x.arrivata }}</td><td class="num"><span class="arrivo parziale">{{ cent(x.ordinata - x.arrivata) }}</span></td>
+              <td><select [disabled]="!modifica()" (change)="cambiaMancante(x.ordineRigaId, 'scelta', $event)">
+                <option value="inevaso" [selected]="sceltaMancante(x.ordineRigaId).scelta !== 'cancella'">📥 Negli inevasi</option>
+                <option value="cancella" [selected]="sceltaMancante(x.ordineRigaId).scelta === 'cancella'">⛔ Non arriverà più</option></select></td>
+              <td><input style="width:100%;min-width:180px" [value]="sceltaMancante(x.ordineRigaId).motivo" (input)="cambiaMancante(x.ordineRigaId, 'motivo', $event)"
+                [disabled]="!modifica() || sceltaMancante(x.ordineRigaId).scelta !== 'cancella'"
+                [placeholder]="sceltaMancante(x.ordineRigaId).scelta === 'cancella' ? 'Scrivi il motivo (obbligatorio)' : '—'"></td></tr>
+          }</tbody>
         </table></div>
-      } @else { <div class="vuoto"><b>Nessun riordino</b><span>Se il carico è collegato a un ordine e qualcosa non arriva, qui comparirà cosa manca.</span></div> }
+      } @else { <div class="vuoto"><b>Niente di mancante</b><span>Se il carico è collegato a un ordine e qualcosa non arriva, qui scegli se mandarlo negli inevasi del fornitore.</span></div> }
     </div>
     }
 

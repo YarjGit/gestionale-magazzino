@@ -11,6 +11,7 @@
     [testoModifica]="nuovo ? (aumento ? 'Nuovo aumento: scegli il motivo e l\'anno, poi aggiungi gli articoli (anche con la pistola).' : 'Nuova diminuzione: scegli il motivo, poi aggiungi gli articoli (anche con la pistola).') : 'Stai modificando. Ricordati di salvare.'"
     (modificaClick)="modificaScheda()" (annulla)="annullaModifica()" (salva)="salva($event)">
     @if (aumento) { <button class="btn btn-light" (click)="etichette()">🏷️ Etichette</button> }
+    @if (puoMontare() && !modifica()) { <button class="btn btn-light" [disabled]="salvataggio()" (click)="monta()" title="Monta gli articoli composti con i pezzi in giacenza">🧩 Monta</button> }
     <button class="btn btn-light" (click)="excel()">📤 Excel</button>
   </app-testa-scheda>
 

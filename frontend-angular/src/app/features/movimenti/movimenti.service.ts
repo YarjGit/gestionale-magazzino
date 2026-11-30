@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import type { Cliente, EsitoInventario, Fornitore, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
+import type { Cliente, EsitoInventario, Fornitore, MancanteRicezione, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { cent } from '../../shared/formato';
@@ -9,6 +9,12 @@ import type { ArticoloRiga, RigaMovimento } from '../../shared/righe-movimento';
 export interface MovimentoLetto {
   mov: Movimento & { fornitori: Pick<Fornitore, 'id' | 'codice' | 'ragione_sociale' | 'sede_collegata'> | null; clienti: Cliente | null };
   righe: (RigaMovimento & { id: number; quantitaContata: number | null; azione: MovimentoRiga['azione']; annoRiga: number | null })[];
+}
+
+/** Articolo ordinato a un fornitore esterno e non ancora arrivato (inevasi_fornitori, database/39). */
+export interface InevasoFornitoreRiga {
+  ordine_riga_id: number; ordine_id: number; protocollo: string | null; data_ordine: string; fornitore_id: string | null; fornitore: string | null;
+  articolo_id: string; codice: string; descrizione: string; prezzo: number; ordinata: number; arrivata: number; residuo: number; giacenza: number;
 }
 
 type ArticoloDb = { id: string; codice: string; descrizione: string; barcode: string | null; fornitore_id: string | null; costo_netto: number | string;
@@ -87,6 +93,10 @@ export class MovimentiService {
     return this.supabase.rpc('salva_movimento_ed_evadi', { p_id: id, p_mov: versione ? { ...mov, _versione: versione } : mov, p_righe: righe, p_evadi: evadi });
   }
   confermaRicezione(id: number): Promise<null> { return this.supabase.rpc('conferma_ricezione', { p_id: id }); }
+  /** Ricezione con articoli non arrivati (database/39): con la lista vuota è come confermaRicezione. */
+  riceviConMancanti(id: number, mancanti: MancanteRicezione[]): Promise<null> {
+    return mancanti.length ? this.supabase.rpc('ricevi_con_mancanti', { p_id: id, p_mancanti: mancanti }) : this.confermaRicezione(id);
+  }
   annulla(id: number): Promise<null> { return this.supabase.rpc('annulla_movimento', { p_id: id }); }
   /** 🗑️ Elimina (database/41): il movimento sparisce del tutto; i controlli li fa il database. */
   elimina(id: number): Promise<null> { return this.supabase.rpc('elimina_movimento', { p_id: id }); }
@@ -108,6 +118,22 @@ export class MovimentiService {
   scalaOrdineCliente(id: number): Promise<number> { return this.supabase.rpc('scala_ordine_cliente', { p_ordine: id }); }
   confermaInventario(id: number): Promise<EsitoInventario> { return this.supabase.rpc('conferma_inventario', { p_id: id }); }
   annullaInevaso(riga: number, quantita: number, motivo: string): Promise<null> { return this.supabase.rpc('annulla_inevaso', { p_riga: riga, p_quantita: quantita, p_motivo: motivo }); }
+
+  /**
+   * Inevasi dei fornitori della sede (vista inevasi_fornitori, database/39): ordini ai fornitori Evasi ma arrivati in parte,
+   * con quello che manca ancora, codice e descrizione dell'articolo e giacenza della sede. Dal più vecchio.
+   */
+  async inevasiFornitori(sede: SedeId): Promise<InevasoFornitoreRiga[]> {
+    const { data, error } = await this.supabase.client.from('inevasi_fornitori')
+      .select('ordine_riga_id, ordine_id, protocollo, data_ordine, fornitore_id, fornitore, articolo_id, prezzo, ordinata, arrivata, residuo')
+      .eq('sede_richiedente', sede).gt('residuo', 0).order('data_ordine').order('ordine_riga_id').limit(5000);
+    if (error) throw new ErroreDatabase(error);
+    const righe = (data ?? []) as Omit<InevasoFornitoreRiga, 'codice' | 'descrizione' | 'giacenza'>[];
+    if (!righe.length) return [];
+    const art = await this.articoli([...new Set(righe.map(r => r.articolo_id))], sede);
+    return righe.map(r => ({ ...r, ordinata: toNumber(r.ordinata), arrivata: toNumber(r.arrivata), residuo: toNumber(r.residuo), prezzo: toNumber(r.prezzo),
+      codice: art.get(r.articolo_id)?.codice ?? '?', descrizione: art.get(r.articolo_id)?.descrizione ?? '', giacenza: art.get(r.articolo_id)?.giacenza ?? 0 }));
+  }
 
   /** Inventario in corso nella sede (riallineamento provvisorio): vendite, scarichi, diminuzioni e trasferimenti lo dicono in rosso. */
   async inventarioInCorso(sede: SedeId): Promise<{ id: number; data_movimento: string } | null> {

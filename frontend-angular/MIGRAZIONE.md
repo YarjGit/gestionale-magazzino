@@ -86,6 +86,15 @@ Le funzioni nuove sono in `../database/33-funzioni-sicure.sql` e `../database/34
 Restano "in arrivo" nel menu le voci che nel prototipo sono solo grafica (resi, preventivi, altri carichi/scarichi, categorie,
 gran parte di Configurazione e Setup) e, "in futuro", Laboratori ed e-commerce (vedi `ECOMMERCE.md`).
 
+### Aggiunte del 30/11/2026 (allineamento al prototipo)
+- Trasferimento ricevuto: riquadro "Manca qualcosa?" → **Segna articoli non arrivati** (`ricevi_con_mancanti`, database/39).
+- Carico: scheda **Mancanti (inevasi)** (negli inevasi del fornitore o "non arriverà più" col motivo, `annulla_inevaso` dopo `salva_carico`);
+  `/carico/nuovo?righe=…` carica gli inevasi del fornitore scelti.
+- Inevasi: scheda **Da ricevere dai fornitori** (vista `inevasi_fornitori`) → Prepara carico / cancella.
+- Dashboard: a due colonne (ordini delle filiali da preparare | ordini da caricare), **Ordini con articoli inevasi** e lista di tutti gli inevasi filtrabile.
+- **Montaggio**: `shared/montaggio.ts`, scheda articolo "Composto da" con "Monta adesso", proposta dopo carico/aumento Definitivo, tasto "🧩 Monta".
+- Tipi generati dal database (`core/models/supabase.generated.ts`) e controllo `controllo-tipi.ts` (vedi CLAUDE.md, regola 3).
+
 ## 5. Verifica (prompt 4): atomicità, velocità, permessi per sede
 
 | Controllo | Com'è adesso |

@@ -78,6 +78,8 @@
     </div>
   </header>
   <main class="content"><router-outlet /></main>
+  <!-- finestra del montaggio (dopo carichi e aumenti, tasto Monta, "Monta adesso" della scheda articolo) -->
+  <app-finestra-montaggio />
 </div>
 
 @if (avvisi.corrente(); as a) {

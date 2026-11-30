@@ -9,13 +9,14 @@ import { RegistroService } from '../services/registro.service';
 import { SedeService } from '../services/sede.service';
 import { AvvisiService } from '../../shared/avvisi.service';
 import { coloreTesto } from '../../shared/formato';
+import { FinestraMontaggio } from '../../shared/montaggio';
 import type { Sede } from '../models/database.types';
 import { ICONE, MENU, type SezioneMenu, type VoceMenu } from './menu';
 
 /** Ossatura di tutte le pagine interne: menu laterale, barra in alto con la sede, menu utente, avvisi (prototipo/js/layout.js). */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, FinestraMontaggio],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html'
 })

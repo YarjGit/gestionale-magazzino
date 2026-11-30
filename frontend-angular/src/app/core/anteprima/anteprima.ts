@@ -31,13 +31,18 @@ const ARTICOLI: Riga[] = [
   ['C2001', 'CASULA IN SETA AVORIO', '2000000000039', 180, 420, 0],
   ['D0501', "ROSARIO IN LEGNO D'ULIVO", '2000000000046', 1.9, 6.5, 46],
   ['E0102', 'CERI VOTIVI CONF. 50 PZ', '2000000000053', 9.8, 22, -1],
-  ['F07/3 110', 'COTTA TER.LANA CM 110', '2000000000060', 46.72, 114, 5]
+  ['F07/3 110', 'COTTA TER.LANA CM 110', '2000000000060', 46.72, 114, 5],
+  // montaggio (database/40): il calice montato è fatto di un nodo e una coppa
+  ['N0100', 'NODO IN ALABASTRO ESEMPIO', '2000000000077', 12, 30, 4],
+  ['P0200', 'COPPA IN OTTONE ESEMPIO', '2000000000084', 18, 45, 6],
+  ['M0300', 'CALICE MONTATO ESEMPIO', '2000000000091', 30, 75, 0]
 ].map(([codice, descrizione, barcode, costo, prezzo, q], i) => ({
   id: `00000000-0000-0000-0000-00000000000${i + 1}`, codice, descrizione, barcode, costo_netto: costo, costo_lordo: costo, sconto: 0,
   prezzo_vendita_ivato: prezzo, prezzo_vendita: Math.round((prezzo as number) / 1.22 * 100) / 100, iva: 22, aliquota_iva: '22',
   fornitore_id: 'f-1', anno_listino: 2026, quantita: q, attivo: true, ricarico: 100, arrotondamento: 0, materiali: [],
   spese_confezione: 0, spese_imballaggio: 0, spese_accessorie: 0, scorta_minima: 2, modificato_il: '2026-11-20T10:00:00Z',
-  aliquote_iva: { aliquota: 22 }
+  aliquote_iva: { aliquota: 22 },
+  componenti: codice === 'M0300' ? [{ articolo_id: '00000000-0000-0000-0000-000000000007', quantita: 1 }, { articolo_id: '00000000-0000-0000-0000-000000000008', quantita: 1 }] : []
 }));
 
 const FORNITORI: Riga[] = [
@@ -117,7 +122,7 @@ function rpc(nome: string, args: Riga): unknown {
       return [{ ordine_riga_id: 301, articolo_id: ARTICOLI[4]['id'], prezzo: 9.8, ordinata: 30, arrivata: 0, residuo: 30 },
         { ordine_riga_id: 302, articolo_id: ARTICOLI[3]['id'], prezzo: 1.9, ordinata: 10, arrivata: 0, residuo: 10 }];
     case 'giacenze_articoli':
-      return ((args['p_articoli'] as string[]) ?? []).map((id, i) => ({ articolo_id: id, quantita: [3, 0, 5][i % 3] }));
+      return ((args['p_articoli'] as string[]) ?? []).map((id, i) => ({ articolo_id: id, quantita: ARTICOLI.find(x => x['id'] === id)?.['quantita'] ?? [3, 0, 5][i % 3] }));
     case 'cerca_articoli': {
       const t = String(args['p_testo'] ?? '').toLowerCase();
       return ARTICOLI.filter(a => `${a['codice']} ${a['descrizione']} ${a['barcode']}`.toLowerCase().includes(t))
@@ -186,6 +191,22 @@ function tabella(nome: string, url: URL): unknown[] {
       { codice: '0', descrizione: 'Non assegnata', aliquota: 0, applicazione: 'A' }
     ];
     case 'fornitori_sedi': return [];
+    // trasferimento #50 da CAL SMM Roma al Magazzino Centrale, da ricevere (per provare "Segna articoli non arrivati")
+    case 'movimenti': {
+      if (eq('id') !== '50') return [];
+      const riga = (id: number, art: Riga, q: number): Riga => ({ id, quantita: q, quantita_ordinata: null, ordine_riga_id: null, prezzo: art['costo_netto'], sconto: 0,
+        etichette: q, aggiunto_il: null, quantita_contata: null, azione: null, anno_acquisto: null, articoli: art });
+      return [{ id: 50, tipo: 'trasferimento_a_filiale', stato: 'Definitivo', sede_id: 'cal-smm-roma', sede_altra_id: 'magazzino-centrale', data_movimento: '2026-11-25',
+        causale: null, ricevuto_il: null, ricevuto_da: null, creato_il: '2026-11-25T09:00:00Z', modificato_il: '2026-11-25T09:00:00Z', fornitori: null, clienti: null,
+        movimenti_righe: [riga(501, ARTICOLI[3], 10), riga(502, ARTICOLI[4], 8)] }];
+    }
+    // inevasi dei fornitori (database/39): ordine a un fornitore Evaso ma arrivato in parte
+    case 'inevasi_fornitori': return [
+      { ordine_riga_id: 401, ordine_id: 28, protocollo: '2026-000028', data_ordine: '2026-11-05', stato_ordine: 'Evaso', sede_richiedente: 'magazzino-centrale',
+        fornitore_id: 'f-2', fornitore: 'Candele Esempio & C.', articolo_id: ARTICOLI[4]['id'], prezzo: 9.8, ordinata: 20, arrivata: 12, annullata: 0, residuo: 8 },
+      { ordine_riga_id: 402, ordine_id: 28, protocollo: '2026-000028', data_ordine: '2026-11-05', stato_ordine: 'Evaso', sede_richiedente: 'magazzino-centrale',
+        fornitore_id: 'f-2', fornitore: 'Candele Esempio & C.', articolo_id: ARTICOLI[3]['id'], prezzo: 1.9, ordinata: 10, arrivata: 0, annullata: 0, residuo: 10 }
+    ];
     case 'articoli': {
       const cod = eq('codice');
       return cod ? ARTICOLI.filter(a => a['codice'] === cod) : ARTICOLI;
