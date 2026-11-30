@@ -302,7 +302,9 @@ function avviso(testo, errore) {
   };
   let sedeAttiva = leggiSede() ? mostraSede(leggiSede()) : null;
 
-  // Prima le sedi attive, grandi; sotto le altre, spente e non cliccabili, divise per gruppo
+  // Menu delle sedi (30/11/2026, chiesto dall'utente): in cima solo la sede in cui si lavora; tutte le altre sotto la freccetta
+  // "Altre sedi", divise per gruppo (Negozi CAL, Laboratori e magazzino, Altri punti vendita). Cercando, si aprono da sole.
+  // Le sedi non attive (se un giorno ce ne fossero) restano spente e non cliccabili.
   const bottoneSede = s => s.attiva
     ? `<button class="${s.colore ? "" : "plain"}${s === sedeAttiva ? " current" : ""}"
         style="${s.colore ? `background:${s.colore};color:${coloreTesto(s.colore)}` : ""}"
@@ -312,13 +314,16 @@ function avviso(testo, errore) {
   const disegnaSedi = (grid, filtro) => {
     const f = (filtro || "").toLowerCase();
     const trova = s => s.nome.toLowerCase().includes(f);
-    const attive = SEDI.filter(s => s.attiva && trova(s));
-    const spente = GRUPPI_SEDI.map(g => {
-      const lista = SEDI.filter(s => !s.attiva && s.gruppo === g && trova(s));
+    const corrente = sedeAttiva && trova(sedeAttiva) ? sedeAttiva : null;
+    const altre = SEDI.filter(s => s !== sedeAttiva && trova(s));
+    const perGruppo = GRUPPI_SEDI.map(g => {
+      const lista = altre.filter(s => s.gruppo === g);
       return lista.length ? `<div class="sedi-sottogruppo">${g}</div>` + lista.map(bottoneSede).join("") : "";
     }).join("");
-    const html = (attive.length ? `<div class="sedi-gruppo">Sedi attive</div>` + attive.map(bottoneSede).join("") : "") +
-      (spente ? `<details class="sedi-spente"${f ? " open" : ""}><summary>Non ancora attive (${SEDI.filter(s => !s.attiva).length})</summary><div class="sedi-grid">${spente}</div></details>` : "");
+    // senza una sede di lavoro (prima scelta all'ingresso) si vedono subito tutte
+    const html = (corrente ? `<div class="sedi-gruppo">Sede di lavoro</div>` + bottoneSede(corrente) : "") +
+      (perGruppo ? (sedeAttiva ? `<details class="sedi-spente"${f ? " open" : ""}><summary>Altre sedi (${altre.length})</summary><div class="sedi-grid">${perGruppo}</div></details>`
+        : `<div class="sedi-grid" style="grid-column:1/-1">${perGruppo}</div>`) : "");
     grid.innerHTML = html || '<p class="empty">Nessuna sede trovata.</p>';
   };
 

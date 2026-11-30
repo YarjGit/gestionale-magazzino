@@ -267,6 +267,9 @@ body.mini .collapse-btn { transform: rotate(180deg); }
 /* Sedi non ancora attive: spente, in un riquadro richiudibile */
 .sedi-spente { grid-column: 1 / -1; margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
 .sedi-spente summary { cursor: pointer; color: var(--muted); font-size: 0.8rem; font-weight: 600; padding: 4px 0; }
+/* "Altre sedi" (30/11/2026): tutte le sedi sono attive, le altre si aprono dalla freccetta */
+.sedi-spente summary { color: var(--text); font-size: 0.86rem; font-weight: 700; padding: 6px 0; }
+.sedi-spente .sedi-grid > button { padding: 9px 12px; font-size: 0.8rem; }
 .sedi-spente .sedi-grid { margin-top: 6px; gap: 4px 12px; }
 .sedi-sottogruppo { grid-column: 1 / -1; margin-top: 6px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a3acbb; }
 .sede-spenta {

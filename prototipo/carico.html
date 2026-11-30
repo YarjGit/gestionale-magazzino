@@ -8,7 +8,7 @@
 <title>Carico – Gestionale Magazzino</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=20261130">
 <link rel="stylesheet" href="css/elenco.css">
 <link rel="stylesheet" href="css/scheda.css">
 </head>
@@ -44,8 +44,8 @@
 <main class="content" id="contenuto"></main>
 
 
-<script src="js/sedi.js"></script>
-<script src="js/layout.js?v=20261129d"></script>
+<script src="js/sedi.js?v=20261130"></script>
+<script src="js/layout.js?v=20261130"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js"></script>
 <script src="js/elenco.js?v=20261129h"></script>
@@ -761,7 +761,7 @@
   // Aperto dal menu ⋮ dell'elenco: "Modifica" (?modifica=1) parte già in modifica, "Stampa movimento" (?stampa=1) stampa subito
   if (movDb) { tastoMontaggio(movDb, "carico"); $("btnModifica").addEventListener("click", () => $("btnMonta").hidden = true); }
   if (car.dbId && qs.get("modifica") && !$("btnModifica").hidden) $("btnModifica").click();
-  if (car.dbId && qs.get("stampa")) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]stampa=1/, ""));   // tornando indietro non ristampa setTimeout(() => stampaCarico(), 0); }
+  if (car.dbId && qs.get("stampa")) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]stampa=1/, "")); setTimeout(() => stampaCarico(), 0); }   // tornando indietro non ristampa
   // Salvataggio nel database (carico nuovo o già salvato). Se è Definitivo la merce entra subito in giacenza;
   // poi si riapre il carico in sola lettura (da lì "Etichette movimento"), oppure si torna all'elenco.
   // I carichi di esempio non si salvano.

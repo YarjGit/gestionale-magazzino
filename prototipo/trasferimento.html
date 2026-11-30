@@ -8,7 +8,7 @@
 <title>Trasferimento a filiale – Gestionale Magazzino</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=20261130">
 <link rel="stylesheet" href="css/elenco.css">
 <link rel="stylesheet" href="css/scheda.css">
 <style>
@@ -77,8 +77,8 @@
 <main class="content" id="contenuto"></main>
 <div id="stampa"></div>
 
-<script src="js/sedi.js"></script>
-<script src="js/layout.js?v=20261129d"></script>
+<script src="js/sedi.js?v=20261130"></script>
+<script src="js/layout.js?v=20261130"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js"></script>
 <script src="js/elenco.js?v=20261129h"></script>
@@ -576,7 +576,7 @@
   $("btnEtichetteTr").hidden = !ricevente || !spedito;
   $("btnConferma").hidden = !daRicevere;
   disegna();
-  if (salvato && qs.get("stampa")) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]stampa=1/, ""));   // tornando indietro non ristampa $("btnStampa").click(); }   // "Stampa movimento" dal menu ⋮ dell'elenco
+  if (salvato && qs.get("stampa")) { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]stampa=1/, "")); $("btnStampa").click(); }   // tornando indietro non ristampa   // "Stampa movimento" dal menu ⋮ dell'elenco
   if (!salvato && !daOrdine) apriRigaNuova();   // trasferimento a mano: riga di ricerca già pronta per la pistola
 
   // Ricerca e pistola sugli articoli del database (giacenza di questa sede)
