@@ -350,6 +350,29 @@
       <span class="aiuto-anno">${testoExtra || (vecchio ? "Anno dal cartellino." : `Anno in corso. Se l'etichetta è di un altro anno, spara adesso il cartellino dell'anno.`)}</span>`;
   }
 
+  // ---------- Suoni della pistola ----------
+  // ok = due bip brevi che salgono; stop = suono basso e lungo (articolo non trovato, cartellino sbagliato).
+  // Fatti dal browser (Web Audio), senza file: partono dopo lo sparo, che conta come tasto premuto.
+  let audio = null;
+  function suono(ok) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      const note = ok ? [[1046, 0, 0.08], [1568, 0.09, 0.12]] : [[220, 0, 0.18], [165, 0.2, 0.35]];
+      for (const [freq, inizio, durata] of note) {
+        const osc = audio.createOscillator(), vol = audio.createGain();
+        const t = audio.currentTime + inizio;
+        osc.type = ok ? "sine" : "square";
+        osc.frequency.value = freq;
+        vol.gain.setValueAtTime(0.0001, t);
+        vol.gain.exponentialRampToValueAtTime(ok ? 0.35 : 0.25, t + 0.01);
+        vol.gain.exponentialRampToValueAtTime(0.0001, t + durata);
+        osc.connect(vol).connect(audio.destination);
+        osc.start(t); osc.stop(t + durata + 0.02);
+      }
+    } catch (e) { /* senza audio si lavora lo stesso */ }
+  }
+
   // ---------- Conteggio ----------
   // sparo di un articolo: n pezzi sull'anno in corso
   function sparaArticolo(a, n) {
@@ -362,10 +385,10 @@
   }
   // cartellino dell'anno: i pezzi dell'ultimo sparo passano a quell'anno
   function sparaCartellino(anno) {
-    if (anno < 2000 || anno > annoOggi) { avviso(`Cartellino non valido: ${anno}`, true); return; }
+    if (anno < 2000 || anno > annoOggi) { avviso(`Cartellino non valido: ${anno}`, true); return false; }
     const c = ultimo && CONTATI.get(ultimo);
-    if (!c || !ultimoN) { avviso("Prima spara l'articolo, poi il cartellino del suo anno", true); return; }
-    if (c.anno === anno) { mostraUltimo(`È già sul ${anno}.`); return; }
+    if (!c || !ultimoN) { avviso("Prima spara l'articolo, poi il cartellino del suo anno", true); return false; }
+    if (c.anno === anno) { mostraUltimo(`È già sul ${anno}.`); return true; }
     const n = Math.min(ultimoN, c.contati);
     c.contati = Math.round((c.contati - n) * 100) / 100;
     if (!c.contati) CONTATI.delete(ultimo);
@@ -374,6 +397,7 @@
     ultimo = chiave(c.articolo.id, anno);
     disegna(); mostraUltimo(`Spostato dal ${c.anno} al ${anno} con il cartellino.`);
     avviso(`${c.articolo.codice}: ${q2(n)} ${n === 1 ? "pezzo" : "pezzi"} sul ${anno}`);
+    return true;
   }
   // modifica a mano (− / +, numero scritto, anno cambiato nella riga)
   function cambiaRiga(k, nuovi, nuovoAnno) {
@@ -419,8 +443,9 @@
       if (e.key === "Enter") {
         e.preventDefault();
         const m = v.match(CARTELLINO);
-        if (m) { sparaCartellino(+m[1]); pulisci(); return; }
-        if (lista[attivo]) prendi(lista[attivo]); else if (v) avviso(testoNessunArticolo(), true);
+        if (m) { suono(sparaCartellino(+m[1])); pulisci(); return; }
+        if (lista[attivo]) { prendi(lista[attivo]); suono(true); }
+        else if (v) { avviso(testoNessunArticolo(), true); suono(false); $("spara").select(); }
       }
     };
     $("suggSpara").onclick = e => { const s = e.target.closest(".sugg[data-cod]"); if (s) prendi(ARTICOLI.find(a => a.codice === s.dataset.cod)); };
