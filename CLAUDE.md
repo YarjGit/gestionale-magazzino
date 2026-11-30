@@ -2,7 +2,7 @@
 
 Rifacimento del gestionale di magazzino dell'utente (17 sedi in Italia, negozi "CAL" + laboratori e magazzino centrale).
 Oggi il gestionale attuale è usato solo da **CAL SMM Roma** e **Magazzino Centrale**: si parte da queste due sedi, le altre verranno aggiunte dopo.
-**Solo con ERPNext (pagine da localhost:8081), dal 29/11/2026: tutte le 17 sedi attive** (`SEDI_ATTIVE` in `js/sedi.js`, codici in `ID_SEDI_DB`
+**Solo nella prova con ERPNext (pagine da localhost:8081, esperimento sospeso: vedi "Prova con ERPNext"), dal 29/11/2026: tutte le 17 sedi attive** (`SEDI_ATTIVE` in `js/sedi.js`, codici in `ID_SEDI_DB`
 di `js/dati-articoli.js`, `cal_attiva` dei magazzini) **e ogni sede vede tutti i fornitori** (`idFornitoriSedeDb` → null; la tabella delle sedi
 del fornitore resta per "Usato da"). Con Supabase restano 3 sedi attive e i fornitori per sede.
 L'utente parla italiano e non è un programmatore: rispondere in italiano, semplice, senza gergo.
@@ -229,8 +229,11 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
 - Nel prototipo "Validazione" e "Record attuali" sono nascoste negli elenchi dei movimenti e in Configurazione (restano in Articoli, Categorie, Sottocategorie);
   i file `js/layout.js`, `js/elenco.js`, `js/movimenti-db.js` si caricano con `?v=…` (cambiarlo quando cambiano, se no il browser usa quelli vecchi).
 
-## Passaggio a ERPNext (deciso dall'utente il 29/11/2026)
-- Dati da Supabase a **ERPNext v16** (locale, http://localhost:8080, per ora solo prove) e prototipo JS collegato a ERPNext; Angular ignorato.
+## Prova con ERPNext (solo un esperimento a casa, 29/11/2026) – NON è la direzione del progetto
+- **Deciso dall'utente il 30/11/2026: lo sviluppo continua sul prototipo JS (con Supabase) e su Angular.** Quella con ERPNext era solo una prova
+  fatta sul PC di casa: non va portata avanti né estesa, e non deve cambiare il funzionamento del prototipo online / su localhost:8080 (Supabase).
+  Le note qui sotto restano solo come memoria della prova.
+- Dati da Supabase a **ERPNext v16** (locale, http://localhost:8080, per ora solo prove) e prototipo JS collegato a ERPNext.
   **Mai toccare i file core di ERPNext**: solo API REST (Custom Field, DocType personalizzati `custom=1`, impostazioni), tutto nel database.
 - La logica resta quella del prototipo (stessi riquadri, stati, inevasi, regole); cambia solo dove si salvano i dati.
 - Chiave API **solo** in `~/.config/gestionale-magazzino/erpnext.env` (fuori dal progetto), usata dagli script in `strumenti/erpnext/`
