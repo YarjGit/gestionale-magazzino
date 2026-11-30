@@ -15,6 +15,11 @@ L'utente parla italiano e non è un programmatore: rispondere in italiano, sempl
 - Nelle sedi si usa una **pistola laser barcode** (si comporta come una tastiera: scrive il codice e preme Invio) per etichette, vendite e inventario. I barcode stampati devono essere veri: EAN-13 se la cifra di controllo è giusta, altrimenti Code 128 (vedi `prototipo/js/barcode.js`). Ogni campo "aggiungi articolo" deve accettare la pistola.
 - Rimandati al futuro: collegamento all'e-commerce e menu Laboratori. Restano nel menu con l'etichetta "in futuro".
 
+**Tutte le 17 sedi attive nel prototipo (30/11/2026, chiesto dall'utente)**: `SEDI_ATTIVE` = tutte in `js/sedi.js`, ognuna con Dashboard e pagine;
+il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)" (`disegnaSedi` in `js/layout.js`). Database: `42-tutte-le-sedi-attive.sql`
+(per Angular). Da fare: Angular (tasto "Altre sedi"). File js/css con `?v=20261130`: dopo ogni modifica controllare la sintassi di tutte le pagine
+(`node --check` sugli script), un commento a fine riga aveva bloccato carico, ordine e trasferimento il 29/11.
+
 ## Come lavoriamo
 - L'utente manda uno screenshot per ogni schermata del gestionale attuale; si rifà la schermata **simile ma mai identica**: cambiare sempre qualcosa nella grafica e dire cosa è cambiato.
 - Prima la grafica (prototipo), la logica si decide insieme dopo. I pulsanti che salvano o stampano mostrano un avviso.
