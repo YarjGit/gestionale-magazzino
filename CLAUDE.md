@@ -25,6 +25,10 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
 - Prima la grafica (prototipo), la logica si decide insieme dopo. I pulsanti che salvano o stampano mostrano un avviso.
 - **Ogni modifica: prima nel prototipo JS** (l'utente la prova), **poi in Angular** rispettando le 7 regole di `frontend-angular/CLAUDE.md`
   (funzioni del database per scrivere, giacenza dal database, ecc.) e `npx ng build` senza errori (deciso dall'utente il 26/11/2026).
+- **Tipi del database in Angular: li rigenera Claude, sempre, senza che l'utente lo chieda** (deciso il 30/11/2026):
+  all'inizio di ogni sessione (dopo il `git pull`) e ogni volta che l'utente dice di aver eseguito un file SQL, Claude rigenera
+  `frontend-angular/src/app/core/models/supabase.generated.ts` (MCP Supabase `generate_typescript_types`), sistema
+  `database.types.ts` se `controllo-tipi.ts` segnala differenze, fa `npx ng build` e salva su GitHub solo se qualcosa è cambiato.
 - **Prezzi sempre con due decimali**: arrotondare prezzi unitari e totali al centesimo (anche quelli scritti a mano).
 - **Prezzo di vendita finale (etichetta) ai 10 centesimi**: fino a 10,04 → 10,00, da 10,05 → 10,10 (anche scritto a mano e sulle etichette: mai 10,03).
 - **IVA**: 22% per tutto, 4% solo per le ostie, 0% per i libri (codici Q, IVA pagata dall'editore) e per le sedi estere (`SEDI_ESTERE` in `js/sedi.js`).
