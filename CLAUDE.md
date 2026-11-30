@@ -175,6 +175,10 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
 - Export articoli reali del gestionale attuale (JSON, 6.724 articoli, 45 campi, senza giacenze): `riferimenti/articoli-export.json` (solo PC di lavoro).
   `strumenti/importa-articoli.ps1` lo converte in `prototipo/js/dati-articoli-reali.js` (escluso da GitHub): se il file c'è, il prototipo locale usa gli articoli veri, online restano quelli di esempio.
   Nell'export fornitore e alcune aliquote sono codici interni (GUID): per collegarli servono gli export di Fornitori e Aliquote. Aliquote riconosciute dai prezzi: `4570c2b4…` = 4%, `9bc97d64…` e `3c5611a4…` = 0% (quale codice a zero: da confermare).
+- **CAL Bari** (30/11/2026): usa un altro vecchio gestionale (DOMUS Magazzino, http://magazzino.pddm.it/index.php/, solo lettura; E.L. = giacenza di Bari,
+  le altre colonne non servono). Letti gli articoli con E.L. positiva e i prezzi di vendita dalla "Stampa listino" (niente costo né anno di acquisto):
+  `riferimenti/bari/` e `riferimenti/import/43-bari.sql` (fornitori di Bari, articoli nuovi con barcode serie 200, giacenza di partenza sul 2026; solo PC di lavoro,
+  generato da `node riferimenti/bari/genera-bari.js`). Da eseguire dall'utente dopo il 42.
 - Fornitori trascritti dagli screenshot (231, senza doppioni): `riferimenti/fornitori/fornitori-da-screenshot.csv` (solo PC di lavoro).
 - **Ogni sede del gestionale attuale ha il suo elenco di fornitori e di articoli.** Magazzino Centrale (24/11/2026, solo PC di lavoro):
   53 fornitori → `riferimenti/import/23-fornitori-magazzino-centrale.sql` (27 mancanti); 4.836 articoli (Articoli → Import/Export → "Esporta JSON")
