@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { Cliente, EsitoInventario, Fornitore, MancanteRicezione, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
-import { toNumber } from '../../core/models/database.types';
+import { azioneDa, statoDa, tipoDa, toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { cent } from '../../shared/formato';
 import type { ArticoloRiga, RigaMovimento } from '../../shared/righe-movimento';
@@ -19,7 +19,6 @@ export interface InevasoFornitoreRiga {
 
 type ArticoloDb = { id: string; codice: string; descrizione: string; barcode: string | null; fornitore_id: string | null; costo_netto: number | string;
   prezzo_vendita_ivato: number | string; anno_listino: number | null; unita_misura: string | null; aliquote_iva: { aliquota: number | string } | null };
-type RigaDb = Pick<MovimentoRiga, 'id' | 'quantita' | 'quantita_ordinata' | 'ordine_riga_id' | 'prezzo' | 'sconto' | 'etichette' | 'aggiunto_il' | 'quantita_contata' | 'azione' | 'anno_acquisto'> & { articoli: ArticoloDb };
 
 export const articoloDaDb = (a: ArticoloDb, giacenza: number | null): ArticoloRiga => ({
   id: a.id, codice: a.codice, descrizione: a.descrizione, barcode: a.barcode, fornitore_id: a.fornitore_id, costo: cent(toNumber(a.costo_netto)),
@@ -43,7 +42,9 @@ export class MovimentiService {
       .eq('id', id).maybeSingle();
     if (error) throw new ErroreDatabase(error);
     if (!data) return null;
-    const m = data as MovimentoLetto['mov'] & { movimenti_righe: RigaDb[] };
+    const { movimenti_righe: righeDb, ...resto } = data;
+    const mov: MovimentoLetto['mov'] = { ...resto, tipo: tipoDa(resto.tipo), stato: statoDa(resto.stato) };
+    const m = { ...mov, movimenti_righe: righeDb.map(r => ({ ...r, azione: azioneDa(r.azione) })) };
     const ids = [...new Set(m.movimenti_righe.map(r => r.articoli.id))];
     const giac = new Map<string, number>();
     if (ids.length) (await this.supabase.rpc('giacenze_articoli', { p_sede: sede, p_articoli: ids })).forEach(g => giac.set(g.articolo_id, toNumber(g.quantita)));
@@ -56,7 +57,6 @@ export class MovimentiService {
         ora: r.aggiunto_il ?? m.creato_il, giaScaricati: 0, quantitaContata: r.quantita_contata == null ? null : toNumber(r.quantita_contata), azione: r.azione, annoRiga: r.anno_acquisto ?? null
       };
     });
-    const { movimenti_righe: _, ...mov } = m;
     return { mov, righe };
   }
 
@@ -70,7 +70,7 @@ export class MovimentiService {
     ]);
     if (error) throw new ErroreDatabase(error);
     const g = new Map(giac.map(x => [x.articolo_id, toNumber(x.quantita)]));
-    ((data ?? []) as unknown as ArticoloDb[]).forEach(a => mappa.set(a.id, articoloDaDb(a, g.get(a.id) ?? null)));
+    (data ?? []).forEach(a => mappa.set(a.id, articoloDaDb(a, g.get(a.id) ?? null)));
     return mappa;
   }
 
@@ -128,17 +128,21 @@ export class MovimentiService {
       .select('ordine_riga_id, ordine_id, protocollo, data_ordine, fornitore_id, fornitore, articolo_id, prezzo, ordinata, arrivata, residuo')
       .eq('sede_richiedente', sede).gt('residuo', 0).order('data_ordine').order('ordine_riga_id').limit(5000);
     if (error) throw new ErroreDatabase(error);
-    const righe = (data ?? []) as Omit<InevasoFornitoreRiga, 'codice' | 'descrizione' | 'giacenza'>[];
+    // nelle viste ogni colonna può essere vuota (tipi generati): si tengono solo le righe con riga, ordine e articolo
+    const righe = (data ?? []).flatMap(r => (r.ordine_riga_id != null && r.ordine_id != null && r.articolo_id != null
+      ? [{ ...r, ordine_riga_id: r.ordine_riga_id, ordine_id: r.ordine_id, articolo_id: r.articolo_id }] : []));
     if (!righe.length) return [];
     const art = await this.articoli([...new Set(righe.map(r => r.articolo_id))], sede);
-    return righe.map(r => ({ ...r, ordinata: toNumber(r.ordinata), arrivata: toNumber(r.arrivata), residuo: toNumber(r.residuo), prezzo: toNumber(r.prezzo),
+    return righe.map(r => ({ ordine_riga_id: r.ordine_riga_id, ordine_id: r.ordine_id, protocollo: r.protocollo, data_ordine: r.data_ordine ?? '',
+      fornitore_id: r.fornitore_id, fornitore: r.fornitore, articolo_id: r.articolo_id,
+      ordinata: toNumber(r.ordinata), arrivata: toNumber(r.arrivata), residuo: toNumber(r.residuo), prezzo: toNumber(r.prezzo),
       codice: art.get(r.articolo_id)?.codice ?? '?', descrizione: art.get(r.articolo_id)?.descrizione ?? '', giacenza: art.get(r.articolo_id)?.giacenza ?? 0 }));
   }
 
   /** Inventario in corso nella sede (riallineamento provvisorio): vendite, scarichi, diminuzioni e trasferimenti lo dicono in rosso. */
   async inventarioInCorso(sede: SedeId): Promise<{ id: number; data_movimento: string } | null> {
     const { data } = await this.supabase.client.from('movimenti').select('id, data_movimento').eq('tipo', 'riallineamento').eq('sede_id', sede).eq('stato', 'Provvisorio').limit(1);
-    return ((data ?? []) as { id: number; data_movimento: string }[])[0] ?? null;
+    return (data ?? [])[0] ?? null;
   }
 
   /** Storico del movimento dal registro attività (scritto dal trigger del database). */
@@ -146,6 +150,6 @@ export class MovimentiService {
     const { data, error } = await this.supabase.client.from('registro_attivita').select('id, quando, email, attivita, dettagli')
       .eq('tabella', 'movimenti').eq('riferimento', String(id)).order('quando', { ascending: false }).limit(100);
     if (error) throw new ErroreDatabase(error);
-    return (data ?? []) as { id: number; quando: string; email: string | null; attivita: string; dettagli: string | null }[];
+    return data ?? [];
   }
 }

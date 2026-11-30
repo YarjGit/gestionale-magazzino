@@ -25,6 +25,11 @@ Non modificarlo e non cancellarlo durante la migrazione. Database e regole di bu
    - Il client è `SupabaseClient<Database>`: tabelle e colonne di `.from().select().eq()` sono controllate in compilazione.
    - `controllo-tipi.ts` fa fallire `ng build` se tabelle, parametri o risultati delle RPC di `database.types.ts`
      non coincidono con lo schema generato (il messaggio dice quale): si aggiorna `database.types.ts`, non il generato.
+   - **Mai forzare il tipo dei dati letti dal database** (niente `data as Qualcosa`, niente `as unknown as`): il tipo deve
+     arrivare da solo dal client tipizzato. Dove il database dice solo "testo" o "JSON" si usano i controlli di
+     `database.types.ts` (`statoDa`, `tipoDa`, `ruoliDa`, `azioneDa`, `componentiDa`, `materialiDa`); se il tipo a mano non
+     combacia, si corregge il tipo a mano (deciso dall'utente il 30/11/2026). Uniche eccezioni: le funzioni generiche di
+     `SupabaseService` (nome di tabella o funzione in una variabile, controllati da `controllo-tipi.ts`).
 4. **Architettura pulita.**
    - `src/app/core/` – servizi unici dell'app: `SupabaseService` (client, RPC tipizzate, paginazione), `AuthService`
      (sessione, autorizzazione), `SedeService` (sede di lavoro), guard, modelli.

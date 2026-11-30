@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ComponenteArticolo, SedeId } from '../core/models/database.types';
-import { toNumber } from '../core/models/database.types';
+import type { SedeId } from '../core/models/database.types';
+import { componentiDa, toNumber } from '../core/models/database.types';
 import { RegistroService } from '../core/services/registro.service';
 import { ErroreDatabase, SupabaseService } from '../core/services/supabase.service';
 import { AvvisiService } from './avvisi.service';
@@ -24,14 +24,9 @@ export interface VoceMontaggio { id: string; codice: string; descrizione: string
 /** Origine del montaggio: scritta nella causale del movimento. */
 export type OrigineMontaggio = 'carico' | 'aumento' | 'articolo';
 
-type ArticoloComposto = { id: string; codice: string; descrizione: string; barcode: string | null; prezzo_vendita_ivato: number; attivo: boolean; componenti: unknown };
-type PezzoDb = { id: string; codice: string; descrizione: string; costo_netto: number };
-
 /** Costo dell'articolo montato: per ora la somma dei pezzi (il calcolo del costo è ancora da decidere con l'utente). */
 export const costoMontato = (v: VoceMontaggio): number => cent(v.pezzi.reduce((s, p) => s + p.costo * p.q, 0));
 
-const componentiDi = (c: unknown): ComponenteArticolo[] =>
-  Array.isArray(c) ? c.filter((x): x is ComponenteArticolo => !!x && typeof x === 'object' && typeof (x as ComponenteArticolo).articolo_id === 'string') : [];
 
 interface Richiesta { sede: SedeId; voci: VoceMontaggio[]; movimentoId: number | null; origine: OrigineMontaggio; soloArticolo: boolean; fatto: (etichette: boolean) => void }
 
@@ -53,7 +48,7 @@ export class MontaggioService {
     if (error) throw new ErroreDatabase(error);
     const nelCarico = new Map<string, number>();
     righe.forEach(r => nelCarico.set(r.articolo_id, (nelCarico.get(r.articolo_id) ?? 0) + r.quantita));
-    const composti = ((data ?? []) as ArticoloComposto[]).map(a => ({ ...a, comp: componentiDi(a.componenti) }))
+    const composti = (data ?? []).map(a => ({ ...a, comp: componentiDa(a.componenti) }))
       .filter(a => a.attivo !== false && a.comp.length && (soloArticolo ? a.id === soloArticolo : a.comp.some(c => nelCarico.has(c.articolo_id))));
     if (!composti.length) return [];
     const ids = [...new Set(composti.flatMap(a => a.comp.map(c => c.articolo_id)))];
@@ -62,7 +57,7 @@ export class MontaggioService {
       this.supabase.rpc('giacenze_articoli', { p_sede: sede, p_articoli: ids })
     ]);
     if (e2) throw new ErroreDatabase(e2);
-    const P = new Map(((pezzi ?? []) as PezzoDb[]).map(x => [x.id, x]));
+    const P = new Map((pezzi ?? []).map(x => [x.id, x]));
     const G = new Map(giac.map(x => [x.articolo_id, toNumber(x.quantita)]));
     return composti.map(a => {
       const pz: PezzoMontaggio[] = a.comp.map(c => {

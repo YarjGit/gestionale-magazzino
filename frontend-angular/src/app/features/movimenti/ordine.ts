@@ -206,7 +206,7 @@ export class Ordine extends SchedaBase {
     const id = this.fornitore();
     if (!id) return null;
     const { data } = await this.supabase.client.from('fornitori').select('*').eq('id', id).maybeSingle();
-    return (data as Fornitore | null) ?? null;
+    return data ?? null;
   }
 
   /** Stampa su carta intestata: numero progressivo/anno, importo di riga IVA inclusa ai 5 centesimi. */

@@ -79,7 +79,7 @@ export class OrdineCliente extends SchedaBase {
     try {
       const { data, error } = await this.supabase.client.from('clienti').select('*').order('nome').limit(5000);
       if (error) throw new ErroreDatabase(error);
-      this.clienti.set((data ?? []) as Cliente[]);
+      this.clienti.set(data ?? []);
       if (this.nuovo) {
         if (this.scarico()) this.mov.inventarioInCorso(this.sedeId).then(i => this.inventario.set(i?.id ?? null), () => undefined);
         return;
@@ -128,10 +128,10 @@ export class OrdineCliente extends SchedaBase {
       const id = await this.supabase.rpc('salva_cliente', { p_id: null, p_dati: { nome, indirizzo: t(n.indirizzo.toUpperCase()), cap: t(n.cap), citta: t(n.citta.toUpperCase()),
         provincia: t(n.provincia.toUpperCase()), telefono: t(n.telefono), partita_iva: /^\d{11}$/.test(piva) ? piva : null, codice_fiscale: piva && !/^\d{11}$/.test(piva) ? piva.toUpperCase() : null } });
       const { data } = await this.supabase.client.from('clienti').select('*').eq('id', id).maybeSingle();
-      if (data) this.clienti.update(l => [...l, data as Cliente]);
+      if (data) this.clienti.update(l => [...l, data]);
       this.cliente.set(id);
       this.nuovoCliente.set(null);
-      this.avvisi.mostra(`Cliente ${(data as Cliente | null)?.codice ?? ''}: ${nome} aggiunto`);
+      this.avvisi.mostra(`Cliente ${data?.codice ?? ''}: ${nome} aggiunto`);
     } catch (e) { this.avvisi.errore(e); }
   }
 
@@ -150,7 +150,7 @@ export class OrdineCliente extends SchedaBase {
       this.scaricoId.set(id);
       this.stato.set('Evaso'); this.statoSalvato.set('Evaso');
       const { data } = await this.supabase.client.from('movimenti').select('modificato_il').eq('id', this.id()!).maybeSingle();
-      this.versione = (data as { modificato_il: string } | null)?.modificato_il ?? this.versione;
+      this.versione = data?.modificato_il ?? this.versione;
       this.chiediScala.set(false);
       this.avvisi.mostra(`Merce scalata dalla giacenza (scarico #${id})`);
       setTimeout(() => this.stampaDdt(), 700);

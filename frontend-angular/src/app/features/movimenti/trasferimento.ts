@@ -145,7 +145,7 @@ export class Trasferimento extends SchedaBase {
       await this.sede.caricaSedi();
       this.mov.inventarioInCorso(this.sedeId).then(i => this.inventario.set(i?.id ?? null), () => undefined);
       const { data: fs } = await this.supabase.client.from('fornitori').select('*').not('sede_collegata', 'is', null);
-      ((fs ?? []) as Fornitore[]).forEach(f => f.sede_collegata && this.fornitoriSede.set(f.sede_collegata, f));
+      (fs ?? []).forEach(f => f.sede_collegata && this.fornitoriSede.set(f.sede_collegata, f));
       if (!this.nuovo) { await this.leggiSalvato(); this.azioneDaElenco(null, () => this.stampaNota()); return; }
       if (this.ordineId || this.righeInevasi.length) await this.leggiDaOrdine();
       else this.cercaAperta.set(true);
@@ -174,7 +174,7 @@ export class Trasferimento extends SchedaBase {
   private async leggiDaOrdine(): Promise<void> {
     if (this.ordineId) {
       const { data } = await this.supabase.client.from('movimenti').select('sede_id, fornitori(sede_collegata)').eq('id', this.ordineId).maybeSingle();
-      const o = data as { sede_id: SedeId; fornitori: { sede_collegata: SedeId | null } | null } | null;
+      const o = data;
       const fornitrice = o?.fornitori?.sede_collegata;
       // aperta con un'altra sede di lavoro: si passa da soli a quella che deve preparare l'ordine
       if (fornitrice && fornitrice !== this.sedeId) { this.sede.scegli(fornitrice); this.avvisi.mostra(`Sede di lavoro cambiata in ${this.nomeSede_(fornitrice)}: è lei che prepara questo ordine`); }

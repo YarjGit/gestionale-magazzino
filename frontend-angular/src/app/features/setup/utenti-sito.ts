@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import type { Ruolo, UtenteAutorizzato } from '../../core/models/database.types';
+import type { Ruolo } from '../../core/models/database.types';
+import { ruoliDa } from '../../core/models/database.types';
 import { AuthService } from '../../core/services/auth.service';
 import { SedeService } from '../../core/services/sede.service';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
@@ -71,8 +72,8 @@ export class UtentiSito {
       if (error) throw new ErroreDatabase(error);
       const ultimo = new Map<string, string>();
       const { data: acc } = await this.supabase.client.from('registro_attivita').select('email, quando').eq('attivita', 'Accesso').order('quando', { ascending: false }).limit(2000);
-      ((acc ?? []) as { email: string | null; quando: string }[]).forEach(a => { const k = (a.email ?? '').toLowerCase(); if (!ultimo.has(k)) ultimo.set(k, a.quando); });
-      this.elenco.set(((data ?? []) as UtenteAutorizzato[]).map(u => ({ email: u.email, nome: u.nome ?? '', ruoli: u.ruoli?.length ? u.ruoli : ['operatore'],
+      (acc ?? []).forEach(a => { const k = (a.email ?? '').toLowerCase(); if (!ultimo.has(k)) ultimo.set(k, a.quando); });
+      this.elenco.set((data ?? []).map(u => ({ email: u.email, nome: u.nome ?? '', ruoli: ruoliDa(u.ruoli).length ? ruoliDa(u.ruoli) : ['operatore'],
         sedi: u.sedi ?? [], bloccato: !!u.bloccato, ultimo: ultimo.get(u.email.toLowerCase()) ?? '' })));
     } catch (e) {
       this.errore.set('Non riesco a leggere gli utenti: ' + (e instanceof Error ? e.message : String(e)));

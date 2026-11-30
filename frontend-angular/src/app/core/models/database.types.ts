@@ -41,6 +41,40 @@ export type StatoMovimento = 'Provvisorio' | 'Definitivo' | 'Riordino' | 'Evaso'
 /** Ruoli in `utenti_autorizzati.ruoli` (database/25-utenti-sito.sql). */
 export type Ruolo = 'amministratore' | 'responsabile_magazzino' | 'operatore' | 'traduttore' | 'diagnostica';
 
+// ---------- Dal database ai tipi precisi (controlli veri, mai "fidati") ----------
+// Il database (tipi generati) dice solo "testo" o "JSON": qui si controlla che il valore sia uno di quelli previsti.
+
+const STATI: readonly StatoMovimento[] = ['Provvisorio', 'Definitivo', 'Riordino', 'Evaso', 'Annullato'];
+const TIPI: readonly TipoMovimentoCodice[] = ['carico_fornitore', 'ordine_fornitore', 'trasferimento_da_filiale', 'reso_da_cliente', 'aumento_giacenza',
+  'altro_carico', 'vendite_giornaliere', 'scarico_cliente', 'ordine_cliente', 'reso_a_fornitore', 'trasferimento_a_filiale', 'preventivo',
+  'diminuzione_giacenza', 'altro_scarico', 'esistenza', 'riallineamento', 'montaggio'];
+const RUOLI: readonly Ruolo[] = ['amministratore', 'responsabile_magazzino', 'operatore', 'traduttore', 'diagnostica'];
+const AZIONI: readonly NonNullable<MovimentoRiga['azione']>[] = ['elimina', 'lascia', 'azzera'];
+
+/** Stato del movimento; uno sconosciuto si tratta come Provvisorio (non muove merce). */
+export const statoDa = (s: string): StatoMovimento => STATI.find(x => x === s) ?? 'Provvisorio';
+/** Tipo del movimento: se il database ne ha uno nuovo che il programma non conosce, lo dice chiaramente. */
+export const tipoDa = (s: string): TipoMovimentoCodice => {
+  const t = TIPI.find(x => x === s);
+  if (!t) throw new Error(`Tipo di movimento "${s}" non ancora gestito dalla nuova versione`);
+  return t;
+};
+/** Ruoli conosciuti (gli altri si ignorano). */
+export const ruoliDa = (l: readonly string[] | null): Ruolo[] => (l ?? []).flatMap(s => RUOLI.filter(r => r === s));
+/** Azione della riga d'inventario. */
+export const azioneDa = (s: string | null): MovimentoRiga['azione'] => AZIONI.find(x => x === s) ?? null;
+
+type JsonDb = string | number | boolean | null | { [k: string]: JsonDb | undefined } | JsonDb[];
+const oggetti = (j: JsonDb): { [k: string]: JsonDb | undefined }[] =>
+  Array.isArray(j) ? j.flatMap(x => (x && typeof x === 'object' && !Array.isArray(x) ? [x] : [])) : [];
+const testoDa = (v: JsonDb | undefined): string => (v == null ? '' : typeof v === 'object' ? '' : String(v));
+/** articoli.componenti (jsonb): pezzi con un articolo_id di testo (database/40). */
+export const componentiDa = (j: JsonDb): ComponenteArticolo[] =>
+  oggetti(j).flatMap(x => { const id = x['articolo_id']; return typeof id === 'string' ? [{ articolo_id: id, quantita: Number(x['quantita']) || 1 }] : []; });
+/** articoli.materiali (jsonb, database/30). */
+export const materialiDa = (j: JsonDb): MaterialeArticolo[] =>
+  oggetti(j).map(x => ({ materiale: testoDa(x['materiale']), fornitore: testoDa(x['fornitore']), quantita: Number(x['quantita']) || 0, info: testoDa(x['info']), costo: Number(x['costo']) || 0 }));
+
 // ---------- Tabelle ----------
 
 export interface Sede {
@@ -135,7 +169,7 @@ export interface Articolo {
   fornitore_id: string | null;
   fornitore2_id: string | null;
   fornitore_dedotto: boolean;
-  aliquota_iva: string;        // codice in aliquote_iva
+  aliquota_iva: string | null; // codice in aliquote_iva (può mancare: allora 22%)
   costo_lordo: Numerico;
   sconto: Numerico;
   costo_netto: Numerico;

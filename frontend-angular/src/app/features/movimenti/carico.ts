@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { RouterLink } from '@angular/router';
 import type { Fornitore, MovimentoDaSalvare, RpcFunzioni } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
-import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
+import { SupabaseService } from '../../core/services/supabase.service';
 import { CercaFornitore } from '../../shared/cerca-fornitore';
 import { excelMovimento, riepilogoFornitore } from '../../shared/excel';
 import { cent, dataIt, leggiNumero, numero } from '../../shared/formato';
@@ -16,9 +16,6 @@ import { MovimentiService } from './movimenti.service';
 type OrdineAperto = RpcFunzioni['ordini_da_caricare']['ritorno'][number];
 /** Articolo dell'ordine non arrivato del tutto (scheda Mancanti). */
 interface Mancante { ordineRigaId: number; articolo: ArticoloRiga; ordinata: number; arrivata: number }
-/** Riga della vista inevasi_fornitori (database/39). */
-interface InevasoFornitore { ordine_riga_id: number; ordine_id: number; protocollo: string | null; data_ordine: string; fornitore_id: string | null;
-  fornitore: string | null; articolo_id: string; prezzo: number; ordinata: number; residuo: number }
 interface DocCarico { data: string; dataDoc: string; dataBolla: string; numBolla: string; porto: string; condPag: string; sped: string; tracking: string; causale: string; annot: string }
 const SPESE = ['Spese', 'Spese trasporto', 'Spese fisse corriere', 'Spese % corriere', 'Spese accessorie', 'Spese volo'];
 
@@ -165,11 +162,7 @@ export class Carico extends SchedaBase {
    * di ordini già Evasi. Spedita = quanto manca, poi − / + o cestino; quello che non arriva torna tra i Mancanti.
    */
   private async apriInevasi(ids: number[]): Promise<void> {
-    const { data, error } = await this.supabase.client.from('inevasi_fornitori')
-      .select('ordine_riga_id, ordine_id, protocollo, data_ordine, fornitore_id, fornitore, articolo_id, prezzo, ordinata, residuo')
-      .eq('sede_richiedente', this.sedeId).in('ordine_riga_id', ids).gt('residuo', 0);
-    if (error) throw new ErroreDatabase(error);
-    const lista = (data ?? []) as InevasoFornitore[];
+    const lista = (await this.mov.inevasiFornitori(this.sedeId)).filter(r => ids.includes(r.ordine_riga_id));
     if (!lista.length) { this.avvisi.mostra("Questi inevasi sono già arrivati o cancellati: non c'è più niente da caricare", true); return; }
     const forn = lista[0].fornitore_id;
     if (lista.some(r => r.fornitore_id !== forn)) this.avvisi.mostra('Attenzione: gli inevasi scelti sono di fornitori diversi; qui ci sono solo quelli del primo', true);
@@ -334,7 +327,7 @@ export class Carico extends SchedaBase {
     const id = this.fornitore();
     if (!id) return null;
     const { data } = await this.supabase.client.from('fornitori').select('*').eq('id', id).maybeSingle();
-    return (data as Fornitore | null) ?? null;
+    return data ?? null;
   }
 
   /** Stampa su carta intestata come quella del gestionale attuale: importo di riga IVA inclusa ai 5 centesimi. */

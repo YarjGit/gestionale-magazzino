@@ -115,7 +115,7 @@ export class Vendita extends SchedaBase {
     const { data, error } = await this.supabase.client.from('movimenti').select('id, stato, causale')
       .eq('tipo', 'vendite_giornaliere').eq('sede_id', this.sedeId).eq('data_movimento', giorno);
     if (error) throw new ErroreDatabase(error);
-    return ((data ?? []) as Doppione[]).find(m => m.stato !== 'Annullato' && m.id !== this.id() && /^E-?COMMERCE/i.test(m.causale ?? '') === this.ecom()) ?? null;
+    return (data ?? []).find(m => m.stato !== 'Annullato' && m.id !== this.id() && /^E-?COMMERCE/i.test(m.causale ?? '') === this.ecom()) ?? null;
   }
 
   private haNotaDistinta(): boolean {

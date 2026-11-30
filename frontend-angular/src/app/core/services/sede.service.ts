@@ -20,7 +20,7 @@ export class SedeService {
     if (this.sedi().length) return;
     const { data, error } = await this.supabase.client.from('sedi').select('*').order('nome');
     if (error) throw new ErroreDatabase(error);
-    this.sedi.set((data ?? []) as Sede[]);
+    this.sedi.set(data ?? []);
   }
 
   scegli(id: SedeId): void {

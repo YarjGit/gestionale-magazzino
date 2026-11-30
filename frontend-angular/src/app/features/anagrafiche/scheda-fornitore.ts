@@ -109,13 +109,13 @@ export class SchedaFornitore implements OnDestroy {
       }
       const { data, error } = await db.from('fornitori').select('*').eq('codice', this.codiceRotta).maybeSingle();
       if (error) throw new ErroreDatabase(error);
-      const f = data as Fornitore | null;
+      const f: Fornitore | null = data;
       if (!f) { this.errore.set(`Fornitore ${this.codiceRotta} non trovato`); return; }
       this.fornitore.set(f);
       this.valori.set(this.daFornitore(f));
       const { data: leg, error: e3 } = await db.from('fornitori_sedi').select('sede_id').eq('fornitore_id', f.id);
       if (e3) this.conSedi.set(false);
-      else this.sediUsate.set(new Set(((leg ?? []) as { sede_id: SedeId }[]).map(l => l.sede_id)));
+      else this.sediUsate.set(new Set((leg ?? []).map(l => l.sede_id)));
       void this.caricaArticoli();
     } catch (e) {
       this.errore.set(e instanceof Error ? e.message : String(e));
@@ -148,7 +148,7 @@ export class SchedaFornitore implements OnDestroy {
     const f = this.fornitore();
     if (t === 'storico' && f && this.storico() === null) {
       this.supabase.client.from('registro_attivita').select('*').eq('tabella', 'fornitori').eq('riferimento', f.codice).order('quando', { ascending: false }).limit(100)
-        .then(({ data, error }) => { if (error) { this.avvisi.errore(new ErroreDatabase(error)); this.storico.set([]); } else this.storico.set((data ?? []) as RegistroAttivita[]); });
+        .then(({ data, error }) => { if (error) { this.avvisi.errore(new ErroreDatabase(error)); this.storico.set([]); } else this.storico.set(data ?? []); });
     }
   }
 
@@ -229,7 +229,7 @@ export class SchedaFornitore implements OnDestroy {
       let cod = this.fornitore()?.codice ?? dati.codice ?? '';
       if (!cod) {
         const { data } = await this.supabase.client.from('fornitori').select('codice').eq('ragione_sociale', nome).order('creato_il', { ascending: false }).limit(1);
-        cod = ((data ?? []) as { codice: string }[])[0]?.codice ?? '';
+        cod = (data ?? [])[0]?.codice ?? '';
       }
       this.avvisi.mostra(`Fornitore ${cod} · ${nome} salvato`);
       this.modifiche.imposta(false);
@@ -238,7 +238,7 @@ export class SchedaFornitore implements OnDestroy {
       else if (this.nuovo) void this.router.navigate(['/anagrafiche/fornitori', cod], { replaceUrl: true });
       else {
         const { data } = await this.supabase.client.from('fornitori').select('*').eq('codice', cod).maybeSingle();
-        if (data) { this.fornitore.set(data as Fornitore); this.valori.set(this.daFornitore(data as Fornitore)); this.storico.set(null); }
+        if (data) { this.fornitore.set(data); this.valori.set(this.daFornitore(data)); this.storico.set(null); }
       }
     } catch (e) {
       const t = e instanceof Error ? e.message : String(e);

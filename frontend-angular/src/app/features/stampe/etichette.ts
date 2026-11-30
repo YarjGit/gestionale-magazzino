@@ -127,7 +127,7 @@ export class Etichette implements OnDestroy {
     if (!codici.length) return;
     const { data, error } = await this.supabase.client.from('articoli').select('codice, descrizione, barcode, costo_netto, prezzo_vendita_ivato').in('codice', codici);
     if (error) { this.avvisi.errore(new ErroreDatabase(error)); return; }
-    const art = (data ?? []) as { codice: string; descrizione: string; barcode: string | null; costo_netto: number | string; prezzo_vendita_ivato: number | string }[];
+    const art = data ?? [];
     this.righe.set(codici.map(c => art.find(a => a.codice === c)).filter((a): a is (typeof art)[number] => !!a)
       .map(a => ({ art: { codice: a.codice, descr: a.descrizione, barcode: a.barcode ?? '', costo: toNumber(a.costo_netto), prezzo: toNumber(a.prezzo_vendita_ivato) }, n: 1, anno: this.annoInCorso, scatola: false })));
   }

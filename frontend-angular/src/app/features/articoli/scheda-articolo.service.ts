@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { Articolo, LottoArticolo, MovimentoArticolo, PrevistoSede, RegistroAttivita, SedeId } from '../../core/models/database.types';
-import { toNumber } from '../../core/models/database.types';
+import { componentiDa, materialiDa, toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 
 /** Articolo letto per la scheda, con la percentuale IVA della sua aliquota. */
@@ -17,7 +17,7 @@ export class SchedaArticoloService {
   async leggi(codice: string): Promise<ArticoloScheda | null> {
     const { data, error } = await this.supabase.client.from('articoli').select('*, aliquote_iva(aliquota)').eq('codice', codice).maybeSingle();
     if (error) throw new ErroreDatabase(error);
-    return (data as ArticoloScheda | null) ?? null;
+    return data ? { ...data, materiali: materialiDa(data.materiali), componenti: componentiDa(data.componenti) } : null;
   }
 
   /** Codice, descrizione e costo dei pezzi di un articolo montato (scheda "Composto da"). */
@@ -53,7 +53,7 @@ export class SchedaArticoloService {
     const { data, error } = await this.supabase.client.from('registro_attivita').select('*')
       .eq('tabella', 'articoli').eq('riferimento', codice).order('quando', { ascending: false }).limit(100);
     if (error) throw new ErroreDatabase(error);
-    return (data ?? []) as RegistroAttivita[];
+    return data ?? [];
   }
 
   simili(codice: string | null, barcode: string | null, escludi: string | null): Promise<{ codice: string; descrizione: string; motivo: 'codice' | 'barcode' }[]> {

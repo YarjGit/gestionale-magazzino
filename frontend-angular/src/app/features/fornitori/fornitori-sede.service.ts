@@ -29,7 +29,7 @@ export class FornitoriSedeService {
     if (ids.size && !e1) q = q.in('id', [...ids]);
     const { data, error } = await q;
     if (error) throw new ErroreDatabase(error);
-    return ((data ?? []) as { id: string; codice: string; ragione_sociale: string; sede_collegata: SedeId | null }[])
+    return (data ?? [])
       .map(f => ({ id: f.id, codice: f.codice, nome: f.ragione_sociale, sede_collegata: f.sede_collegata }));
   }
 }
