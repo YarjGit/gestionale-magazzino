@@ -351,23 +351,34 @@
   }
 
   // ---------- Suoni della pistola ----------
-  // ok = due bip brevi che salgono; stop = suono basso e lungo (articolo non trovato, cartellino sbagliato).
+  // ok = due bip acuti e squillanti (2-3 kHz, dove l'orecchio sente di più); stop = tre "bzz" bassi e ruvidi, più lunghi.
+  // Volume al massimo che il browser permette, con un compressore che li rende più pieni (per sentirli dall'altra parte del negozio).
   // Fatti dal browser (Web Audio), senza file: partono dopo lo sparo, che conta come tasto premuto.
-  let audio = null;
+  let audio = null, uscita = null;
   function suono(ok) {
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio) {
+        audio = new (window.AudioContext || window.webkitAudioContext)();
+        uscita = audio.createDynamicsCompressor();
+        uscita.threshold.value = -30; uscita.knee.value = 0; uscita.ratio.value = 12;
+        uscita.attack.value = 0.001; uscita.release.value = 0.1;
+        const finale = audio.createGain(); finale.gain.value = 2.5;
+        uscita.connect(finale).connect(audio.destination);
+      }
       if (audio.state === "suspended") audio.resume();
-      const note = ok ? [[1046, 0, 0.08], [1568, 0.09, 0.12]] : [[220, 0, 0.18], [165, 0.2, 0.35]];
+      const note = ok
+        ? [[2093, 0, 0.12], [2794, 0.14, 0.2]]
+        : [[300, 0, 0.28], [300, 0.36, 0.28], [220, 0.72, 0.5]];
       for (const [freq, inizio, durata] of note) {
         const osc = audio.createOscillator(), vol = audio.createGain();
         const t = audio.currentTime + inizio;
-        osc.type = ok ? "sine" : "square";
+        osc.type = ok ? "square" : "sawtooth";
         osc.frequency.value = freq;
         vol.gain.setValueAtTime(0.0001, t);
-        vol.gain.exponentialRampToValueAtTime(ok ? 0.35 : 0.25, t + 0.01);
+        vol.gain.exponentialRampToValueAtTime(1, t + 0.005);
+        vol.gain.setValueAtTime(1, t + durata * 0.7);
         vol.gain.exponentialRampToValueAtTime(0.0001, t + durata);
-        osc.connect(vol).connect(audio.destination);
+        osc.connect(vol).connect(uscita);
         osc.start(t); osc.stop(t + durata + 0.02);
       }
     } catch (e) { /* senza audio si lavora lo stesso */ }
