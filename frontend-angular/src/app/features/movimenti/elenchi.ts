@@ -71,7 +71,7 @@ export class OrdiniFornitori {
   protected readonly mostraInevasi = computed(() => this.sede.sedeId() !== 'magazzino-centrale' || this.articoliInAttesa() > 0);
   protected readonly config: ConfigElencoMovimenti = {
     titolo: 'Ordini a Fornitori', tipo: 'ordine_fornitore', csv: 'ordini-fornitori', controparte: 'Fornitore', menuRiga: true,
-    stati: ['Provvisorio', 'Definitivo', 'Con inevasi', 'Evaso', 'Annullato'],
+    stati: ['Provvisorio', 'Definitivo', 'Parzialmente evaso', 'Inevaso', 'Evaso', 'Annullato'],
     colonne: ['numero', 'stato', 'data', 'controparte', 'causale', 'arrivato', 'totale', 'pezzi'],
     titoli: { numero: 'Protocollo / Mov.', controparte: 'Fornitore' },
     nuovo: { testo: 'Nuovo ordine', percorso: ['/ordine', 'nuovo'] }

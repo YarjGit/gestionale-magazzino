@@ -17,6 +17,9 @@ export const STATI: Record<string, { plurale: string; colore: string; icona: str
   Riordino: { plurale: 'Riordini', colore: '#7c4dff', icona: '↻' },
   // non è uno stato: ordini preparati con articoli ancora da mandare (movimenti_elenco / movimenti_riepilogo, database/34)
   'Con inevasi': { plurale: 'Con inevasi', colore: '#db2777', icona: '⏳' },
+  // ordini a fornitori segnati Evaso nel database ma con pezzi ancora da ricevere (movimenti_elenco, database/34)
+  'Parzialmente evaso': { plurale: 'Parzialmente evasi', colore: '#db2777', icona: '◐' },
+  Inevaso: { plurale: 'Inevasi', colore: '#b91c1c', icona: '⏳' },
   Evaso: { plurale: 'Evasi', colore: '#64748b', icona: '■' },
   Annullato: { plurale: 'Annullati', colore: '#c62828', icona: '✕' },
   'Da ricevere': { plurale: 'Da ricevere', colore: '#0891b2', icona: '📦' },

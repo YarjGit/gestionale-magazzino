@@ -131,8 +131,10 @@ language sql stable security invoker set search_path = public as $$
       case when b.arrivo then sa.colore when b.sede_altra_id is not null then so.colore end as colore,
       coalesce(rr.tot, 0)::numeric as tot_art, (coalesce(rr.tot, 0) + b.spese)::numeric as totale, coalesce(rr.pezzi, 0)::numeric as pezzi,
       -- "Arrivato": un ordine evaso è stato preparato; se a una sede restano inevasi, quei pezzi non sono arrivati (26/11/2026)
+      -- (02/12/2026) contano anche gli inevasi dei fornitori esterni (inevasi_fornitori, database/39)
       (case when b.stato = 'Evaso' then coalesce(rr.pezzi, 0) - coalesce((select sum(i.residuo) from inevasi i
-         where i.ordine_id = b.id and i.residuo > 0 and i.sede_fornitrice <> i.sede_richiedente), 0) else 0 end)::numeric as ricevuti,
+         where i.ordine_id = b.id and i.residuo > 0 and i.sede_fornitrice <> i.sede_richiedente), 0)
+         - coalesce((select sum(i.residuo) from inevasi_fornitori i where i.ordine_id = b.id and i.residuo > 0), 0) else 0 end)::numeric as ricevuti,
       case when b.tipo = 'trasferimento_a_filiale' and not b.arrivo and b.stato in ('Definitivo', 'Evaso')
            then case when b.ricevuto_il is null then 'da confermare' else 'ricevuto' end end as etichetta,
       b.arrivo as in_arrivo
@@ -143,8 +145,18 @@ language sql stable security invoker set search_path = public as $$
     left join clienti c on c.id = b.cliente_id
     left join fornitori f on f.id = b.fornitore_id
     left join lateral (select sum(r.totale) as tot, sum(r.quantita) as pezzi from movimenti_righe r where r.movimento_id = b.id) rr on true
+  ), y as (
+    -- (02/12/2026) ordine a fornitore segnato Evaso ma con pezzi ancora da ricevere: "Inevaso" se non è arrivato niente,
+    -- "Parzialmente evaso" se è arrivato solo qualcosa (nel database resta Evaso: stato_db)
+    select x.id, x.tipo, x.tipo_nome, x.segno,
+      case when x.tipo = 'ordine_fornitore' and x.stato_db = 'Evaso' and x.ricevuti < x.pezzi
+           then case when x.ricevuti <= 0 then 'Inevaso' else 'Parzialmente evaso' end
+           else x.stato end as stato,
+      x.stato_db, x.protocollo, x.numero_documento, x.data_documento, x.data, x.data_bolla, x.causale, x.controparte, x.colore,
+      x.tot_art, x.totale, x.pezzi, x.ricevuti, x.etichetta, x.in_arrivo
+    from x
   )
-  select * from x
+  select * from y x
   where (coalesce(p_controparte, '') = '' or x.controparte ilike '%' || p_controparte || '%')
     and (coalesce(trim(p_cerca), '') = '' or not exists (
       select 1 from regexp_split_to_table(lower(trim(p_cerca)), '\s+') parola

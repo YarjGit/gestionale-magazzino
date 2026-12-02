@@ -28,6 +28,10 @@ const STATO = {
   riordino:    { nome: "Riordino",    plurale: "Riordini",    colore: "#7c4dff", icona: "↻" },
   evaso:       { nome: "Evaso",       plurale: "Evasi",       colore: "#64748b", icona: "■" },
   annullato:   { nome: "Annullato",   plurale: "Annullati",   colore: "#c62828", icona: "✕" },
+  // Ordini a fornitori arrivati solo in parte: la pagina cambia lo stato da "Evaso" a questo se l'ordine ha articoli inevasi (r.conInevasi)
+  parzialmenteEvaso: { nome: "Parzialmente evaso", plurale: "Parzialmente evasi", colore: "#db2777", icona: "◐" },
+  // Ordine segnato Evaso ma di cui non è arrivato niente: tutti i pezzi sono inevasi
+  inevaso:     { nome: "Inevaso",     plurale: "Inevasi",     colore: "#b91c1c", icona: "⏳" },
   // trasferimenti visti dalla sede che riceve: la merce entra in giacenza solo con "Conferma ricevuto"
   daRicevere:  { nome: "Da ricevere", plurale: "Da ricevere", colore: "#0891b2", icona: "📦" },
   ricevuto:    { nome: "Ricevuto",    plurale: "Ricevuti",    colore: "#18a058", icona: "✔" },

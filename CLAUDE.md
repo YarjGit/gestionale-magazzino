@@ -288,3 +288,10 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   ARTICOLO-ANNO, "Scarico gestionale" dal lotto più vecchio, "Trasferimento in viaggio" fino a "Conferma ricevuto", poi scarico + carico
   nell'anno di ricezione), salvati in `documenti_magazzino`; si rifanno solo se cambia l'effetto; se ERPNext rifiuta, il movimento non
   si salva e la merce torna com'era. Ordini e preventivi non muovono merce. Prova automatica: `COLLAUDO-ERPNEXT.md`.
+
+## Ambito operativo e risparmio token
+- Il codice attivo principale del progetto è `prototipo/`. Per modifiche o analisi generiche sul gestionale, lavorare esclusivamente dentro `prototipo/`.
+- `frontend-angular/` serve per la migrazione graduale del prototipo: non leggerlo, non esplorarlo e non modificarlo durante le attività ordinarie, a meno che l'utente non chieda esplicitamente di migrare o lavorare sulla versione Angular.
+- Ignorare completamente `database/` e i file `Backup gestionale*`.
+- Non leggere `riferimenti/` e `COLLAUDO-ERPNext.md` durante ricerche o esplorazioni generali: consultarli solo quando l'utente lo chiede esplicitamente.
+- Evitare scansioni ampie dell'intera repository: limitare le ricerche ai file sorgente strettamente necessari.
