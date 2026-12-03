@@ -342,10 +342,11 @@
     document.getElementById("arrivi").innerHTML = arrivi.map(a => `
       <div class="card nuovo-ord" style="outline-color:#18a058" onclick="location.href='trasferimento.html?db=${a.id}'" title="Apri, stampa le etichette e conferma l'arrivo">
         <div class="card-head filiali"><span class="name">Da ${esc(a.da)} · trasferimento #${a.id}</span><span class="tot">${a.pezzi} pezzi</span></div>
-        <div class="card-body three">
+        <div class="card-body">
+          <div><div class="k">Tipo di movimento</div><div class="v">Trasferimento da filiale</div></div>
           <div><div class="k">Spedito il</div><div class="v">${dataIt(a.data)}</div></div>
           <div><div class="k">Articoli</div><div class="v">${a.articoli}</div></div>
-          <div class="r"><div class="k">Giacenza</div><div class="v">non ancora caricata</div></div>
+          <div class="r"><div class="k">Giacenza</div><div class="v">non caricata</div></div>
         </div>
         <div class="card-apri verde"><span>Apri e conferma ricevuto →</span></div>
       </div>`).join("");
