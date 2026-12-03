@@ -107,6 +107,7 @@
   .card-apri { display: flex; justify-content: flex-end; padding: 0 16px 14px; }
   .card-apri span { padding: 7px 14px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 0.85rem; }
   .card.nuovo-ord { outline: 2px solid #ffc531; }
+  .card-apri.verde span { background: #18a058; }
   .btn-inevasi { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 18px; border-radius: 12px;
     background: linear-gradient(135deg, #ff9f1a, #e5631a); color: #fff; text-decoration: none; box-shadow: 0 8px 20px rgba(229,99,26,0.25); transition: transform 0.15s; }
   .btn-inevasi:hover { transform: translateY(-2px); }
@@ -283,13 +284,13 @@
     document.getElementById("countIn").textContent = inArrivo.length;
     document.getElementById("inArrivo").innerHTML = inArrivo.length ? inArrivo.map(o => `
       <div class="card" onclick="location.href='${o.url}'" title="${o.azione.replace(" →", "")}">
-        <div class="card-head trasf"><span class="name">${esc(o.nome)} (${esc(o.prot)})</span><span class="tot">${(Math.round(o.pezzi * 100) / 100).toLocaleString("it-IT")} pezzi</span></div>
+        <div class="card-head ${o.tipo === "Ordine a sede" ? "filiali" : ""}"><span class="name">${esc(o.nome)} (${esc(o.prot)})</span><span class="tot">${(Math.round(o.pezzi * 100) / 100).toLocaleString("it-IT")} pezzi</span></div>
         <div class="card-body three">
           <div><div class="k">Tipo di movimento</div><div class="v">${o.tipo}</div></div>
           <div><div class="k">Data ordine</div><div class="v">${dataIt(o.data)}</div></div>
           <div class="r"><div class="k">Articoli da arrivare</div><div class="v">${o.righe}</div></div>
         </div>
-        <div class="card-apri"><span>${o.azione}</span></div>
+        <div class="card-apri ${o.tipo === "Ordine a sede" ? "verde" : ""}"><span>${o.azione}</span></div>
       </div>`).join("") : '<p class="empty">Nessun ordine da caricare: tutto quello che avete ordinato è già arrivato.</p>';
 
     // Movimenti non ancora definitivi (provvisori, riordini): da finire
@@ -339,14 +340,14 @@
     document.getElementById("sezArrivi").hidden = !arrivi.length;
     document.getElementById("countArrivi").textContent = arrivi.length;
     document.getElementById("arrivi").innerHTML = arrivi.map(a => `
-      <div class="card nuovo-ord" style="outline-color:#67c7dc" onclick="location.href='trasferimento.html?db=${a.id}'" title="Apri, stampa le etichette e conferma l'arrivo">
-        <div class="card-head trasf"><span class="name">Da ${esc(a.da)} · trasferimento #${a.id}</span><span class="tot">${a.pezzi} pezzi</span></div>
+      <div class="card nuovo-ord" style="outline-color:#18a058" onclick="location.href='trasferimento.html?db=${a.id}'" title="Apri, stampa le etichette e conferma l'arrivo">
+        <div class="card-head filiali"><span class="name">Da ${esc(a.da)} · trasferimento #${a.id}</span><span class="tot">${a.pezzi} pezzi</span></div>
         <div class="card-body three">
           <div><div class="k">Spedito il</div><div class="v">${dataIt(a.data)}</div></div>
           <div><div class="k">Articoli</div><div class="v">${a.articoli}</div></div>
           <div class="r"><div class="k">Giacenza</div><div class="v">non ancora caricata</div></div>
         </div>
-        <div class="card-apri"><span style="background:#0891b2">Apri e conferma ricevuto →</span></div>
+        <div class="card-apri verde"><span>Apri e conferma ricevuto →</span></div>
       </div>`).join("");
   }).catch(err => avviso("Errore nel leggere la merce in arrivo: " + err.message));
 
