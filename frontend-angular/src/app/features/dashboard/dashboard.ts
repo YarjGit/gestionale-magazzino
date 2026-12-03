@@ -62,6 +62,12 @@ export class Dashboard {
     return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
   });
 
+  /** dal più recente al più vecchio (a parità di data prima il numero più alto) */
+  protected readonly arriviOrdinati = computed(() => [...(this.dati()?.arrivi ?? [])]
+    .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id));
+  protected readonly inArrivoOrdinati = computed(() => [...(this.dati()?.in_arrivo ?? [])]
+    .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id));
+
   protected readonly statistiche = computed(() => {
     const d = this.dati();
     if (!d) return [['Ordini in arrivo', '…'], ['Movimenti aperti', '…'], ['Valore da evadere', '…'], ['Articoli sottoscorta', '…']];

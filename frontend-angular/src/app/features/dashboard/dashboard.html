@@ -14,15 +14,16 @@
       <section class="section">
         <h2 class="section-title">🚚 Merce in arrivo da confermare <span class="count">{{ d.arrivi.length }}</span></h2>
         <div class="cards">
-          @for (a of d.arrivi; track a.id) {
-            <div class="card nuovo-ord" style="outline-color:#67c7dc" (click)="vai(['/trasferimento', a.id])" title="Apri, stampa le etichette e conferma l'arrivo">
-              <div class="card-head trasf"><span class="name">Da {{ a.da }} · trasferimento #{{ a.id }}</span><span class="tot">{{ q(a.pezzi) }} pezzi</span></div>
-              <div class="card-body three">
+          @for (a of arriviOrdinati(); track a.id) {
+            <div class="card nuovo-ord" style="outline-color:#18a058" (click)="vai(['/trasferimento', a.id])" title="Apri, stampa le etichette e conferma l'arrivo">
+              <div class="card-head filiali"><span class="name">Da {{ a.da }} · trasferimento #{{ a.id }}</span><span class="tot">{{ q(a.pezzi) }} pezzi</span></div>
+              <div class="card-body">
+                <div><div class="k">Tipo di movimento</div><div class="v">Trasferimento da filiale</div></div>
                 <div><div class="k">Spedito il</div><div class="v">{{ dataIt(a.data) }}</div></div>
                 <div><div class="k">Articoli</div><div class="v">{{ a.articoli }}</div></div>
-                <div class="r"><div class="k">Giacenza</div><div class="v">non ancora caricata</div></div>
+                <div class="r"><div class="k">Giacenza</div><div class="v">non caricata</div></div>
               </div>
-              <div class="card-apri"><span style="background:#0891b2">Apri e conferma ricevuto →</span></div>
+              <div class="card-apri verde"><span>Apri e conferma ricevuto →</span></div>
             </div>
           }
         </div>
@@ -37,8 +38,9 @@
           <div class="cards">
             @for (o of d.ricevuti; track o.id) {
               <div class="card nuovo-ord" (click)="vai(['/trasferimento', 'nuovo'], { ordine: o.id })" title="Apri l'ordine e prepara il trasferimento a filiale">
-                <div class="card-head trasf"><span class="name">{{ o.da }} · ordine #{{ o.id }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
-                <div class="card-body three">
+                <div class="card-head filiali"><span class="name">{{ o.da }} · ordine #{{ o.id }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
+                <div class="card-body">
+                  <div><div class="k">Tipo di movimento</div><div class="v">Ordine da clienti/filiali</div></div>
                   <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
                   <div><div class="k">Articoli</div><div class="v">{{ o.righe }}</div></div>
                   <div class="r"><div class="k">Disponibili ora</div><div class="v">{{ o.disponibili }} di {{ o.righe }}</div></div>
@@ -59,17 +61,17 @@
       <section class="section">
         <h2 class="section-title titolo-col">🏪 Ordini da caricare ricevuti dai fornitori <span class="count">{{ d.in_arrivo.length }}</span></h2>
         <div class="cards">
-          @for (o of d.in_arrivo; track o.tipo + o.id) {
+          @for (o of inArrivoOrdinati(); track o.tipo + o.id) {
             <!-- ordine a una sede: merce partita → si apre il trasferimento da confermare (Ricevi), altrimenti l'ordine; come nel prototipo -->
             <div class="card" (click)="o.tipo === 'Ordine a sede' ? (o.tr ? vai(['/trasferimento', o.tr]) : vai(['/ordine', o.id])) : vai(['/carico', 'nuovo'], { ordine: o.id })"
                  [title]="o.tipo === 'Ordine a sede' ? (o.tr ? 'Apri il trasferimento e conferma il ricevuto' : 'Vedi ordine') : 'Apri e prepara carico'">
-              <div class="card-head trasf"><span class="name">{{ o.nome }} ({{ o.prot }})</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
+              <div class="card-head" [class.filiali]="o.tipo === 'Ordine a sede'"><span class="name">{{ o.nome }} ({{ o.prot }})</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
               <div class="card-body three">
                 <div><div class="k">Tipo di movimento</div><div class="v">{{ o.tipo }}</div></div>
                 <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
                 <div class="r"><div class="k">Articoli da arrivare</div><div class="v">{{ o.righe }}</div></div>
               </div>
-              <div class="card-apri"><span>{{ o.tipo === 'Ordine a sede' ? (o.tr ? 'Ricevi →' : 'Vedi ordine →') : 'Apri e prepara carico →' }}</span></div>
+              <div class="card-apri" [class.verde]="o.tipo === 'Ordine a sede'"><span>{{ o.tipo === 'Ordine a sede' ? (o.tr ? 'Ricevi →' : 'Vedi ordine →') : 'Apri e prepara carico →' }}</span></div>
             </div>
           } @empty { <p class="empty">Nessun ordine da caricare: tutto quello che avete ordinato è già arrivato.</p> }
         </div>
