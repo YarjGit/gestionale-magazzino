@@ -109,6 +109,8 @@ Per vederlo: avviare `prototipo/server.ps1` e aprire http://localhost:8080/
 3. Costruire la logica: anagrafiche, carico da fornitore con stampa etichette, giacenze per sede, trasferimenti
 4. Proforma in PDF su carta intestata
 5. Import dei dati dal gestionale attuale (Excel/CSV)
+6. **Da verificare (3/12/2026):** nella Dashboard, schede "Ordini da preparare ricevuti dalle filiali": il prototipo mostra il numero di protocollo dell'ordine,
+   Angular mostra `ordine #id`. Controllare se il protocollo è nei dati di `dashboard_sede` e, se serve, allinearli.
 
 ## In futuro
 
