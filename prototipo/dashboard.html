@@ -126,6 +126,7 @@
   .colonne .cards { grid-template-columns: 1fr; }
   .colonne.una .cards { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
   .colonne .section + .section { margin-top: 0; }
+  #sezArrivi + .colonne { margin-top: 40px; }
   .colonne + .section { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
   .titolo-col { font-size: 1rem; }
   .tipo-inev { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 500; }
@@ -277,7 +278,7 @@
       // quel trasferimento per confermare il ricevuto ("Ricevi"); altrimenti si apre l'ordine (articoli e quanto manca)
       .concat([...ordiniSedi.values()].map(o => ({ ...o, prot: o.prot || "#" + o.id, tipo: "Ordine a sede",
         url: o.tr ? `trasferimento.html?db=${o.tr}` : `ordine.html?db=${o.id}`, azione: o.tr ? "Ricevi →" : "Vedi ordine →" })))
-      .sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+      .sort((a, b) => (b.data || "").localeCompare(a.data || "") || (+b.id || 0) - (+a.id || 0));
     statistiche["Ordini in arrivo"] = inArrivo.length;
     document.getElementById("countIn").textContent = inArrivo.length;
     document.getElementById("inArrivo").innerHTML = inArrivo.length ? inArrivo.map(o => `
@@ -333,7 +334,8 @@
   // ---------- Merce in arrivo da altre sedi: entra in giacenza solo dopo "Conferma ricevuto" ----------
   dbPronto.then(async db => {
     if (!db) return;
-    const arrivi = await trasferimentiDaRicevereDb(db, ID_SEDI_DB[trovaSede(leggiSede()).nome]);
+    const arrivi = (await trasferimentiDaRicevereDb(db, ID_SEDI_DB[trovaSede(leggiSede()).nome]))
+      .sort((a, b) => (b.data || "").localeCompare(a.data || "") || (+b.id || 0) - (+a.id || 0));
     document.getElementById("sezArrivi").hidden = !arrivi.length;
     document.getElementById("countArrivi").textContent = arrivi.length;
     document.getElementById("arrivi").innerHTML = arrivi.map(a => `
