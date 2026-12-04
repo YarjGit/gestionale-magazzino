@@ -117,6 +117,7 @@
 
 /* Due colonne: a sinistra gli ordini ricevuti dalle filiali, a destra i nostri ordini da caricare (come il prototipo) */
 .colonne { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; margin-top: 40px; }
+.section + .colonne { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
 .colonne.una { grid-template-columns: 1fr; }
 .colonne .cards { grid-template-columns: 1fr; }
 .colonne.una .cards { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
