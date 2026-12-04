@@ -173,6 +173,21 @@
       <div class="cards" id="arrivi"></div>
     </section>
 
+    <!-- Esamina consegna: si sceglie un carico arrivato dal fornitore e si vedono gli ordini delle filiali che aspettano quegli articoli -->
+    <section class="section" id="sezConsegna">
+      <h2 class="section-title">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+        Esamina una consegna arrivata
+      </h2>
+      <div class="filtro-inev">
+        <label for="consegnaCerca">Consegna</label>
+        <input id="consegnaCerca" list="consegneLista" placeholder="Scrivi il fornitore o la data per cercarla…" autocomplete="off" style="flex:1;min-width:260px">
+        <datalist id="consegneLista"></datalist>
+        <button class="btn btn-light" id="consegnaPulisci" type="button" hidden>✕ Togli</button>
+      </div>
+      <div class="cards" id="consegnaOrdini"><p class="empty">Scegli una consegna per vedere quali ordini delle filiali aspettano quegli articoli.</p></div>
+    </section>
+
     <div class="colonne una" id="colonne">
       <!-- Sinistra: solo per le sedi che ricevono ordini dalle filiali (es. Magazzino Centrale) -->
       <section class="section" id="sezRicevuti" hidden>
@@ -386,6 +401,59 @@
         <div class="card-apri"><span>Apri e prepara trasferimento →</span></div>
       </div>`).join("") : '<p class="empty">Nessun ordine da preparare.</p>';
   }).catch(err => avviso("Errore nel leggere gli ordini ricevuti: " + err.message));
+
+  // ---------- Esamina consegna: ultimi carichi dai fornitori → ordini delle filiali che aspettano quegli articoli ----------
+  // Si guardano gli ordini che questa sede deve preparare (è lei il fornitore): da preparare (Definitivo) o con inevasi (Evaso),
+  // e si tengono quelli con almeno un articolo che c'è nella consegna scelta (articoli ancora da mandare).
+  dbPronto.then(async db => {
+    if (!db) return;
+    const sede = sedeDash;
+    const { data: carichi, error } = await db.from("movimenti")
+      .select("id, protocollo, data_movimento, data_documento, fornitori(ragione_sociale), movimenti_righe(articolo_id)")
+      .eq("tipo", "carico_fornitore").eq("sede_id", sede).in("stato", ["Definitivo", "Evaso"])
+      .order("data_movimento", { ascending: false }).order("id", { ascending: false }).limit(10);
+    if (error) throw error;
+    const lista = document.getElementById("consegneLista"), cerca = document.getElementById("consegnaCerca"),
+      pulisci = document.getElementById("consegnaPulisci"), dove = document.getElementById("consegnaOrdini");
+    const consegne = (carichi || []).map(c => {
+      const arts = new Set(c.movimenti_righe.map(r => r.articolo_id));
+      return { id: c.id, arts, testo: `${dataIt(c.data_documento || c.data_movimento)}: ${c.fornitori ? c.fornitori.ragione_sociale : "senza fornitore"} (${arts.size} articoli) · #${c.id}` };
+    });
+    lista.innerHTML = consegne.map(c => `<option value="${esc(c.testo)}"></option>`).join("");
+    const vuoto = '<p class="empty">Scegli una consegna per vedere quali ordini delle filiali aspettano quegli articoli.</p>';
+    const mostra = async () => {
+      const c = consegne.find(x => x.testo === cerca.value);
+      pulisci.hidden = !cerca.value;
+      if (!c) { dove.innerHTML = vuoto; return; }
+      dove.innerHTML = '<p class="empty">Cerco gli ordini…</p>';
+      // solo inevasi veri: ordini delle filiali già preparati (Evaso) a cui manca ancora qualcosa di questa consegna
+      const evasi = await inevasiDb(db, { sede_fornitrice: sede, stato_ordine: 'Evaso' });
+      const ordini = new Map();
+      evasi.filter(r => c.arts.has(r.articolo_id) && +r.residuo > 0).forEach(r => {
+        const o = ordini.get(r.ordine_id) || { id: r.ordine_id, prot: r.protocollo || '#' + r.ordine_id, da: r.nomeRichiedente, data: r.data_ordine,
+          filiale: r.sede_richiedente, arts: [], pezzi: 0 };
+        o.arts.push(r.articolo.codice); o.pezzi += r.residuo;
+        ordini.set(r.ordine_id, o);
+      });
+      const elenco = [...ordini.values()].sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+      dove.innerHTML = elenco.length ? elenco.map(o => {
+        const evaso = true;
+        const url = evaso ? `inevasi.html?filiale=${encodeURIComponent(o.filiale)}&ordine=${o.id}` : `trasferimento.html?nuovo=1&ordine=${o.id}`;
+        return `<div class="card" onclick="location.href='${url}'" title="${evaso ? "Apri gli inevasi di questo ordine" : "Apri l'ordine e prepara il trasferimento"}">
+          <div class="card-head ${evaso ? "inev" : "filiali"}"><span class="name">${esc(o.da)} · ordine ${esc(o.prot)}</span><span class="tot">${(Math.round(o.pezzi * 100) / 100).toLocaleString("it-IT")} pezzi</span></div>
+          <div class="card-body three">
+            <div><div class="k">Stato</div><div class="v">${evaso ? "Con inevasi" : "Da preparare"}</div></div>
+            <div><div class="k">Data ordine</div><div class="v">${dataIt(o.data)}</div></div>
+            <div class="r"><div class="k">Articoli in questa consegna</div><div class="v">${o.arts.length}</div></div>
+          </div>
+          <div class="k" style="padding:0 16px 8px;font-size:0.78rem">${o.arts.slice(0, 6).map(esc).join(" · ")}${o.arts.length > 6 ? " …" : ""}</div>
+          <div class="card-apri ${evaso ? "" : "verde"}"><span>${evaso ? "Apri gli inevasi →" : "Apri e prepara trasferimento →"}</span></div>
+        </div>`;
+      }).join("") : '<p class="empty">Nessun ordine delle filiali aspetta gli articoli di questa consegna.</p>';
+    };
+    cerca.oninput = cerca.onchange = mostra;
+    pulisci.onclick = () => { cerca.value = ""; mostra(); };
+  }).catch(err => avviso("Errore nell'esame della consegna: " + err.message));
 
   // ---------- Inevasi: ordini con articoli mancanti e lista di tutti gli articoli, filtrabile ----------
   // Tre tipi: da mandare alle filiali (noi siamo il fornitore), da ricevere dalle sedi, da ricevere dai fornitori esterni.
