@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 04/12/2026.
+ * Ultima generazione: 05/12/2026.
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -942,6 +942,7 @@ export type Database = {
           scorta: number
         }[]
       }
+      _giornata_con_nota: { Args: { p_causale: string }; Returns: boolean }
       _motivo_non_eliminabile: { Args: { p_id: number }; Returns: string }
       _movimenti_filtrati: {
         Args: {
