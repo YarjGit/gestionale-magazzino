@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 30/11/2026.
+ * Ultima generazione: 04/12/2026.
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -173,6 +173,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      bak_articoli_fornitori_20261204: {
+        Row: {
+          codice: string | null
+          fornitore_dedotto: boolean | null
+          fornitore_id: string | null
+          fornitore2_id: string | null
+          id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          codice?: string | null
+          fornitore_dedotto?: boolean | null
+          fornitore_id?: string | null
+          fornitore2_id?: string | null
+          id?: string | null
+        }
+        Update: {
+          codice?: string | null
+          fornitore_dedotto?: boolean | null
+          fornitore_id?: string | null
+          fornitore2_id?: string | null
+          id?: string | null
+        }
+        Relationships: []
       }
       clienti: {
         Row: {
