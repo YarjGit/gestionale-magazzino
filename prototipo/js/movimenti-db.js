@@ -122,13 +122,14 @@ async function lottiSedeDb(db, sedeId) {
 }
 
 // Inventario in corso nella sede (riallineamento provvisorio): le pagine di vendita e scarico lo dicono in alto in rosso
-async function avvisaInventarioInCorso(db, sedeId) {
-  if (!db) return;
+async function avvisaInventarioInCorso(db, sedeId, vendite = false) {
+  if (!db) return null;
   const { data } = await db.from("movimenti").select("id, data_movimento").eq("tipo", "riallineamento").eq("sede_id", sedeId).eq("stato", "Provvisorio").limit(1);
-  if (!data || !data.length) return;
+  if (!data || !data.length) return null;
   const m = data[0], dove = document.querySelector("main.content");
   if (dove) dove.insertAdjacentHTML("afterbegin", `<div class="banner ann" style="margin-bottom:12px">📋 <span><b>Inventario in corso</b> in questa sede (aperto il ${dataIt(m.data_movimento)}):
-    non fare vendite né scarichi finché non è confermato. <a href="riallineamento.html?db=${m.id}" style="color:inherit;font-weight:700">Apri l'inventario</a></span></div>`);
+    ${vendite ? "le vendite sono <b>bloccate</b> finché l'inventario non è confermato o annullato." : "non fare vendite né scarichi finché non è confermato."} <a href="riallineamento.html?db=${m.id}" style="color:inherit;font-weight:700">Apri l'inventario</a></span></div>`);
+  return m;
 }
 
 // Trasferimento arrivato ma non ancora confermato da chi riceve (ricevuto_il manca solo se la colonna esiste)

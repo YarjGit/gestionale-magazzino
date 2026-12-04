@@ -198,6 +198,7 @@ export class Vendita extends SchedaBase {
 
   protected salva(chiudi: boolean): void {
     void this.conSalvataggio(async () => {
+      if (this.inventario()) { this.avvisi.mostra('Inventario in corso in questa sede: le vendite sono bloccate finché non è confermato o annullato', true); return; }
       this.righeComp()?.togliVuote();
       if (!this.righe().length) { this.avvisi.mostra('Aggiungi almeno un articolo venduto', true); return; }
       const oltre = this.righeComp()?.oltreGiacenzaTesto();

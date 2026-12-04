@@ -289,6 +289,14 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   nell'anno di ricezione), salvati in `documenti_magazzino`; si rifanno solo se cambia l'effetto; se ERPNext rifiuta, il movimento non
   si salva e la merce torna com'era. Ordini e preventivi non muovono merce. Prova automatica: `COLLAUDO-ERPNEXT.md`.
 
+## Prove automatiche del database (3/12/2026)
+- Cartella `tests/` (vitest + PostgreSQL temporaneo sul PC, **mai Supabase**, solo dati inventati): `npm test` in `tests/`; come funziona: `tests/README.md`.
+  231 prove su articoli, movimenti, trasferimenti, inventari (anche casuali), concorrenza, storico e Dashboard. Ogni nuova regola del database: aggiungere la prova.
+- `database/43-correzioni-collaudo.sql` (**da eseguire dall'utente su Supabase**, dopo il 42): giacenza sotto zero togliendo righe da un movimento già salvato,
+  quantità negative, trasferimento già ricevuto modificabile, movimento annullato riaperto, trasferimento senza sede di arrivo, codici articolo doppi per maiuscole,
+  valori negativi negli articoli, ricerca con % e _, motivo obbligatorio per cancellare un inevaso, ordini con merce collegata non modificabili, montaggio che rispetta la composizione, articolo non composto da sé stesso. Se si riesegue il 28/34 o si cambia `salva_movimento`, rieseguire il 43.
+- Gli script di `database/` da soli non ricostruiscono il database vero (`movimenti_righe.quantita` è numeric(12,2) sul vero, integer nel 01): vedi `tests/support/schema-come-in-produzione.sql`.
+
 ## Ambito operativo e risparmio token
 - Il codice attivo principale del progetto è `prototipo/`. Per modifiche o analisi generiche sul gestionale, lavorare esclusivamente dentro `prototipo/`.
 - `frontend-angular/` serve per la migrazione graduale del prototipo: non leggerlo, non esplorarlo e non modificarlo durante le attività ordinarie, a meno che l'utente non chieda esplicitamente di migrare o lavorare sulla versione Angular.

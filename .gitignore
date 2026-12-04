@@ -6,6 +6,9 @@ riferimenti/
 !prototipo/**/*.json
 # Configurazione del progetto Angular (versioni dei pacchetti, impostazioni: nessun dato)
 !frontend-angular/*.json
+# Prove automatiche del database (cartella tests/): solo l'elenco dei pacchetti, nessun dato
+!tests/package.json
+!tests/package-lock.json
 # Collegamento a Supabase per Claude (solo indirizzo, sola lettura, nessuna chiave)
 !.mcp.json
 

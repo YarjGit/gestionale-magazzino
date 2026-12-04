@@ -65,7 +65,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-vendite.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261129l"></script>
+<script src="js/movimenti-db.js?v=20261203a"></script>
 <script type="module">
   // Scheda vendita giornaliera: lo scarico di magazzino del venduto di un giorno.
   // ?nuovo=1 giornata nuova già in modifica · ?db=12 giornata salvata nel database · ?id=20261021 esempio (non si salva).
@@ -292,7 +292,9 @@
   };
   // Salvataggio nel database (giornata nuova o già salvata); poi si riapre la giornata o si torna all'elenco.
   // Le giornate di esempio non si salvano.
+  let inventarioAperto = null;   // inventario in corso nella sede: le vendite sono bloccate (anche dal database)
   async function salva(chiudi) {
+    if (inventarioAperto) { avviso("Inventario in corso in questa sede: le vendite sono bloccate finché non è confermato o annullato", true); return; }
     if (!controlla()) return;
     if (ven && !ven.dbId) { avviso("Questa è una giornata di esempio: le modifiche non si salvano"); modalita(false); return; }
     const db = await dbPronto;
@@ -448,7 +450,7 @@
     await caricaArticoliDalDb(db, ID_SEDI_DB[sedeLavoro]);
   }).catch(err => avviso("Errore nel leggere gli articoli: " + err.message));
   // Inventario in corso in questa sede: avviso in alto (non fare vendite né scarichi)
-  dbPronto.then(db => avvisaInventarioInCorso(db, ID_SEDI_DB[trovaSede(leggiSede()).nome])).catch(() => {});
+  dbPronto.then(db => avvisaInventarioInCorso(db, ID_SEDI_DB[trovaSede(leggiSede()).nome], true)).then(m => { inventarioAperto = m; }).catch(() => {});
 </script>
 </body>
 </html>

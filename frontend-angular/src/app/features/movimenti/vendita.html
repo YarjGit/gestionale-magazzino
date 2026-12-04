@@ -7,7 +7,7 @@
   <app-testa-scheda [titolo]="nuovo ? (ecom() ? 'Nuova giornata di vendite e-commerce' : 'Nuova giornata di vendite') : (ecom() ? 'Vendite e-commerce del ' : 'Vendite del ') + (nuovo ? '' : giornoIt(giorno()))"
     [numero]="id()" [stato]="stato()" [totale]="totale()" etichettaTotale="Totale venduto" [sotto]="pezzi() + ' pezzi · ' + righe().length + ' righe'"
     [elenco]="elenco()" [nomeElenco]="ecom() ? 'Vendite e-commerce' : 'Vendite Giornaliere'" [modifica]="modifica()" [modificabile]="statoSalvato() !== 'Annullato'"
-    [salvataggio]="salvataggio()" [testoModifica]="nuovo ? '' : 'Stai modificando la giornata. Ricordati di salvare.'" [inventario]="inventario()"
+    [salvataggio]="salvataggio()" [testoModifica]="nuovo ? '' : 'Stai modificando la giornata. Ricordati di salvare.'" [inventario]="inventario()" [inventarioBlocca]="true"
     (modificaClick)="modificaGiornata()" (annulla)="annullaModifica()" (salva)="salva($event)">
     <button class="btn btn-light" (click)="excel()">📤 Excel</button>
   </app-testa-scheda>

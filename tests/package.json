@@ -1,0 +1,15 @@
+{
+  "name": "gestionale-tests",
+  "private": true,
+  "type": "module",
+  "description": "Prove automatiche del database del gestionale (PostgreSQL temporaneo, dati inventati)",
+  "scripts": {
+    "test": "vitest run",
+    "verifica": "node verifica-guidata.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^17.12.0-beta.19",
+    "pg": "^8.23.1",
+    "vitest": "^4.1.12"
+  }
+}

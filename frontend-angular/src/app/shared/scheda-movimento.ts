@@ -40,7 +40,7 @@ import { STATI } from './elenco-movimenti';
     @if (stato() === 'Annullato') { <div class="banner ann">✕ Questo movimento è annullato: non incide sulle giacenze e non si può modificare.</div> }
     @if (modifica() && testoModifica()) { <div class="banner mod">✎ {{ testoModifica() }}</div> }
     @if (inventario(); as inv) {
-      <div class="banner ann" style="margin-bottom:12px">📋 <span><b>Inventario in corso</b> in questa sede: non fare vendite né scarichi finché non è confermato.
+      <div class="banner ann" style="margin-bottom:12px">📋 <span><b>Inventario in corso</b> in questa sede: @if (inventarioBlocca()) { le vendite sono <b>bloccate</b> finché l'inventario non è confermato o annullato. } @else { non fare vendite né scarichi finché non è confermato. }
         <a [routerLink]="['/inventario', inv]" style="color:inherit;font-weight:700">Apri l'inventario</a></span></div>
     }
   `,
@@ -60,6 +60,8 @@ export class TestaScheda {
   readonly salvataggio = input(false);
   readonly testoModifica = input('');
   readonly inventario = input<number | null>(null);
+  /** true nelle vendite: il database blocca il salvataggio finché l'inventario è in corso */
+  readonly inventarioBlocca = input(false);
   readonly modificaClick = output<void>();
   readonly annulla = output<void>();
   readonly salva = output<boolean>();
