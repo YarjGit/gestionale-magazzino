@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import type { DashboardSede, MovimentoAperto } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
 import { SedeService } from '../../core/services/sede.service';
-import { SupabaseService } from '../../core/services/supabase.service';
+import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { dataIt, euro } from '../../shared/formato';
 import { percorsoMovimento } from '../../shared/percorsi-movimenti';
 import { MovimentiService } from '../movimenti/movimenti.service';
@@ -16,6 +16,10 @@ interface ArtInevaso { tipo: TipoInev; nome: string; ordineId: number; prot: str
 /** Un ordine con articoli inevasi (riquadro con il tasto Apri). */
 interface OrdineInevaso { chiave: string; tipo: TipoInev; nome: string; prot: string; data: string; articoli: number; pezzi: number;
   link: (string | number)[]; query: Record<string, string | number> }
+/** Una consegna arrivata dal fornitore (carico Definitivo o Evaso) e gli articoli che contiene. */
+interface Consegna { id: number; arts: Set<string>; testo: string }
+/** Ordine di una filiale che aspetta articoli di una consegna. */
+interface OrdineConsegna { id: number; prot: string; da: string; data: string; filiale: string; arts: string[]; pezzi: number }
 const TIPI_INEV: Record<TipoInev, string> = { mandare: 'Da mandare a', sede: 'Da ricevere da', forn: 'Da ricevere da' };
 
 /**
@@ -62,6 +66,12 @@ export class Dashboard {
     return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
   });
 
+  /** Esamina consegna: ultimi 10 carichi dai fornitori → ordini delle filiali (già preparati, con inevasi) che aspettano quegli articoli */
+  protected readonly consegne = signal<Consegna[]>([]);
+  protected readonly consegnaTesto = signal('');
+  protected readonly ordiniConsegna = signal<OrdineConsegna[] | null>(null);
+  protected readonly consegnaErrore = signal<string | null>(null);
+
   /** dal più recente al più vecchio (a parità di data prima il numero più alto) */
   protected readonly arriviOrdinati = computed(() => [...(this.dati()?.arrivi ?? [])]
     .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id));
@@ -91,7 +101,47 @@ export class Dashboard {
       this.errore.set(e instanceof Error ? e.message : String(e));
     }
     void this.caricaInevasi();
+    void this.caricaConsegne();
   }
+
+  private async caricaConsegne(): Promise<void> {
+    try {
+      const { data, error } = await this.supabase.client.from('movimenti')
+        .select('id, data_movimento, data_documento, fornitori(ragione_sociale), movimenti_righe(articolo_id)')
+        .eq('tipo', 'carico_fornitore').eq('sede_id', this.sede.sedeId() ?? '').in('stato', ['Definitivo', 'Evaso'])
+        .order('data_movimento', { ascending: false }).order('id', { ascending: false }).limit(10);
+      if (error) throw new ErroreDatabase(error);
+      this.consegne.set((data ?? []).map(c => {
+        const arts = new Set(c.movimenti_righe.map(r => r.articolo_id));
+        return { id: c.id, arts, testo: `${dataIt(c.data_documento ?? c.data_movimento)}: ${c.fornitori?.ragione_sociale ?? 'senza fornitore'} (${arts.size} articoli) · #${c.id}` };
+      }));
+    } catch (e) {
+      this.consegnaErrore.set(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Si sceglie una consegna: dal database gli inevasi veri (ordini Evasi) e si tengono quelli con articoli della consegna. */
+  protected async scegliConsegna(testo: string): Promise<void> {
+    this.consegnaTesto.set(testo);
+    const c = this.consegne().find(x => x.testo === testo);
+    if (!c) { this.ordiniConsegna.set(null); return; }
+    this.ordiniConsegna.set(null);
+    try {
+      const evasi = await this.supabase.rpc('inevasi_dettaglio', { p_sede_fornitrice: this.sede.sedeId() ?? '', p_ordine: null, p_righe: null, p_richiedente: null, p_solo_evasi: true });
+      if (this.consegnaTesto() !== testo) return;
+      const m = new Map<number, OrdineConsegna>();
+      evasi.filter(r => c.arts.has(r.articolo_id) && toNumber(r.residuo) > 0).forEach(r => {
+        const o = m.get(r.ordine_id) ?? { id: r.ordine_id, prot: r.protocollo ?? '#' + r.ordine_id, da: r.nome_richiedente, data: r.data_ordine, filiale: r.sede_richiedente, arts: [], pezzi: 0 };
+        o.arts.push(r.codice); o.pezzi += toNumber(r.residuo);
+        m.set(r.ordine_id, o);
+      });
+      this.ordiniConsegna.set([...m.values()].sort((a, b) => a.data.localeCompare(b.data)));
+    } catch (e) {
+      this.ordiniConsegna.set([]);
+      this.consegnaErrore.set(e instanceof Error ? e.message : String(e));
+    }
+  }
+  protected valore(e: Event): string { return (e.target as HTMLInputElement).value; }
 
   /** Inevasi di tre tipi (come il prototipo): da mandare alle filiali, da ricevere dalle sedi, da ricevere dai fornitori. */
   private async caricaInevasi(): Promise<void> {

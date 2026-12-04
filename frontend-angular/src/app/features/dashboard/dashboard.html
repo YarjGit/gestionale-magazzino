@@ -30,6 +30,37 @@
       </section>
     }
 
+    <!-- Esamina consegna: si sceglie un carico arrivato dal fornitore e si vedono gli ordini delle filiali che aspettano quegli articoli -->
+    <section class="section">
+      <h2 class="section-title">📥 Esamina una consegna arrivata</h2>
+      @if (consegnaErrore()) { <p class="empty">⚠ {{ consegnaErrore() }}</p> }
+      <div class="filtro-inev">
+        <label for="consegnaCerca">Consegna</label>
+        <input id="consegnaCerca" list="consegneLista" placeholder="Scrivi il fornitore o la data per cercarla…" autocomplete="off" style="flex:1;min-width:260px"
+               [value]="consegnaTesto()" (input)="scegliConsegna(valore($event))" (change)="scegliConsegna(valore($event))">
+        <datalist id="consegneLista">@for (c of consegne(); track c.id) { <option [value]="c.testo"></option> }</datalist>
+        @if (consegnaTesto()) { <button class="btn btn-light" type="button" (click)="scegliConsegna('')">✕ Togli</button> }
+      </div>
+      <div class="cards">
+        @if (!consegnaTesto()) { <p class="empty">Scegli una consegna per vedere quali ordini delle filiali aspettano quegli articoli.</p> }
+        @else if (ordiniConsegna() === null) { <p class="empty">Cerco gli ordini…</p> }
+        @else {
+          @for (o of ordiniConsegna(); track o.id) {
+            <div class="card" (click)="vai(['/trasferimenti/inevasi'], { filiale: o.filiale, ordine: o.id })" title="Apri gli inevasi di questo ordine">
+              <div class="card-head inev"><span class="name">{{ o.da }} · ordine {{ o.prot }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
+              <div class="card-body three">
+                <div><div class="k">Stato</div><div class="v">Con inevasi</div></div>
+                <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
+                <div class="r"><div class="k">Articoli in questa consegna</div><div class="v">{{ o.arts.length }}</div></div>
+              </div>
+              <div class="k" style="padding:0 16px 8px;font-size:0.78rem">{{ o.arts.slice(0, 6).join(' · ') }}{{ o.arts.length > 6 ? ' …' : '' }}</div>
+              <div class="card-apri"><span>Apri gli inevasi →</span></div>
+            </div>
+          } @empty { <p class="empty">Nessun ordine delle filiali aspetta gli articoli di questa consegna.</p> }
+        }
+      </div>
+    </section>
+
     <!-- A sinistra gli ordini ricevuti dalle filiali (solo le sedi che ne ricevono), a destra i nostri ordini da caricare -->
     <div class="colonne" [class.una]="!conRicevuti()">
       @if (conRicevuti()) {
