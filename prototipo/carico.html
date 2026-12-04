@@ -813,10 +813,7 @@
       catch (err) {
         // (database/44) un collega ha già caricato la stessa consegna, oppure il fornitore ha mandato più di quanto ordinato
         if (err.code !== "ORDINE_GIA_CARICATO") throw err;
-        if (!confirm(err.message + "
-
-Se il fornitore ne ha mandati DAVVERO di più, premi OK per salvare lo stesso.
-Altrimenti premi Annulla e ricarica la pagina per vedere quanto manca ancora.")) {
+        if (!confirm(err.message + "\n\nSe il fornitore ne ha mandati DAVVERO di più, premi OK per salvare lo stesso.\nAltrimenti premi Annulla e ricarica la pagina per vedere quanto manca ancora.")) {
           pulsanti.forEach(b => b.disabled = false); return;
         }
         nuovoId = await salvaMovimentoDb(db, { ...mov, _oltre_ok: true }, righeDb, car.dbId);

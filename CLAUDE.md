@@ -18,7 +18,7 @@ L'utente parla italiano e non è un programmatore: rispondere in italiano, sempl
 **Tutte le 17 sedi attive nel prototipo (30/11/2026, chiesto dall'utente)**: `SEDI_ATTIVE` = tutte in `js/sedi.js`, ognuna con Dashboard e pagine;
 il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)" (`disegnaSedi` in `js/layout.js`). Database: `42-tutte-le-sedi-attive.sql`
 (per Angular). Da fare: Angular (tasto "Altre sedi"). File js/css con `?v=20261130`: dopo ogni modifica controllare la sintassi di tutte le pagine
-(`node --check` sugli script), un commento a fine riga aveva bloccato carico, ordine e trasferimento il 29/11.
+(`node --check` su TUTTI gli script delle pagine, anche `<script type="module">`), un commento a fine riga aveva bloccato carico, ordine e trasferimento il 29/11 e un a capo dentro una stringa il carico il 05/12.
 
 ## Come lavoriamo
 - L'utente manda uno screenshot per ogni schermata del gestionale attuale; si rifà la schermata **simile ma mai identica**: cambiare sempre qualcosa nella grafica e dire cosa è cambiato.
