@@ -144,6 +144,32 @@
   .tab-inev td.num, .tab-inev th.num { text-align: right; }
   .tab-inev .codice { display: block; color: var(--muted); font-size: 0.76rem; }
 
+  /* Esamina una consegna arrivata (Magazzino Centrale) */
+  .aiuto-consegna { margin: -4px 0 10px; color: var(--muted); font-size: 0.86rem; }
+  .cerca-consegna { display: flex; gap: 10px; }
+  .cerca-consegna input { flex: 1; min-width: 0; padding: 11px 14px; border: 2px solid var(--line); border-radius: 10px; font: inherit; font-size: 0.95rem; }
+  .cerca-consegna input:focus { outline: none; border-color: var(--accent); }
+  .lista-consegne { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; max-height: 340px; overflow: auto; }
+  .riga-consegna { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+  .riga-consegna:first-child { border-top: none; }
+  .riga-consegna:hover, .riga-consegna.scelta { background: #eef5ff; }
+  .riga-consegna .data { font-weight: 700; white-space: nowrap; min-width: 86px; }
+  .riga-consegna .forn { flex: 1; min-width: 0; }
+  .riga-consegna .forn small { display: block; color: var(--muted); font-size: 0.78rem; }
+  .badge-attesa { padding: 3px 9px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; background: #fff1e0; color: #c2410c; }
+  .badge-attesa.zero { background: #eef1f6; color: var(--muted); font-weight: 500; }
+  .testa-consegna { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 10px; padding: 12px 16px; border-radius: 10px; background: #e8f1ff; color: #1f4f80; }
+  .testa-consegna b { font-size: 1rem; }
+  .blocco-filiale { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .blocco-filiale .testa { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: #fff7ed; color: #9a3412; font-weight: 700; }
+  .blocco-filiale .testa .spazio { flex: 1; }
+  .blocco-filiale table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  .blocco-filiale th { text-align: left; padding: 8px 10px; background: #f8f9fb; color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+  .blocco-filiale td { padding: 9px 10px; border-top: 1px solid var(--line); }
+  .blocco-filiale .num { text-align: right; white-space: nowrap; }
+  .blocco-filiale .codice { display: block; color: var(--muted); font-size: 0.76rem; }
+  .blocco-filiale .poca { color: var(--ko); font-weight: 700; }
+
   @media (max-width: 900px) {
     .colonne { grid-template-columns: 1fr; }
     .cards { grid-template-columns: 1fr; }
@@ -173,19 +199,21 @@
       <div class="cards" id="arrivi"></div>
     </section>
 
-    <!-- Esamina consegna: si sceglie un carico arrivato dal fornitore e si vedono gli ordini delle filiali che aspettano quegli articoli -->
-    <section class="section" id="sezConsegna">
+    <!-- Esamina consegna (solo Magazzino Centrale): si cerca un carico arrivato dal fornitore e si vedono gli articoli
+         di quella consegna che le filiali aspettano negli inevasi, divisi per filiale, da spuntare e preparare -->
+    <section class="section" id="sezConsegna" hidden>
       <h2 class="section-title">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
         Esamina una consegna arrivata
+        <span class="count" id="countConsegne">…</span>
       </h2>
-      <div class="filtro-inev">
-        <label for="consegnaCerca">Consegna</label>
-        <input id="consegnaCerca" list="consegneLista" placeholder="Scrivi il fornitore o la data per cercarla…" autocomplete="off" style="flex:1;min-width:260px">
-        <datalist id="consegneLista"></datalist>
+      <p class="aiuto-consegna">Cerca un carico arrivato dal fornitore: vedi subito quali articoli di quella consegna aspettano le filiali (inevasi) e prepari il trasferimento.</p>
+      <div class="cerca-consegna">
+        <input id="consegnaCerca" placeholder="🔎 Scrivi il fornitore, la data (es. 03/12), il n° della bolla o il codice / nome di un articolo…" autocomplete="off">
         <button class="btn btn-light" id="consegnaPulisci" type="button" hidden>✕ Togli</button>
       </div>
-      <div class="cards" id="consegnaOrdini"><p class="empty">Scegli una consegna per vedere quali ordini delle filiali aspettano quegli articoli.</p></div>
+      <div id="consegneTrovate"></div>
+      <div id="consegnaDettaglio"></div>
     </section>
 
     <div class="colonne una" id="colonne">
@@ -402,57 +430,117 @@
       </div>`).join("") : '<p class="empty">Nessun ordine da preparare.</p>';
   }).catch(err => avviso("Errore nel leggere gli ordini ricevuti: " + err.message));
 
-  // ---------- Esamina consegna: ultimi carichi dai fornitori → ordini delle filiali che aspettano quegli articoli ----------
-  // Si guardano gli ordini che questa sede deve preparare (è lei il fornitore): da preparare (Definitivo) o con inevasi (Evaso),
-  // e si tengono quelli con almeno un articolo che c'è nella consegna scelta (articoli ancora da mandare).
+  // ---------- Esamina una consegna arrivata (solo Magazzino Centrale) ----------
+  // Si cerca tra i carichi dai fornitori degli ultimi 6 mesi (fornitore, data, n° bolla, codice o nome di un articolo).
+  // Scelta la consegna: gli articoli arrivati che le filiali aspettano negli INEVASI (ordini già preparati con qualcosa che manca),
+  // divisi per filiale, con quanti ne sono arrivati, la giacenza di adesso e chi li aspetta; si spuntano e si prepara il trasferimento.
   dbPronto.then(async db => {
-    if (!db) return;
+    if (!db || sedeDash !== ID_SEDI_DB["Magazzino Centrale"]) return;
     const sede = sedeDash;
-    const { data: carichi, error } = await db.from("movimenti")
-      .select("id, protocollo, data_movimento, data_documento, fornitori(ragione_sociale), movimenti_righe(articolo_id)")
-      .eq("tipo", "carico_fornitore").eq("sede_id", sede).in("stato", ["Definitivo", "Evaso"])
-      .order("data_movimento", { ascending: false }).order("id", { ascending: false }).limit(10);
+    document.getElementById("sezConsegna").hidden = false;
+    const cerca = document.getElementById("consegnaCerca"), pulisci = document.getElementById("consegnaPulisci"),
+      trovate = document.getElementById("consegneTrovate"), dettaglio = document.getElementById("consegnaDettaglio");
+    const seiMesiFa = new Date(Date.now() - 183 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const [{ data: carichi, error }, inevasi] = await Promise.all([
+      db.from("movimenti")
+        .select("id, protocollo, numero_documento, data_movimento, data_documento, fornitori(ragione_sociale), movimenti_righe(articolo_id, quantita, articoli(codice, descrizione))")
+        .eq("tipo", "carico_fornitore").eq("sede_id", sede).in("stato", ["Definitivo", "Evaso"]).gte("data_movimento", seiMesiFa)
+        .order("data_movimento", { ascending: false }).order("id", { ascending: false }).limit(500),
+      inevasiDb(db, { sede_fornitrice: sede, stato_ordine: "Evaso" })
+    ]);
     if (error) throw error;
-    const lista = document.getElementById("consegneLista"), cerca = document.getElementById("consegnaCerca"),
-      pulisci = document.getElementById("consegnaPulisci"), dove = document.getElementById("consegnaOrdini");
+    const attesi = new Set(inevasi.map(r => r.articolo_id));
+    const minuscolo = t => String(t || "").toLowerCase();
     const consegne = (carichi || []).map(c => {
-      const arts = new Set(c.movimenti_righe.map(r => r.articolo_id));
-      return { id: c.id, arts, testo: `${dataIt(c.data_documento || c.data_movimento)}: ${c.fornitori ? c.fornitori.ragione_sociale : "senza fornitore"} (${arts.size} articoli) · #${c.id}` };
+      const arrivati = new Map();
+      c.movimenti_righe.forEach(r => arrivati.set(r.articolo_id, (arrivati.get(r.articolo_id) || 0) + +r.quantita));
+      const data = c.data_documento || c.data_movimento;
+      return { id: c.id, data, forn: c.fornitori ? c.fornitori.ragione_sociale : "senza fornitore", bolla: c.numero_documento || c.protocollo || "",
+        arrivati, nArticoli: arrivati.size, nAttesi: [...arrivati.keys()].filter(a => attesi.has(a)).length,
+        testo: minuscolo([dataIt(data), data, c.fornitori && c.fornitori.ragione_sociale, c.numero_documento, c.protocollo, "#" + c.id,
+          ...c.movimenti_righe.map(r => r.articoli ? r.articoli.codice + " " + r.articoli.descrizione : "")].join(" ")) };
     });
-    lista.innerHTML = consegne.map(c => `<option value="${esc(c.testo)}"></option>`).join("");
-    const vuoto = '<p class="empty">Scegli una consegna per vedere quali ordini delle filiali aspettano quegli articoli.</p>';
-    const mostra = async () => {
-      const c = consegne.find(x => x.testo === cerca.value);
-      pulisci.hidden = !cerca.value;
-      if (!c) { dove.innerHTML = vuoto; return; }
-      dove.innerHTML = '<p class="empty">Cerco gli ordini…</p>';
-      // solo inevasi veri: ordini delle filiali già preparati (Evaso) a cui manca ancora qualcosa di questa consegna
-      const evasi = await inevasiDb(db, { sede_fornitrice: sede, stato_ordine: 'Evaso' });
-      const ordini = new Map();
-      evasi.filter(r => c.arts.has(r.articolo_id) && +r.residuo > 0).forEach(r => {
-        const o = ordini.get(r.ordine_id) || { id: r.ordine_id, prot: r.protocollo || '#' + r.ordine_id, da: r.nomeRichiedente, data: r.data_ordine,
-          filiale: r.sede_richiedente, arts: [], pezzi: 0 };
-        o.arts.push(r.articolo.codice); o.pezzi += r.residuo;
-        ordini.set(r.ordine_id, o);
-      });
-      const elenco = [...ordini.values()].sort((a, b) => (a.data || "").localeCompare(b.data || ""));
-      dove.innerHTML = elenco.length ? elenco.map(o => {
-        const evaso = true;
-        const url = evaso ? `inevasi.html?filiale=${encodeURIComponent(o.filiale)}&ordine=${o.id}` : `trasferimento.html?nuovo=1&ordine=${o.id}`;
-        return `<div class="card" onclick="location.href='${url}'" title="${evaso ? "Apri gli inevasi di questo ordine" : "Apri l'ordine e prepara il trasferimento"}">
-          <div class="card-head ${evaso ? "inev" : "filiali"}"><span class="name">${esc(o.da)} · ordine ${esc(o.prot)}</span><span class="tot">${(Math.round(o.pezzi * 100) / 100).toLocaleString("it-IT")} pezzi</span></div>
-          <div class="card-body three">
-            <div><div class="k">Stato</div><div class="v">${evaso ? "Con inevasi" : "Da preparare"}</div></div>
-            <div><div class="k">Data ordine</div><div class="v">${dataIt(o.data)}</div></div>
-            <div class="r"><div class="k">Articoli in questa consegna</div><div class="v">${o.arts.length}</div></div>
-          </div>
-          <div class="k" style="padding:0 16px 8px;font-size:0.78rem">${o.arts.slice(0, 6).map(esc).join(" · ")}${o.arts.length > 6 ? " …" : ""}</div>
-          <div class="card-apri ${evaso ? "" : "verde"}"><span>${evaso ? "Apri gli inevasi →" : "Apri e prepara trasferimento →"}</span></div>
-        </div>`;
-      }).join("") : '<p class="empty">Nessun ordine delle filiali aspetta gli articoli di questa consegna.</p>';
+    document.getElementById("countConsegne").textContent = consegne.filter(c => c.nAttesi).length;
+    let scelta = null;
+
+    const disegnaLista = () => {
+      const parole = minuscolo(cerca.value).split(/\s+/).filter(Boolean);
+      pulisci.hidden = !cerca.value && !scelta;
+      const elenco = consegne.filter(c => parole.every(p => c.testo.includes(p)))
+        .sort((a, b) => (!parole.length ? (b.nAttesi > 0) - (a.nAttesi > 0) : 0) || b.data.localeCompare(a.data) || b.id - a.id).slice(0, 30);
+      trovate.innerHTML = scelta && !parole.length ? "" : elenco.length ? `<div class="lista-consegne">${elenco.map(c => `
+        <div class="riga-consegna${scelta === c.id ? " scelta" : ""}" data-consegna="${c.id}">
+          <span class="data">${dataIt(c.data)}</span>
+          <span class="forn"><b>${esc(c.forn)}</b><small>${c.bolla ? "Bolla " + esc(c.bolla) + " · " : ""}${c.nArticoli} articoli arrivati · carico #${c.id}</small></span>
+          <span class="badge-attesa${c.nAttesi ? "" : " zero"}">${c.nAttesi ? `⏳ ${c.nAttesi} attesi dalle filiali` : "nessuno atteso"}</span>
+        </div>`).join("")}</div>`
+        : `<p class="empty">${consegne.length ? "Nessuna consegna trovata con queste parole." : "Nessun carico dai fornitori negli ultimi 6 mesi."}</p>`;
     };
-    cerca.oninput = cerca.onchange = mostra;
-    pulisci.onclick = () => { cerca.value = ""; mostra(); };
+
+    const disegnaDettaglio = async () => {
+      const c = consegne.find(x => x.id === scelta);
+      if (!c) { dettaglio.innerHTML = ""; return; }
+      // giacenza di adesso degli articoli della consegna
+      const ids = [...c.arrivati.keys()];
+      const { data: giac } = await db.from("giacenze").select("articolo_id, quantita").eq("sede_id", sede).in("articolo_id", ids);
+      const g = new Map((giac || []).map(x => [x.articolo_id, +x.quantita]));
+      const righe = inevasi.filter(r => c.arrivati.has(r.articolo_id) && r.residuo > 0);
+      const perFiliale = new Map();
+      righe.forEach(r => {
+        const f = perFiliale.get(r.sede_richiedente) || { id: r.sede_richiedente, nome: r.nomeRichiedente, righe: [] };
+        f.righe.push(r); perFiliale.set(r.sede_richiedente, f);
+      });
+      const filiali = [...perFiliale.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+      filiali.forEach(f => f.righe.sort((a, b) => a.articolo.codice.localeCompare(b.articolo.codice) || (a.data_ordine || "").localeCompare(b.data_ordine || "")));
+      const pz = n => (Math.round(n * 100) / 100).toLocaleString("it-IT");
+      dettaglio.innerHTML = `<div class="testa-consegna">📦 <b>${esc(c.forn)}</b> · consegna del ${dataIt(c.data)}${c.bolla ? " · bolla " + esc(c.bolla) : ""}
+          <span style="flex:1"></span><span>${c.nArticoli} articoli arrivati, <b>${righe.length ? new Set(righe.map(r => r.articolo_id)).size : 0}</b> attesi dalle filiali</span>
+          <a class="btn btn-light" href="carico.html?db=${c.id}" style="padding:4px 10px;font-size:0.8rem">Apri il carico</a></div>` +
+        (filiali.length ? filiali.map(f => {
+          const pezzi = f.righe.reduce((t, r) => t + r.residuo, 0);
+          return `<div class="blocco-filiale" data-filiale="${esc(f.id)}">
+            <div class="testa">🏪 ${esc(f.nome)} <small style="font-weight:500">${f.righe.length} articoli · ${pz(pezzi)} pezzi in attesa</small><span class="spazio"></span>
+              <label style="font-weight:500;font-size:0.82rem;cursor:pointer"><input type="checkbox" data-tutti="${esc(f.id)}"> seleziona tutti</label>
+              <button class="btn btn-primary" data-prepara="${esc(f.id)}" style="padding:5px 12px;font-size:0.82rem">📦 Prepara trasferimento</button></div>
+            <table>
+              <thead><tr><th style="width:34px"></th><th>Articolo</th><th>Ordine</th><th class="num">Arrivati ora</th><th class="num">Giacenza</th><th class="num">Aspetta</th></tr></thead>
+              <tbody>${f.righe.map(r => {
+                const giacNow = g.get(r.articolo_id) ?? 0;
+                return `<tr>
+                  <td><input type="checkbox" data-riga="${r.ordine_riga_id}" data-fil="${esc(f.id)}" ${giacNow > 0 ? "" : "disabled title='Non è in giacenza'"}></td>
+                  <td><span class="codice">${esc(r.articolo.codice)}</span>${esc(r.articolo.descr)}</td>
+                  <td style="white-space:nowrap"><a href="inevasi.html?filiale=${encodeURIComponent(f.id)}&ordine=${r.ordine_id}">${esc(r.protocollo || "#" + r.ordine_id)}</a> <small style="color:var(--muted)">del ${dataIt(r.data_ordine)}</small></td>
+                  <td class="num">${pz(c.arrivati.get(r.articolo_id))}</td>
+                  <td class="num ${giacNow < r.residuo ? "poca" : ""}">${pz(giacNow)}</td>
+                  <td class="num"><b>${pz(r.residuo)}</b></td></tr>`;
+              }).join("")}</tbody>
+            </table></div>`;
+        }).join("") : '<p class="empty">Nessuna filiale aspetta gli articoli di questa consegna: non ci sono inevasi da mandare.</p>');
+    };
+
+    cerca.oninput = () => { if (scelta) { scelta = null; dettaglio.innerHTML = ""; } disegnaLista(); };
+    cerca.onfocus = disegnaLista;
+    pulisci.onclick = () => { cerca.value = ""; scelta = null; dettaglio.innerHTML = ""; trovate.innerHTML = ""; pulisci.hidden = true; };
+    trovate.onclick = e => {
+      const r = e.target.closest("[data-consegna]");
+      if (!r) return;
+      scelta = +r.dataset.consegna;
+      const c = consegne.find(x => x.id === scelta);
+      cerca.value = `${dataIt(c.data)} ${c.forn}`;
+      trovate.innerHTML = ""; pulisci.hidden = false;
+      disegnaDettaglio().catch(err => avviso("Errore nel leggere la consegna: " + err.message));
+    };
+    dettaglio.onchange = e => {
+      const t = e.target.dataset.tutti;
+      if (t) dettaglio.querySelectorAll(`input[data-fil="${CSS.escape(t)}"]:not(:disabled)`).forEach(x => x.checked = e.target.checked);
+    };
+    dettaglio.onclick = e => {
+      const b = e.target.closest("[data-prepara]");
+      if (!b) return;
+      const scelte = [...dettaglio.querySelectorAll(`input[data-fil="${CSS.escape(b.dataset.prepara)}"]:checked`)].map(x => x.dataset.riga);
+      if (!scelte.length) { avviso("Spunta gli articoli da mandare a questa filiale"); return; }
+      location.href = `trasferimento.html?nuovo=1&righe=${scelte.join(",")}`;
+    };
   }).catch(err => avviso("Errore nell'esame della consegna: " + err.message));
 
   // ---------- Inevasi: ordini con articoli mancanti e lista di tutti gli articoli, filtrabile ----------
