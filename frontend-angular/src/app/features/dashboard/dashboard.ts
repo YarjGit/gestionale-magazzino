@@ -35,7 +35,9 @@ const TIPI_INEV: Record<TipoInev, string> = { mandare: 'Da mandare a', sede: 'Da
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css'
+  styleUrl: './dashboard.css',
+  // l'elenco delle consegne si chiude cliccando da un'altra parte della pagina
+  host: { '(document:click)': 'chiudiElencoFuori($event)' }
 })
 export class Dashboard {
   protected readonly sede = inject(SedeService);
@@ -73,6 +75,7 @@ export class Dashboard {
   protected readonly conConsegne = computed(() => this.sede.sedeId() === 'magazzino-centrale');
   protected readonly consegne = signal<Consegna[]>([]);
   protected readonly consegnaCerca = signal('');
+  protected readonly elencoAperto = signal(false);
   protected readonly consegnaScelta = signal<Consegna | null>(null);
   protected readonly filialiConsegna = signal<FilialeConsegna[] | null>(null);
   protected readonly spuntate = signal<Set<number>>(new Set());
@@ -151,14 +154,19 @@ export class Dashboard {
 
   /** Scrivendo si torna all'elenco delle consegne trovate. */
   protected cercaConsegna(testo: string): void {
+    this.elencoAperto.set(true);
     this.consegnaCerca.set(testo);
     this.consegnaScelta.set(null);
     this.filialiConsegna.set(null);
   }
-  protected togliConsegna(): void { this.cercaConsegna(''); }
+  protected togliConsegna(): void { this.cercaConsegna(''); this.elencoAperto.set(false); }
+  protected chiudiElencoFuori(e: Event): void {
+    if (this.elencoAperto() && !(e.target instanceof Element && e.target.closest('[data-consegna-cerca]'))) this.elencoAperto.set(false);
+  }
 
   /** Consegna scelta: gli articoli arrivati che le filiali aspettano negli inevasi, divisi per filiale (giacenza dal database). */
   protected scegliConsegna(c: Consegna): void {
+    this.elencoAperto.set(false);
     this.consegnaScelta.set(c);
     this.consegnaCerca.set(`${dataIt(c.data)} ${c.forn}`);
     this.spuntate.set(new Set());

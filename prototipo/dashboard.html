@@ -145,6 +145,7 @@
   .tab-inev .codice { display: block; color: var(--muted); font-size: 0.76rem; }
 
   /* Esamina una consegna arrivata (Magazzino Centrale) */
+  #sezConsegna + .colonne { margin-top: 30px; }
   .aiuto-consegna { margin: -4px 0 10px; color: var(--muted); font-size: 0.86rem; }
   .cerca-consegna { display: flex; gap: 10px; }
   .cerca-consegna input { flex: 1; min-width: 0; padding: 11px 14px; border: 2px solid var(--line); border-radius: 10px; font: inherit; font-size: 0.95rem; }
@@ -521,6 +522,9 @@
     cerca.oninput = () => { if (scelta) { scelta = null; dettaglio.innerHTML = ""; } disegnaLista(); };
     cerca.onfocus = disegnaLista;
     pulisci.onclick = () => { cerca.value = ""; scelta = null; dettaglio.innerHTML = ""; trovate.innerHTML = ""; pulisci.hidden = true; };
+    // l'elenco delle consegne si chiude cliccando da un'altra parte della pagina o con Esc
+    document.addEventListener("click", e => { if (!e.target.closest(".cerca-consegna, #consegneTrovate")) trovate.innerHTML = ""; });
+    cerca.addEventListener("keydown", e => { if (e.key === "Escape") { trovate.innerHTML = ""; cerca.blur(); } });
     trovate.onclick = e => {
       const r = e.target.closest("[data-consegna]");
       if (!r) return;

@@ -137,6 +137,7 @@
 .tab-inev td.num, .tab-inev th.num { text-align: right; }
 .tab-inev .codice { display: block; color: var(--muted); font-size: 0.76rem; }
 /* Esamina una consegna arrivata (solo Magazzino Centrale) */
+.cerca-consegna + .lista-consegne, .cerca-consegna ~ p.empty { margin-bottom: 4px; }
 .aiuto-consegna { margin: -4px 0 10px; color: var(--muted); font-size: 0.86rem; }
 .cerca-consegna { display: flex; gap: 10px; }
 .cerca-consegna input { flex: 1; min-width: 0; padding: 11px 14px; border: 2px solid var(--line); border-radius: 10px; font: inherit; font-size: 0.95rem; }

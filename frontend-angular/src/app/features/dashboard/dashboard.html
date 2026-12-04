@@ -37,14 +37,14 @@
         <h2 class="section-title">📥 Esamina una consegna arrivata <span class="count">{{ nConsegneConAttesi() }}</span></h2>
         <p class="aiuto-consegna">Cerca un carico arrivato dal fornitore: vedi subito quali articoli di quella consegna aspettano le filiali (inevasi) e prepari il trasferimento.</p>
         @if (consegnaErrore()) { <p class="empty">⚠ {{ consegnaErrore() }}</p> }
-        <div class="cerca-consegna">
+        <div class="cerca-consegna" data-consegna-cerca>
           <input placeholder="🔎 Scrivi il fornitore, la data (es. 03/12), il n° della bolla o il codice / nome di un articolo…" autocomplete="off"
-                 [value]="consegnaCerca()" (input)="cercaConsegna(valore($event))">
+                 [value]="consegnaCerca()" (input)="cercaConsegna(valore($event))" (focus)="elencoAperto.set(true)" (keydown.escape)="elencoAperto.set(false)">
           @if (consegnaCerca() || consegnaScelta()) { <button class="btn btn-light" type="button" (click)="togliConsegna()">✕ Togli</button> }
         </div>
-        @if (!consegnaScelta() && consegnaCerca()) {
+        @if (elencoAperto() && !consegnaScelta()) {
           @if (consegneTrovate().length) {
-            <div class="lista-consegne">
+            <div class="lista-consegne" data-consegna-cerca>
               @for (c of consegneTrovate(); track c.id) {
                 <div class="riga-consegna" (click)="scegliConsegna(c)">
                   <span class="data">{{ dataIt(c.data) }}</span>
@@ -54,17 +54,6 @@
               }
             </div>
           } @else { <p class="empty">{{ consegne().length ? 'Nessuna consegna trovata con queste parole.' : 'Nessun carico dai fornitori negli ultimi 6 mesi.' }}</p> }
-        }
-        @if (!consegnaScelta() && !consegnaCerca() && consegne().length) {
-          <div class="lista-consegne">
-            @for (c of consegneTrovate().slice(0, 8); track c.id) {
-              <div class="riga-consegna" (click)="scegliConsegna(c)">
-                <span class="data">{{ dataIt(c.data) }}</span>
-                <span class="forn"><b>{{ c.forn }}</b><small>@if (c.bolla) { Bolla {{ c.bolla }} · }{{ c.arrivati.size }} articoli arrivati · carico #{{ c.id }}</small></span>
-                <span class="badge-attesa" [class.zero]="!c.nAttesi">{{ c.nAttesi ? '⏳ ' + c.nAttesi + ' attesi dalle filiali' : 'nessuno atteso' }}</span>
-              </div>
-            }
-          </div>
         }
         @if (consegnaScelta(); as c) {
           <div class="testa-consegna">📦 <b>{{ c.forn }}</b> · consegna del {{ dataIt(c.data) }}@if (c.bolla) { · bolla {{ c.bolla }} }
