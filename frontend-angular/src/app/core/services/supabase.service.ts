@@ -28,6 +28,7 @@ export function messaggioPerUtente(testo: string): string {
     return `Nel frattempo questa scheda è stata modificata da ${chi ?? 'un altro computer'}: ricarica la pagina.`;
   }
   if (testo.startsWith('GIORNATA_ESISTE|')) return 'La giornata di vendite di oggi esiste già: aggiungi gli articoli a quella.';
+  if (testo.startsWith('ORDINE_GIA_CARICATO|')) return `Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('ORDINE_GIA_PREPARATO|')) return `Questo ordine è già stato preparato: ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('Giacenza insufficiente')) return testo;
   if (/non autorizzato/i.test(testo)) return 'Questo utente non è autorizzato: chiedi all\'amministratore.';

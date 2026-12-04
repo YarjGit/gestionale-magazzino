@@ -275,7 +275,7 @@ export type MovimentoDaSalvare = Partial<Omit<Movimento, 'id' | 'creato_il' | 'c
   Pick<Movimento, 'tipo' | 'stato' | 'sede_id'> & {
     _versione?: string;   // modificato_il letto: se nel frattempo è cambiato → errore CONFLITTO
     _doppia_ok?: boolean; // seconda giornata di vendite nello stesso giorno (con nota)
-    _oltre_ok?: boolean;  // trasferimento che manda più di quanto ordinato
+    _oltre_ok?: boolean;  // trasferimento che manda (o carico che riceve) più di quanto ordinato (database/28, 44)
   };
 
 export interface InevasoAnnullato {

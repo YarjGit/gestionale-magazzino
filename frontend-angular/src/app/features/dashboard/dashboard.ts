@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { DashboardSede, MovimentoAperto } from '../../core/models/database.types';
+import type { DashboardSede, InevasoDettaglio, MovimentoAperto } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
 import { SedeService } from '../../core/services/sede.service';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
@@ -16,10 +16,13 @@ interface ArtInevaso { tipo: TipoInev; nome: string; ordineId: number; prot: str
 /** Un ordine con articoli inevasi (riquadro con il tasto Apri). */
 interface OrdineInevaso { chiave: string; tipo: TipoInev; nome: string; prot: string; data: string; articoli: number; pezzi: number;
   link: (string | number)[]; query: Record<string, string | number> }
-/** Una consegna arrivata dal fornitore (carico Definitivo o Evaso) e gli articoli che contiene. */
-interface Consegna { id: number; arts: Set<string>; testo: string }
-/** Ordine di una filiale che aspetta articoli di una consegna. */
-interface OrdineConsegna { id: number; prot: string; da: string; data: string; filiale: string; arts: string[]; pezzi: number }
+/** Una consegna arrivata dal fornitore (carico Definitivo o Evaso): articoli e pezzi arrivati, testo per la ricerca. */
+interface Consegna { id: number; data: string; forn: string; bolla: string; arrivati: Map<string, number>; nAttesi: number; testo: string }
+/** Riga inevasa (ordine già preparato di una filiale) di un articolo arrivato con la consegna scelta. */
+interface RigaConsegna { rigaId: number; ordineId: number; prot: string; dataOrdine: string; codice: string; descrizione: string;
+  arrivati: number; giacenza: number; residuo: number }
+/** Le righe di una filiale, da spuntare per preparare il trasferimento. */
+interface FilialeConsegna { id: string; nome: string; righe: RigaConsegna[]; pezzi: number }
 const TIPI_INEV: Record<TipoInev, string> = { mandare: 'Da mandare a', sede: 'Da ricevere da', forn: 'Da ricevere da' };
 
 /**
@@ -66,11 +69,22 @@ export class Dashboard {
     return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
   });
 
-  /** Esamina consegna: ultimi 10 carichi dai fornitori → ordini delle filiali (già preparati, con inevasi) che aspettano quegli articoli */
+  /** Esamina consegna (solo Magazzino Centrale): carichi dai fornitori degli ultimi 6 mesi → articoli attesi dalle filiali negli inevasi */
+  protected readonly conConsegne = computed(() => this.sede.sedeId() === 'magazzino-centrale');
   protected readonly consegne = signal<Consegna[]>([]);
-  protected readonly consegnaTesto = signal('');
-  protected readonly ordiniConsegna = signal<OrdineConsegna[] | null>(null);
+  protected readonly consegnaCerca = signal('');
+  protected readonly consegnaScelta = signal<Consegna | null>(null);
+  protected readonly filialiConsegna = signal<FilialeConsegna[] | null>(null);
+  protected readonly spuntate = signal<Set<number>>(new Set());
   protected readonly consegnaErrore = signal<string | null>(null);
+  protected readonly consegneTrovate = computed(() => {
+    const parole = this.consegnaCerca().toLowerCase().split(/\s+/).filter(Boolean);
+    return this.consegne().filter(c => parole.every(p => c.testo.includes(p)))
+      .sort((a, b) => (!parole.length ? Number(b.nAttesi > 0) - Number(a.nAttesi > 0) : 0) || b.data.localeCompare(a.data) || b.id - a.id)
+      .slice(0, 30);
+  });
+  protected readonly nConsegneConAttesi = computed(() => this.consegne().filter(c => c.nAttesi > 0).length);
+  private evasiConsegna: InevasoDettaglio[] = [];
 
   /** dal più recente al più vecchio (a parità di data prima il numero più alto) */
   protected readonly arriviOrdinati = computed(() => [...(this.dati()?.arrivi ?? [])]
@@ -105,42 +119,83 @@ export class Dashboard {
   }
 
   private async caricaConsegne(): Promise<void> {
+    if (!this.conConsegne()) return;
+    const sede = this.sede.sedeId() ?? '';
     try {
-      const { data, error } = await this.supabase.client.from('movimenti')
-        .select('id, data_movimento, data_documento, fornitori(ragione_sociale), movimenti_righe(articolo_id)')
-        .eq('tipo', 'carico_fornitore').eq('sede_id', this.sede.sedeId() ?? '').in('stato', ['Definitivo', 'Evaso'])
-        .order('data_movimento', { ascending: false }).order('id', { ascending: false }).limit(10);
+      const d = new Date(Date.now() - 183 * 864e5);
+      const seiMesiFa = d.toLocaleDateString('sv-SE');
+      const [{ data, error }, evasi] = await Promise.all([
+        this.supabase.client.from('movimenti')
+          .select('id, protocollo, numero_documento, data_movimento, data_documento, fornitori(ragione_sociale), movimenti_righe(articolo_id, quantita, articoli(codice, descrizione))')
+          .eq('tipo', 'carico_fornitore').eq('sede_id', sede).in('stato', ['Definitivo', 'Evaso']).gte('data_movimento', seiMesiFa)
+          .order('data_movimento', { ascending: false }).order('id', { ascending: false }).limit(500),
+        this.supabase.rpc('inevasi_dettaglio', { p_sede_fornitrice: sede, p_ordine: null, p_righe: null, p_richiedente: null, p_solo_evasi: true })
+      ]);
       if (error) throw new ErroreDatabase(error);
+      this.evasiConsegna = evasi.filter(r => toNumber(r.residuo) > 0);
+      const attesi = new Set(this.evasiConsegna.map(r => r.articolo_id));
       this.consegne.set((data ?? []).map(c => {
-        const arts = new Set(c.movimenti_righe.map(r => r.articolo_id));
-        return { id: c.id, arts, testo: `${dataIt(c.data_documento ?? c.data_movimento)}: ${c.fornitori?.ragione_sociale ?? 'senza fornitore'} (${arts.size} articoli) · #${c.id}` };
+        const arrivati = new Map<string, number>();
+        c.movimenti_righe.forEach(r => arrivati.set(r.articolo_id, (arrivati.get(r.articolo_id) ?? 0) + toNumber(r.quantita)));
+        const dataC = c.data_documento ?? c.data_movimento;
+        const forn = c.fornitori?.ragione_sociale ?? 'senza fornitore';
+        return { id: c.id, data: dataC, forn, bolla: c.numero_documento ?? c.protocollo ?? '', arrivati,
+          nAttesi: [...arrivati.keys()].filter(a => attesi.has(a)).length,
+          testo: [dataIt(dataC), dataC, forn, c.numero_documento, c.protocollo, '#' + c.id,
+            ...c.movimenti_righe.map(r => r.articoli ? r.articoli.codice + ' ' + r.articoli.descrizione : '')].join(' ').toLowerCase() };
       }));
     } catch (e) {
       this.consegnaErrore.set(e instanceof Error ? e.message : String(e));
     }
   }
 
-  /** Si sceglie una consegna: dal database gli inevasi veri (ordini Evasi) e si tengono quelli con articoli della consegna. */
-  protected async scegliConsegna(testo: string): Promise<void> {
-    this.consegnaTesto.set(testo);
-    const c = this.consegne().find(x => x.testo === testo);
-    if (!c) { this.ordiniConsegna.set(null); return; }
-    this.ordiniConsegna.set(null);
-    try {
-      const evasi = await this.supabase.rpc('inevasi_dettaglio', { p_sede_fornitrice: this.sede.sedeId() ?? '', p_ordine: null, p_righe: null, p_richiedente: null, p_solo_evasi: true });
-      if (this.consegnaTesto() !== testo) return;
-      const m = new Map<number, OrdineConsegna>();
-      evasi.filter(r => c.arts.has(r.articolo_id) && toNumber(r.residuo) > 0).forEach(r => {
-        const o = m.get(r.ordine_id) ?? { id: r.ordine_id, prot: r.protocollo ?? '#' + r.ordine_id, da: r.nome_richiedente, data: r.data_ordine, filiale: r.sede_richiedente, arts: [], pezzi: 0 };
-        o.arts.push(r.codice); o.pezzi += toNumber(r.residuo);
-        m.set(r.ordine_id, o);
-      });
-      this.ordiniConsegna.set([...m.values()].sort((a, b) => a.data.localeCompare(b.data)));
-    } catch (e) {
-      this.ordiniConsegna.set([]);
-      this.consegnaErrore.set(e instanceof Error ? e.message : String(e));
-    }
+  /** Scrivendo si torna all'elenco delle consegne trovate. */
+  protected cercaConsegna(testo: string): void {
+    this.consegnaCerca.set(testo);
+    this.consegnaScelta.set(null);
+    this.filialiConsegna.set(null);
   }
+  protected togliConsegna(): void { this.cercaConsegna(''); }
+
+  /** Consegna scelta: gli articoli arrivati che le filiali aspettano negli inevasi, divisi per filiale (giacenza dal database). */
+  protected scegliConsegna(c: Consegna): void {
+    this.consegnaScelta.set(c);
+    this.consegnaCerca.set(`${dataIt(c.data)} ${c.forn}`);
+    this.spuntate.set(new Set());
+    const m = new Map<string, FilialeConsegna>();
+    this.evasiConsegna.filter(r => c.arrivati.has(r.articolo_id)).forEach(r => {
+      const f = m.get(r.sede_richiedente) ?? { id: r.sede_richiedente, nome: r.nome_richiedente, righe: [], pezzi: 0 };
+      const residuo = toNumber(r.residuo);
+      f.righe.push({ rigaId: r.ordine_riga_id, ordineId: r.ordine_id, prot: r.protocollo ?? '#' + r.ordine_id, dataOrdine: r.data_ordine,
+        codice: r.codice, descrizione: r.descrizione, arrivati: c.arrivati.get(r.articolo_id) ?? 0, giacenza: toNumber(r.giacenza), residuo });
+      f.pezzi += residuo;
+      m.set(r.sede_richiedente, f);
+    });
+    const filiali = [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+    filiali.forEach(f => f.righe.sort((a, b) => a.codice.localeCompare(b.codice) || a.dataOrdine.localeCompare(b.dataOrdine)));
+    this.filialiConsegna.set(filiali);
+  }
+  protected spunta(rigaId: number, si: boolean): void {
+    const n = new Set(this.spuntate());
+    if (si) n.add(rigaId); else n.delete(rigaId);
+    this.spuntate.set(n);
+  }
+  protected spuntaTutti(f: FilialeConsegna, si: boolean): void {
+    const n = new Set(this.spuntate());
+    f.righe.filter(r => r.giacenza > 0).forEach(r => si ? n.add(r.rigaId) : n.delete(r.rigaId));
+    this.spuntate.set(n);
+  }
+  protected tuttiSpuntati(f: FilialeConsegna): boolean {
+    const possibili = f.righe.filter(r => r.giacenza > 0);
+    return possibili.length > 0 && possibili.every(r => this.spuntate().has(r.rigaId));
+  }
+  protected preparaTrasferimento(f: FilialeConsegna): void {
+    const scelte = f.righe.filter(r => this.spuntate().has(r.rigaId)).map(r => r.rigaId);
+    if (!scelte.length) { this.consegnaErrore.set(`Spunta gli articoli da mandare a ${f.nome}`); return; }
+    this.consegnaErrore.set(null);
+    void this.router.navigate(['/trasferimento', 'nuovo'], { queryParams: { righe: scelte.join(',') } });
+  }
+  protected spuntato(e: Event): boolean { return (e.target as HTMLInputElement).checked; }
   protected valore(e: Event): string { return (e.target as HTMLInputElement).value; }
 
   /** Inevasi di tre tipi (come il prototipo): da mandare alle filiali, da ricevere dalle sedi, da ricevere dai fornitori. */

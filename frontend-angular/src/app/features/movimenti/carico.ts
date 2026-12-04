@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { RouterLink } from '@angular/router';
 import type { Fornitore, MovimentoDaSalvare, RpcFunzioni } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
-import { SupabaseService } from '../../core/services/supabase.service';
+import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { CercaFornitore } from '../../shared/cerca-fornitore';
 import { excelMovimento, riepilogoFornitore } from '../../shared/excel';
 import { cent, dataIt, leggiNumero, numero } from '../../shared/formato';
@@ -283,7 +283,14 @@ export class Carico extends SchedaBase {
       const righe = this.mov.daSalvare(this.righe(), { spedita: true, conOrdinata: true });
       const ordini = [...new Set([...this.ordiniCollegati().map(o => o.id)])];
       // salva_carico (database/39): gli ordini collegati diventano Evasi anche se arrivati in parte
-      const nuovoId = await this.mov.salvaCarico(this.id(), m, righe, this.versione, ordini);
+      let nuovoId: number;
+      try { nuovoId = await this.mov.salvaCarico(this.id(), m, righe, this.versione, ordini); }
+      catch (e) {
+        // (database/44) un collega ha già caricato la stessa consegna, oppure il fornitore ha mandato più di quanto ordinato
+        if (!(e instanceof ErroreDatabase && e.originale.startsWith('ORDINE_GIA_CARICATO|')) || !confirm(e.message +
+            '\n\nSe il fornitore ne ha mandati DAVVERO di più, premi OK per salvare lo stesso.\nAltrimenti premi Annulla e ricarica la pagina per vedere quanto manca ancora.')) throw e;
+        nuovoId = await this.mov.salvaCarico(this.id(), { ...m, _oltre_ok: true }, righe, this.versione, ordini);
+      }
       for (const x of daCancellare) {
         await this.mov.annullaInevaso(x.ordineRigaId, cent(x.ordinata - x.arrivata), this.sceltaMancante(x.ordineRigaId).motivo.trim())
           .catch((e: unknown) => this.avvisi.mostra(`Carico salvato, ma ${x.articolo.codice} non sono riuscito a toglierlo dagli inevasi: ${e instanceof Error ? e.message : String(e)}`, true));

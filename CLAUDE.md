@@ -96,7 +96,10 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   nello stesso salvataggio: prima due computer potevano prendere lo stesso).
   **Data di oggi in ora italiana**: prima `new Date().toISOString().slice(0, 10)` = ora di Londra (tra mezzanotte e l'una le schede prendevano
   la data di ieri, a San Silvestro l'anno prima); ora `new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)`.
-  Mai toISOString per "oggi". Da fare: Angular (messaggio ORDINE_GIA_CARICATO nel carico; in Angular la data era già giusta).
+  Mai toISOString per "oggi". In Angular dal 05/12/2026 (messaggio e conferma ORDINE_GIA_CARICATO nel carico; la data era già giusta).
+  **Esamina una consegna arrivata** (Dashboard, solo Magazzino Centrale, 05/12/2026, prototipo e Angular): ricerca tra i carichi dai fornitori degli ultimi
+  6 mesi (fornitore, data, bolla, codice o nome articolo), consegne con articoli attesi in cima; scelta la consegna, gli articoli negli inevasi divisi per
+  filiale (arrivati, giacenza, aspetta) da spuntare → "Prepara trasferimento" (`trasferimento.html?nuovo=1&righe=…`).
 - `inevasi.html`: elenco degli ordini con inevasi (tasto INEVASI in Trasferimenti a Filiali e in Dashboard) → `?filiale=…&ordine=N` inevasi della filiale divisi per data dell'ordine, da spuntare per preparare il trasferimento.
 - Sede **CAL Roma per Estero** (nel vecchio "Apostolato Liturgico Roma per Estero", `database/20-sede-roma-per-estero.sql`): carichi e ordini per le sedi estere, nella causale il paese di spedizione (stampato nelle Note). Carichi con IVA 22% come le altre: non è in `SEDI_ESTERE`. Alle sedi estere si passa la merce al costo + IVA, senza ricarico; il compenso per il servizio non è in bolla.
 - `ordine-cliente.html` (elenco `ordini-clienti.html`, `database/21-ordini-clienti-ddt.sql`): ordine da cliente con **solo il cliente** (nel vecchio c'era anche

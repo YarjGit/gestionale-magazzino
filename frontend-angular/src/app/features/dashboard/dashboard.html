@@ -30,36 +30,73 @@
       </section>
     }
 
-    <!-- Esamina consegna: si sceglie un carico arrivato dal fornitore e si vedono gli ordini delle filiali che aspettano quegli articoli -->
-    <section class="section">
-      <h2 class="section-title">📥 Esamina una consegna arrivata</h2>
-      @if (consegnaErrore()) { <p class="empty">⚠ {{ consegnaErrore() }}</p> }
-      <div class="filtro-inev">
-        <label for="consegnaCerca">Consegna</label>
-        <input id="consegnaCerca" list="consegneLista" placeholder="Scrivi il fornitore o la data per cercarla…" autocomplete="off" style="flex:1;min-width:260px"
-               [value]="consegnaTesto()" (input)="scegliConsegna(valore($event))" (change)="scegliConsegna(valore($event))">
-        <datalist id="consegneLista">@for (c of consegne(); track c.id) { <option [value]="c.testo"></option> }</datalist>
-        @if (consegnaTesto()) { <button class="btn btn-light" type="button" (click)="scegliConsegna('')">✕ Togli</button> }
-      </div>
-      <div class="cards">
-        @if (!consegnaTesto()) { <p class="empty">Scegli una consegna per vedere quali ordini delle filiali aspettano quegli articoli.</p> }
-        @else if (ordiniConsegna() === null) { <p class="empty">Cerco gli ordini…</p> }
-        @else {
-          @for (o of ordiniConsegna(); track o.id) {
-            <div class="card" (click)="vai(['/trasferimenti/inevasi'], { filiale: o.filiale, ordine: o.id })" title="Apri gli inevasi di questo ordine">
-              <div class="card-head inev"><span class="name">{{ o.da }} · ordine {{ o.prot }}</span><span class="tot">{{ q(o.pezzi) }} pezzi</span></div>
-              <div class="card-body three">
-                <div><div class="k">Stato</div><div class="v">Con inevasi</div></div>
-                <div><div class="k">Data ordine</div><div class="v">{{ dataIt(o.data) }}</div></div>
-                <div class="r"><div class="k">Articoli in questa consegna</div><div class="v">{{ o.arts.length }}</div></div>
-              </div>
-              <div class="k" style="padding:0 16px 8px;font-size:0.78rem">{{ o.arts.slice(0, 6).join(' · ') }}{{ o.arts.length > 6 ? ' …' : '' }}</div>
-              <div class="card-apri"><span>Apri gli inevasi →</span></div>
+    <!-- Esamina consegna (solo Magazzino Centrale): si cerca un carico arrivato dal fornitore e si vedono gli articoli di quella consegna
+         che le filiali aspettano negli inevasi, divisi per filiale, da spuntare per preparare il trasferimento -->
+    @if (conConsegne()) {
+      <section class="section">
+        <h2 class="section-title">📥 Esamina una consegna arrivata <span class="count">{{ nConsegneConAttesi() }}</span></h2>
+        <p class="aiuto-consegna">Cerca un carico arrivato dal fornitore: vedi subito quali articoli di quella consegna aspettano le filiali (inevasi) e prepari il trasferimento.</p>
+        @if (consegnaErrore()) { <p class="empty">⚠ {{ consegnaErrore() }}</p> }
+        <div class="cerca-consegna">
+          <input placeholder="🔎 Scrivi il fornitore, la data (es. 03/12), il n° della bolla o il codice / nome di un articolo…" autocomplete="off"
+                 [value]="consegnaCerca()" (input)="cercaConsegna(valore($event))">
+          @if (consegnaCerca() || consegnaScelta()) { <button class="btn btn-light" type="button" (click)="togliConsegna()">✕ Togli</button> }
+        </div>
+        @if (!consegnaScelta() && consegnaCerca()) {
+          @if (consegneTrovate().length) {
+            <div class="lista-consegne">
+              @for (c of consegneTrovate(); track c.id) {
+                <div class="riga-consegna" (click)="scegliConsegna(c)">
+                  <span class="data">{{ dataIt(c.data) }}</span>
+                  <span class="forn"><b>{{ c.forn }}</b><small>@if (c.bolla) { Bolla {{ c.bolla }} · }{{ c.arrivati.size }} articoli arrivati · carico #{{ c.id }}</small></span>
+                  <span class="badge-attesa" [class.zero]="!c.nAttesi">{{ c.nAttesi ? '⏳ ' + c.nAttesi + ' attesi dalle filiali' : 'nessuno atteso' }}</span>
+                </div>
+              }
             </div>
-          } @empty { <p class="empty">Nessun ordine delle filiali aspetta gli articoli di questa consegna.</p> }
+          } @else { <p class="empty">{{ consegne().length ? 'Nessuna consegna trovata con queste parole.' : 'Nessun carico dai fornitori negli ultimi 6 mesi.' }}</p> }
         }
-      </div>
-    </section>
+        @if (!consegnaScelta() && !consegnaCerca() && consegne().length) {
+          <div class="lista-consegne">
+            @for (c of consegneTrovate().slice(0, 8); track c.id) {
+              <div class="riga-consegna" (click)="scegliConsegna(c)">
+                <span class="data">{{ dataIt(c.data) }}</span>
+                <span class="forn"><b>{{ c.forn }}</b><small>@if (c.bolla) { Bolla {{ c.bolla }} · }{{ c.arrivati.size }} articoli arrivati · carico #{{ c.id }}</small></span>
+                <span class="badge-attesa" [class.zero]="!c.nAttesi">{{ c.nAttesi ? '⏳ ' + c.nAttesi + ' attesi dalle filiali' : 'nessuno atteso' }}</span>
+              </div>
+            }
+          </div>
+        }
+        @if (consegnaScelta(); as c) {
+          <div class="testa-consegna">📦 <b>{{ c.forn }}</b> · consegna del {{ dataIt(c.data) }}@if (c.bolla) { · bolla {{ c.bolla }} }
+            <span style="flex:1"></span><span>{{ c.arrivati.size }} articoli arrivati, <b>{{ c.nAttesi }}</b> attesi dalle filiali</span>
+            <a class="btn btn-light" [routerLink]="['/carico', c.id]" style="padding:4px 10px;font-size:0.8rem">Apri il carico</a></div>
+          @for (f of filialiConsegna() ?? []; track f.id) {
+            <div class="blocco-filiale">
+              <div class="testa">🏪 {{ f.nome }} <small style="font-weight:500">{{ f.righe.length }} articoli · {{ q(f.pezzi) }} pezzi in attesa</small><span class="spazio"></span>
+                <label style="font-weight:500;font-size:0.82rem;cursor:pointer"><input type="checkbox" [checked]="tuttiSpuntati(f)" (change)="spuntaTutti(f, spuntato($event))"> seleziona tutti</label>
+                <button class="btn btn-primary" type="button" (click)="preparaTrasferimento(f)" style="padding:5px 12px;font-size:0.82rem">📦 Prepara trasferimento</button></div>
+              <table>
+                <thead><tr><th style="width:34px"></th><th>Articolo</th><th>Ordine</th><th class="num">Arrivati ora</th><th class="num">Giacenza</th><th class="num">Aspetta</th></tr></thead>
+                <tbody>
+                  @for (r of f.righe; track r.rigaId) {
+                    <tr>
+                      <td><input type="checkbox" [disabled]="r.giacenza <= 0" [title]="r.giacenza <= 0 ? 'Non è in giacenza' : ''"
+                                 [checked]="spuntate().has(r.rigaId)" (change)="spunta(r.rigaId, spuntato($event))"></td>
+                      <td><span class="codice">{{ r.codice }}</span>{{ r.descrizione }}</td>
+                      <td style="white-space:nowrap"><a [routerLink]="['/trasferimenti/inevasi']" [queryParams]="{ filiale: f.id, ordine: r.ordineId }">{{ r.prot }}</a>
+                        <small style="color:var(--muted)"> del {{ dataIt(r.dataOrdine) }}</small></td>
+                      <td class="num">{{ q(r.arrivati) }}</td>
+                      <td class="num" [class.poca]="r.giacenza < r.residuo">{{ q(r.giacenza) }}</td>
+                      <td class="num"><b>{{ q(r.residuo) }}</b></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @empty { <p class="empty">Nessuna filiale aspetta gli articoli di questa consegna: non ci sono inevasi da mandare.</p> }
+        }
+      </section>
+    }
 
     <!-- A sinistra gli ordini ricevuti dalle filiali (solo le sedi che ne ricevono), a destra i nostri ordini da caricare -->
     <div class="colonne" [class.una]="!conRicevuti()">
