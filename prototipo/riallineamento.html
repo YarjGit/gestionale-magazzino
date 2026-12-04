@@ -85,7 +85,7 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
   // ?nuovo=1 nuovo · ?db=12 inventario salvato (in corso = Provvisorio, si continua a contare; confermato = Definitivo, solo da guardare).
@@ -100,7 +100,7 @@
   const qs = new URLSearchParams(location.search);
   const nuovo = qs.has("nuovo");
   const dbId = +qs.get("db");
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const annoOggi = +oggi.slice(0, 4);
   const sedeLavoro = trovaSede(leggiSede()).nome;
   const sedeId = ID_SEDI_DB[sedeLavoro];

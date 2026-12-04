@@ -50,7 +50,7 @@ export async function nuovoCliente(c, extra = {}) {
   return (await inserisci(c, 'clienti', { codice: unico('C'), nome: 'Cliente di prova', ...extra })).id;
 }
 
-export const OGGI = new Date().toISOString().slice(0, 10);
+export const OGGI = new Date().toLocaleDateString('sv-SE');   // data italiana (con toISOString dopo mezzanotte era ancora ieri)
 /** Salva un movimento con salva_movimento. righe: [{ articolo_id, quantita, prezzo?, anno_acquisto?, ... }] */
 export function salva(c, mov, righe, id = null) {
   return rpc(c, 'salva_movimento', [id, { stato: 'Definitivo', data_movimento: OGGI, ...mov }, righe.map(r => ({ prezzo: 10, ...r }))], ['bigint', 'jsonb', 'jsonb']);

@@ -103,7 +103,7 @@
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script>
   // Scheda articolo (?cod=A01/P), come nel gestionale attuale: Dettagli con il calcolo del prezzo,
   // Materiali, Giacenza (per anno di acquisto, reale e virtuale), Giacenza altre sedi, Movimenti, Storico modifiche.
@@ -604,7 +604,10 @@
     const scelto = nome => (document.querySelector(`input[name="${nome}"]:checked`) || {}).value || null;
     const testo = id => $(id).value.trim() || null;
     const c = calcola(art);
-    if (!$("barcode").value.trim()) {
+    // Articolo nuovo senza barcode: lo crea il database mentre salva (salva_articolo), così due computer non prendono lo stesso.
+    // Per un articolo già salvato senza barcode lo calcola la pagina, come prima.
+    const barcodeDalDb = nuovo && !$("barcode").value.trim();
+    if (!barcodeDalDb && !$("barcode").value.trim()) {
       try { await generaBarcode(); } catch (err) { avviso("Errore nel creare il barcode: " + err.message); return; }
     }
     const dati = {
@@ -650,8 +653,18 @@
       if (avvisi.length && !confirm("Attenzione:\n• " + avvisi.join("\n• ") + "\n\nSalvare lo stesso?")) { pulsanti.forEach(b => b.disabled = false); return; }
     } catch (err) { /* il controllo non deve bloccare il salvataggio */ }
     try {
-      const q = nuovo ? db.from("articoli").insert(dati) : db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id);
-      const { error } = await q;
+      let error;
+      if (barcodeDalDb) {
+        ({ error } = await db.rpc("salva_articolo", { p_id: null, p_dati: { ...dati, barcode: null } }));
+        // database senza la funzione (33 non eseguito): barcode calcolato dalla pagina, come prima
+        if (error && (error.code === "PGRST202" || /salva_articolo/.test(error.message || ""))) {
+          dati.barcode = await generaBarcode();
+          ({ error } = await db.from("articoli").insert(dati));
+        }
+      } else {
+        const q = nuovo ? db.from("articoli").insert(dati) : db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id);
+        ({ error } = await q);
+      }
       if (error) throw error;
       avviso(`Articolo ${dati.codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
       setTimeout(() => location.replace(chiudi ? "articoli.html" : `articolo.html?cod=${encodeURIComponent(dati.codice)}`), 900);

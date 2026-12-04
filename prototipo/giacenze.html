@@ -178,7 +178,7 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script type="module">
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -355,7 +355,7 @@
   $("btnEtichette").onclick = () => avviso("Seleziona gli articoli con le caselle a sinistra");
   $("etichetteSel").onclick = () => avviso(`Stampa etichette per ${selezionati.size} articoli: la definiamo insieme`);
 
-  const esporta = () => esportaExcel(`${sedeLavoro.replace(/\s+/g, "_")}_Giacenze_${new Date().toISOString().slice(0, 10)}`, "Giacenze", [["Codice", "Descrizione", "Costo", "Q. iniziale", "Q. attuale", "Valore", "Ordinato fornitori", "Ordinato clienti", "Barcode"]]
+  const esporta = () => esportaExcel(`${sedeLavoro.replace(/\s+/g, "_")}_Giacenze_${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}`, "Giacenze", [["Codice", "Descrizione", "Costo", "Q. iniziale", "Q. attuale", "Valore", "Ordinato fornitori", "Ordinato clienti", "Barcode"]]
     .concat(filtra().map(g => [g.cod, g.descr, g.costo, g.qIni, g.qAtt, Math.round(Math.max(0, g.qAtt) * g.costo * 100) / 100, g.forn, g.cli, g.barcode])));
   $("esporta").onclick = esporta;
 

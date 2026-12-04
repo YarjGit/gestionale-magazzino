@@ -53,7 +53,7 @@
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
 <script src="js/dati-carichi.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script type="module">
   // "module": permette di aspettare il database (await) prima di disegnare un carico salvato
@@ -68,7 +68,7 @@
   const daOrdine = nuovo ? +qs.get("ordine") : 0;
   // ?nuovo=1&righe=5,9: carico degli INEVASI DEL FORNITORE scelti (Dashboard o pagina Inevasi): il resto di ordini già Evasi
   const daInevasi = nuovo ? (qs.get("righe") || "").split(",").map(Number).filter(Boolean) : [];
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const sedeLavoro = trovaSede(leggiSede()).nome;
   // Sede che prepara la merce chiesta dalle sedi estere: nella causale si scrive il paese di spedizione
   const PER_ESTERO = sedeLavoro === "CAL Roma per Estero";
@@ -804,10 +804,23 @@
     const pulsanti = ["btnSalva", "btnSalvaChiudi"].map($);
     pulsanti.forEach(b => b.disabled = true);
     try {
-      const nuovoId = await salvaMovimentoDb(db, mov, righe.map(r => ({
+      const righeDb = righe.map(r => ({
         articolo_id: r.articolo.id, quantita: r.qta, quantita_ordinata: r.ordinata ?? null, ordine_riga_id: r.ordineRigaId ?? null,
         prezzo: r.prezzo, sconto: r.sconto || 0, etichette: r.etichette
-      })), car.dbId);
+      }));
+      let nuovoId;
+      try { nuovoId = await salvaMovimentoDb(db, mov, righeDb, car.dbId); }
+      catch (err) {
+        // (database/44) un collega ha già caricato la stessa consegna, oppure il fornitore ha mandato più di quanto ordinato
+        if (err.code !== "ORDINE_GIA_CARICATO") throw err;
+        if (!confirm(err.message + "
+
+Se il fornitore ne ha mandati DAVVERO di più, premi OK per salvare lo stesso.
+Altrimenti premi Annulla e ricarica la pagina per vedere quanto manca ancora.")) {
+          pulsanti.forEach(b => b.disabled = false); return;
+        }
+        nuovoId = await salvaMovimentoDb(db, { ...mov, _oltre_ok: true }, righeDb, car.dbId);
+      }
       // Ordini collegati: diventano Evasi anche se arrivati in parte; quello che manca resta negli inevasi del fornitore
       if (mov.stato === "Definitivo") await evadiOrdiniArrivatiDb(db, ordiniCollegati.map(o => o.id))
         .catch(err => avviso("Carico salvato, ma non sono riuscito ad aggiornare l'ordine: " + err.message));

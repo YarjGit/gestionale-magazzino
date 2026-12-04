@@ -85,7 +85,7 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script type="module">
   // Trasferimento a filiale: la merce esce da questa sede ed entra in automatico nella giacenza della sede che riceve.
   // ?nuovo=1&ordine=12  → si prepara l'ordine #12 di una filiale: sopra gli articoli disponibili (quanto mandare),
@@ -103,7 +103,7 @@
   const dbId = +qs.get("db");
   const ordineId = +qs.get("ordine");
   const righeInevasi = (qs.get("righe") || "").split(",").map(Number).filter(Boolean);
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const sedeLavoro = trovaSede(leggiSede()).nome;
   const sedeId = ID_SEDI_DB[sedeLavoro];
   const num = s => +String(s).replace(/\./g, "").replace(",", ".") || 0;

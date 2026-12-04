@@ -89,6 +89,14 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   "Segna articoli non arrivati" (`ricevi_con_mancanti`): la riga si riduce, i pezzi restano a chi manda e tornano negli inevasi, o si cancellano col motivo.
   Dashboard (tutte le sedi): a sinistra "Ordini da preparare ricevuti dalle filiali" (solo sedi che ricevono ordini), a destra "Ordini da caricare
   ricevuti dai fornitori", sotto "Ordini con articoli inevasi" e la lista di tutti gli articoli inevasi filtrabile per fornitore/filiale. In Angular dal 30/11/2026.
+- **Prova di stress (05/12/2026)**: `tests/prove/stress.test.js`, `stress-inevasi.test.js`, `anagrafiche-e-ordini.test.js` (database temporaneo, mai Supabase).
+  Difetti trovati e corretti in `database/44-correzioni-stress.sql` (da eseguire dall'utente dopo il 43): giornata e-commerce doppia (il trattino di
+  "E-COMMERCE – …" la faceva passare per giornata con nota), carico doppio dello stesso ordine/inevaso del fornitore (`ORDINE_GIA_CARICATO`, la scheda
+  carico chiede conferma e salva con `_oltre_ok`). Nel prototipo l'articolo nuovo senza barcode si salva con `salva_articolo` (barcode creato dal database
+  nello stesso salvataggio: prima due computer potevano prendere lo stesso).
+  **Data di oggi in ora italiana**: prima `new Date().toISOString().slice(0, 10)` = ora di Londra (tra mezzanotte e l'una le schede prendevano
+  la data di ieri, a San Silvestro l'anno prima); ora `new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)`.
+  Mai toISOString per "oggi". Da fare: Angular (messaggio ORDINE_GIA_CARICATO nel carico; in Angular la data era già giusta).
 - `inevasi.html`: elenco degli ordini con inevasi (tasto INEVASI in Trasferimenti a Filiali e in Dashboard) → `?filiale=…&ordine=N` inevasi della filiale divisi per data dell'ordine, da spuntare per preparare il trasferimento.
 - Sede **CAL Roma per Estero** (nel vecchio "Apostolato Liturgico Roma per Estero", `database/20-sede-roma-per-estero.sql`): carichi e ordini per le sedi estere, nella causale il paese di spedizione (stampato nelle Note). Carichi con IVA 22% come le altre: non è in `SEDI_ESTERE`. Alle sedi estere si passa la merce al costo + IVA, senza ricarico; il compenso per il servizio non è in bolla.
 - `ordine-cliente.html` (elenco `ordini-clienti.html`, `database/21-ordini-clienti-ddt.sql`): ordine da cliente con **solo il cliente** (nel vecchio c'era anche

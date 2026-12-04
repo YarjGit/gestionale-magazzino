@@ -19,7 +19,7 @@ npm test
 - Una prova sola: `npx vitest run prove/inventario.test.js`
 - Prova casuale più lunga (26 sequenze invece di 6): `$env:SEMI_EXTRA=20; npx vitest run prove/invarianti.test.js`
 - Altri semi: `$env:SEME_BASE=5000`.
-- Com'era prima delle correzioni del file 43 (per vedere che le prove trovano i difetti): `$env:SENZA_CORREZIONI=1; npm test`
+- Com'era prima delle correzioni del file 43 (per vedere che le prove trovano i difetti): `$env:SENZA_CORREZIONI=1; npm test` (toglie il 43 e il 44)
 
 ## Cosa c'è
 - `prove/articoli.test.js` – anagrafica, codici doppi, barcode, prezzi ai 10 centesimi, ricerca.
@@ -32,6 +32,14 @@ npm test
 - `prove/critici.test.js` – trasferimenti in due fasi, lotti per anno e modifiche al passato, ordini a cliente/fornitore collegati, inevasi.
 - `prove/montaggio.test.js` – articoli composti: calcolo vero del prototipo (letto, non modificato) e regole del database.
 - `prove/barcode-prototipo.test.js` – barcode del prototipo e quelli creati dal database.
+- `prove/stress.test.js` – STRESS: 30 computer insieme (o di più) a ondate su pochi articoli: carichi, vendite incrociate, trasferimenti,
+  ricezioni con articoli non arrivati, annullamenti, eliminazioni, modifiche con versione; dopo ogni ondata i conti devono tornare
+  e nessun errore "strano" (deadlock ecc.). Più lunga: `$env:COMPUTER=50; $env:ONDATE=100; npx vitest run prove/stress.test.js`.
+- `prove/stress-inevasi.test.js` – STRESS degli inevasi: riordini continui delle filiali, preparazioni parziali, inevasi mandati più
+  volte, ricezioni con mancanti, cancellazioni, ordini e carichi parziali dai fornitori; controlla Dashboard e pagine Inevasi.
+- `prove/anagrafiche-e-ordini.test.js` – articoli/fornitori/clienti creati da tanti computer insieme (barcode e codici mai doppi),
+  utenti del sito, ordini tra sedi, giornate negozio ed e-commerce.
+- Se la porta 54330 è occupata (un'altra prova ancora accesa): `$env:PORTA_PROVA=54341; npm test`.
 
 ## Importante
 Gli script del repository da soli non ricostruiscono il database vero: la colonna `movimenti_righe.quantita` è `numeric(12,2)` sul

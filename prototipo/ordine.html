@@ -62,7 +62,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-ordini.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script type="module">
   // Scheda ordine a fornitore: ?nuovo=1 un ordine vuoto già in modifica; ?db=12 un ordine salvato nel database;
   // ?id=8783 un ordine di esempio. Il fornitore è obbligatorio; scelto il fornitore, gli articoli si aggiungono dal campo "Aggiungi articolo" (ricerca tra i suoi articoli, anche con la pistola).
@@ -73,7 +73,7 @@
   const qs = new URLSearchParams(location.search);
   const nuovo = qs.has("nuovo");
   const dbId = +qs.get("db");
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const sedeLavoro = trovaSede(leggiSede()).nome;
   // Sede che prepara la merce chiesta dalle sedi estere: nella causale si scrive il paese di spedizione
   const PER_ESTERO = sedeLavoro === "CAL Roma per Estero";

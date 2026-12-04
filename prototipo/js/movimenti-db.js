@@ -429,6 +429,7 @@ function erroreLavoroInsieme(error) {
   let e = null;
   if (codice === "CONFLITTO") e = Object.assign(new Error(`Questa scheda è stata cambiata da ${a} (${b}) mentre la stavi modificando: per non cancellare il suo lavoro le tue modifiche non sono state salvate. Ricarica la pagina e rifalle.`), { code: "CONFLITTO", chi: a, quando: b });
   if (codice === "GIORNATA_ESISTE") e = Object.assign(new Error(`Un altro computer ha appena creato la giornata di questo giorno (#${a}).`), { code: "GIORNATA_ESISTE", idAltra: +a });
+  if (codice === "ORDINE_GIA_CARICATO") e = Object.assign(new Error(`Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${a}.`), { code: "ORDINE_GIA_CARICATO" });
   if (codice === "ORDINE_GIA_PREPARATO") e = Object.assign(new Error(`Nel frattempo un altro computer ha già mandato questi articoli dell'ordine: ${a}. Ricarica la pagina per vedere quanto resta da mandare.`), { code: "ORDINE_GIA_PREPARATO" });
   return e || error;
 }
@@ -501,7 +502,7 @@ async function scaricaOrdineClienteDb(db, ordine, righe) {
   }
   return salvaMovimentoVecchio(db, {
     tipo: "scarico_cliente", stato: "Definitivo", sede_id: ordine.sede_id, cliente_id: ordine.cliente_id,
-    data_movimento: new Date().toISOString().slice(0, 10), data_documento: ordine.data_bolla || ordine.data_movimento,
+    data_movimento: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), data_documento: ordine.data_bolla || ordine.data_movimento,
     numero_documento: ordine.numero_documento, data_bolla: ordine.data_bolla, causale: `Scarico dell'ordine da cliente #${ordine.id}`, spese: 0
   }, righe.map(r => ({ articolo_id: r.articoli.id, quantita: +r.quantita, prezzo: +r.prezzo, sconto: +r.sconto || 0, etichette: 0, ordine_riga_id: r.id })));
 }
@@ -536,7 +537,7 @@ async function montaggiPossibiliDb(db, sedeId, righeCarico, soloArticoloId) {
 const costoMontato = voce => Math.round(voce.componenti.reduce((s, c) => s + (+c.articolo.costo_netto || 0) * c.q, 0) * 100) / 100;
 // Salva il montaggio: +articoli montati (anno del montaggio), −pezzi. voci: [{ voce, n }]. Restituisce l'id del movimento.
 async function salvaMontaggioDb(db, sedeId, voci, caricoId, origine = "carico") {
-  const oggi = new Date().toISOString().slice(0, 10), anno = new Date().getFullYear();
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), anno = new Date().getFullYear();
   const righe = [];
   voci.filter(x => x.n > 0).forEach(({ voce, n }) => {
     righe.push({ articolo_id: voce.prodotto.id, quantita: n, prezzo: costoMontato(voce), sconto: 0, etichette: n, anno_acquisto: anno });

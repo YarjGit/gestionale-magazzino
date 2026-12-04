@@ -38,13 +38,13 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-vendite.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script src="js/excel.js"></script>
 <script>
   // ?canale=ecommerce → solo le giornate di vendite online (lista a parte); senza → solo le giornate del negozio
   const ECOM = new URLSearchParams(location.search).get("canale") === "ecommerce";
   const eEcom = r => /^E-?COMMERCE/i.test(r.causale || "");
-  const oggiIso = new Date().toISOString().slice(0, 10);
+  const oggiIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const elenco = avviaElenco({
     titolo: ECOM ? "Vendite e-commerce" : "Vendite Giornaliere",
     nota: ECOM ? "🛒 Una giornata per ogni giorno di vendite online: la merce esce dalla giacenza della sede in cui lavori. Durante il giorno si aprono le <b>vendite di oggi</b> e si aggiungono gli articoli man mano, con l'ora." : undefined,

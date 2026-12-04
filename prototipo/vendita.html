@@ -65,7 +65,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-vendite.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script type="module">
   // Scheda vendita giornaliera: lo scarico di magazzino del venduto di un giorno.
   // ?nuovo=1 giornata nuova già in modifica · ?db=12 giornata salvata nel database · ?id=20261021 esempio (non si salva).
@@ -75,7 +75,7 @@
   const qs = new URLSearchParams(location.search);
   const nuovo = qs.has("nuovo");
   const dbId = +qs.get("db");
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const sedeLavoro = trovaSede(leggiSede()).nome;
   // Giornata salvata: si legge dal database prima di disegnare
   const movDb = dbId ? await dbPronto.then(db => db && leggiMovimentoDb(db, dbId, ID_SEDI_DB[sedeLavoro]))

@@ -57,7 +57,7 @@
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-aumenti.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script type="module">
   // Aumento giacenza: merce che entra nella sede senza un fornitore (ritrovata all'inventario, arrivata da altri
   // centri o da sedi chiuse, donata). Si indicano i prezzi di acquisto e l'anno di acquisto (si stampa sulle etichette).
@@ -68,7 +68,7 @@
   const nuovo = qs.has("nuovo");
   const dbId = +qs.get("db");
   const esempioId = +qs.get("id");
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const sedeLavoro = trovaSede(leggiSede()).nome;
   const ELENCO = "aumento-giacenza.html";
 

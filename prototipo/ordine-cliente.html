@@ -81,7 +81,7 @@
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
 <script src="js/righe-movimento.js"></script>
-<script src="js/movimenti-db.js?v=20261203a"></script>
+<script src="js/movimenti-db.js?v=20261205a"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script type="module">
   // Ordine da cliente con stampa del DDT, come nel gestionale attuale ma con UN solo intestatario: il cliente.
@@ -92,7 +92,7 @@
   const qs = new URLSearchParams(location.search);
   const nuovo = qs.has("nuovo");
   const dbId = +qs.get("db");
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const sedeLavoro = trovaSede(leggiSede()).nome;
 
   const movDb = dbId ? await dbPronto.then(db => db && leggiMovimentoDb(db, dbId, ID_SEDI_DB[sedeLavoro]))
