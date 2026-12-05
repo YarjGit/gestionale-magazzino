@@ -11,7 +11,7 @@ import { AvvisiService } from '../../shared/avvisi.service';
 import { coloreTesto } from '../../shared/formato';
 import { FinestraMontaggio } from '../../shared/montaggio';
 import type { Sede } from '../models/database.types';
-import { ICONE, MENU, type SezioneMenu, type VoceMenu } from './menu';
+import { ICONE, MENU, SEDI_SENZA_VENDITE, type SezioneMenu, type VoceMenu } from './menu';
 
 /** Ossatura di tutte le pagine interne: menu laterale, barra in alto con la sede, menu utente, avvisi (prototipo/js/layout.js). */
 @Component({
@@ -29,7 +29,11 @@ export class Shell {
   private readonly modifiche = inject(ModificheService);
   private readonly registro = inject(RegistroService);
 
-  protected readonly menu = MENU;
+  /** il menu della sede di lavoro: le sedi senza vendite (Magazzino Centrale) non vedono "Vendite Giornaliere" */
+  protected readonly menu = computed(() => {
+    const senza = SEDI_SENZA_VENDITE.includes(this.sede.sedeId() ?? '');
+    return senza ? MENU.map(s => s.gruppi ? { ...s, gruppi: s.gruppi.map(g => ({ ...g, voci: g.voci.filter(v => !v.soloConVendite) })) } : s) : MENU;
+  });
   protected readonly icone: Record<string, SafeHtml> = Object.fromEntries(
     Object.entries(ICONE).map(([k, v]) => [k, this.sanitizer.bypassSecurityTrustHtml(v)])
   );

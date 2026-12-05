@@ -7,6 +7,8 @@ export interface VoceMenu {
   route?: string;
   inArrivo?: boolean;
   futuro?: string;
+  /** voce nascosta nelle sedi senza vendite (SEDI_SENZA_VENDITE) */
+  soloConVendite?: boolean;
 }
 export interface GruppoMenu { titolo?: string; voci: VoceMenu[] }
 export interface SezioneMenu { id: string; label: string; icona: string; route?: string; gruppi?: GruppoMenu[] }
@@ -19,6 +21,9 @@ export const ICONE: Record<string, string> = {
   configurazione: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   setup: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'
 };
+
+/** Sedi che non fanno vendite (né negozio né e-commerce): niente "Vendite Giornaliere" (deciso dall'utente il 05/12/2026). */
+export const SEDI_SENZA_VENDITE: readonly string[] = ['magazzino-centrale'];
 
 export const MENU: SezioneMenu[] = [
   { id: 'dashboard', label: 'Dashboard', icona: 'dashboard', route: '/dashboard' },
@@ -33,7 +38,7 @@ export const MENU: SezioneMenu[] = [
         { label: 'Altri Carichi', inArrivo: true }
       ] },
       { titolo: 'Uscite', voci: [
-        { label: 'Vendite Giornaliere', route: '/movimenti/vendite-giornaliere' },
+        { label: 'Vendite Giornaliere', route: '/movimenti/vendite-giornaliere', soloConVendite: true },
         { label: 'Scarichi a Clienti', route: '/movimenti/scarichi-clienti' },
         { label: 'Ordini da Clienti', route: '/movimenti/ordini-clienti' },
         { label: 'Resi Inviati a Fornitori', inArrivo: true },

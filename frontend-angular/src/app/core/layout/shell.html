@@ -6,7 +6,7 @@
     <button class="collapse-btn" title="Riduci menu" (click)="mini.set(!mini())">«</button>
   </div>
   <nav class="nav">
-    @for (s of menu; track s.id) {
+    @for (s of menu(); track s.id) {
       @if (!s.gruppi) {
         <div class="nav-item">
           <a class="nav-link" [class.active]="attiva(s.route)" [routerLink]="s.route" [title]="s.label">

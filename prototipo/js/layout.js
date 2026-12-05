@@ -133,8 +133,16 @@ function avviso(testo, errore) {
   const pagina = document.body.dataset.page;
   const contenuto = document.querySelector("main.content");
 
+  // Sede senza vendite (es. Magazzino Centrale): niente voce nel menu, e aprendo le pagine delle vendite si torna alla Dashboard
+  const senzaVendite = typeof SEDI_SENZA_VENDITE !== "undefined" && leggiSede() && SEDI_SENZA_VENDITE.includes(trovaSede(leggiSede()).nome);
+  if (senzaVendite && pagina === "vendite-giornaliere") {
+    try { sessionStorage.setItem("avvisoDopo", `${trovaSede(leggiSede()).nome} non fa vendite giornaliere (né negozio né e-commerce): si fanno dalle altre sedi`); } catch (e) {}
+    location.replace("dashboard.html");
+    return;
+  }
+  try { const dopo = sessionStorage.getItem("avvisoDopo"); if (dopo) { sessionStorage.removeItem("avvisoDopo"); setTimeout(() => avviso(dopo), 700); } } catch (e) {}
   // ---------- Menu laterale ----------
-  const voceHtml = v => v.page
+  const voceHtml = v => senzaVendite && v.page === "vendite-giornaliere" ? "" : v.page
     ? `<a href="${v.page}.html"${v.page === pagina ? ' class="active"' : ""}>${v.label}</a>`
     : v.futuro
       ? `<a href="#" class="futuro" data-motivo="${v.futuro}" title="${v.futuro}">${v.label}<span class="tag-futuro">in futuro</span></a>`

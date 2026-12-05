@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { authGuard, sedeGuard } from './core/guards/guards';
+import { authGuard, sedeGuard, venditeGuard } from './core/guards/guards';
 import { Shell } from './core/layout/shell';
 
 // Schermate migrate (MIGRAZIONE.md). Le pagine interne stanno dentro l'ossatura (Shell) e richiedono accesso e sede.
@@ -24,7 +24,7 @@ export const routes: Routes = [
       { path: 'giacenze', loadComponent: () => import('./features/giacenze/giacenze').then(m => m.Giacenze) },
       { path: 'movimenti/carichi-fornitori', loadComponent: () => import('./features/movimenti/elenchi').then(m => m.CarichiFornitori) },
       { path: 'movimenti/ordini-fornitori', loadComponent: () => import('./features/movimenti/elenchi').then(m => m.OrdiniFornitori) },
-      { path: 'movimenti/vendite-giornaliere', loadComponent: () => import('./features/movimenti/elenchi').then(m => m.VenditeGiornaliere) },
+      { path: 'movimenti/vendite-giornaliere', canActivate: [venditeGuard], loadComponent: () => import('./features/movimenti/elenchi').then(m => m.VenditeGiornaliere) },
       { path: 'movimenti/aumento-giacenza', loadComponent: () => import('./features/movimenti/elenchi').then(m => m.AumentoGiacenza) },
       { path: 'movimenti/diminuzione-giacenza', loadComponent: () => import('./features/movimenti/elenchi').then(m => m.DiminuzioneGiacenza) },
       { path: 'movimenti/scarichi-clienti', loadComponent: () => import('./features/movimenti/elenchi').then(m => m.ScarichiClienti) },
@@ -36,7 +36,7 @@ export const routes: Routes = [
       { path: 'inventario/cartellini-anni', loadComponent: () => import('./features/stampe/cartellini-anni').then(m => m.CartelliniAnni) },
       { path: 'carico/:id', loadComponent: () => import('./features/movimenti/carico').then(m => m.Carico) },
       { path: 'ordine/:id', loadComponent: () => import('./features/movimenti/ordine').then(m => m.Ordine) },
-      { path: 'vendita/:id', loadComponent: () => import('./features/movimenti/vendita').then(m => m.Vendita) },
+      { path: 'vendita/:id', canActivate: [venditeGuard], loadComponent: () => import('./features/movimenti/vendita').then(m => m.Vendita) },
       { path: 'trasferimento/:id', loadComponent: () => import('./features/movimenti/trasferimento').then(m => m.Trasferimento) },
       { path: 'trasferimenti/inevasi', loadComponent: () => import('./features/trasferimenti/inevasi').then(m => m.Inevasi) },
       { path: 'aumento/:id', data: { tipo: 'aumento' }, loadComponent: () => import('./features/movimenti/rettifica').then(m => m.Rettifica) },

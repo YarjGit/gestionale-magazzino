@@ -69,6 +69,9 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro. "Annulla" resta per chi vuole tenerlo nello storico. In Angular dal 29/11/2026 (database/41).
   Menu ⋮ delle righe in Ordini a Fornitori, Carichi da Fornitori, Trasferimenti a Filiali (29/11/2026): solo **Modifica** (scheda con `&modifica=1`),
   **Stampa movimento** (`&stampa=1`, stampa subito) e **Annulla movimento** (`annullaDaElenco` / `annullaMovimentoDb`: stessi controlli di Elimina, resta barrato).
+- **Il Magazzino Centrale non fa vendite** (né negozio né e-commerce, deciso dall'utente il 05/12/2026): `SEDI_SENZA_VENDITE` in `js/sedi.js`
+  (Angular: `core/layout/menu.ts`, `venditeGuard`): niente "Vendite Giornaliere" nel menu, le pagine delle vendite tornano alla Dashboard con un avviso.
+  La giornata e-commerce di prova del 24/11/2026 resta nello storico.
 - **Cambio sede con una pagina aperta**: la pagina si ricarica con la sede nuova (prima un movimento aperto restava sulla sede vecchia); se si sta modificando, chiede conferma.
 - **Ordini → carichi**: in Carichi da Fornitori il riquadro "Ordini a fornitori da caricare" (ordini aperti, esclusi quelli a una sede) apre `carico.html?nuovo=1&ordine=N`:
   fornitore e ordine già collegati, Spedita = quanto manca, poi − / +, sconto per riga e ✕. "Nuovo carico" resta per i carichi senza ordine.

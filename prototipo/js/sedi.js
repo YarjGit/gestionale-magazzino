@@ -28,6 +28,8 @@ const SEDI = [
 const SEDI_ATTIVE = SEDI.map(s => s.nome);
 // Sedi all'estero: i loro movimenti sono senza IVA (0%). Da completare con l'utente.
 const SEDI_ESTERE = [];
+// Sedi che non fanno vendite (né negozio né e-commerce): niente "Vendite Giornaliere" nel menu (deciso dall'utente il 05/12/2026)
+const SEDI_SENZA_VENDITE = ["Magazzino Centrale"];
 SEDI.forEach(s => { s.attiva = SEDI_ATTIVE.includes(s.nome); s.estera = SEDI_ESTERE.includes(s.nome); });
 
 // Testo bianco o scuro in base a quanto è chiaro lo sfondo
