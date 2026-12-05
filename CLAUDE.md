@@ -156,6 +156,10 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   Tasti "📊 Excel giacenza attuale" (prima di contare) e "📊 Excel inventario" (contati sull'anno dell'inventario + non sparati lasciati):
   colonne Codice art., Descrizione, Quantità, Costo, Totale, Anno, una riga per anno di acquisto (`lottiSedeDb` in `movimenti-db.js`;
   in Angular `giacenza_per_anno` nel 34). Tasto "📖 Come si fa l'inventario" con le regole; regola dell'anno ancora da definire.
+  **Totale dell'inventario e Excel (05/12/2026, prototipo; da fare: Angular)**: nell'elenco "Valore contato" = pezzi contati × costo (prima la somma delle righe
+  −giacenza e +contati: con contati uguali alla giacenza dava 0,00; in Angular è `tot_art`/`totale` di `_movimenti_filtrati`, serve un file SQL).
+  I due Excel (giacenza attuale e inventario): colonne Codice art., Descrizione, **Fornitore**, Quantità, Costo, Totale, Anno; Costo e Totale sempre con due
+  decimali; frecce di filtro sulle intestazioni; in fondo **TOTALE** (formula SUBTOTAL: segue i filtri) e **TOTALE GENERALE** (SUM). `tabellaExcel(nome, foglio, righe, {formati, filtro, totali})` in `js/excel.js`.
 - Scheda articolo `articolo.html?cod=…` con calcolo del prezzo: (costo netto + spese) × (1 + ricarico) + IVA + arrotondamento.
   Schede Giacenza / Giacenza altre sedi / Movimenti calcolate dai movimenti veri (`caricaGiacenzaVera`): lotti per anno di acquisto,
   le uscite tolgono dal lotto più vecchio; In arrivo (ordini definitivi non caricati + inevasi), Prenotati (ordini clienti), Disponibile previsto.

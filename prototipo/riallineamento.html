@@ -79,13 +79,13 @@
 <main class="content" id="contenuto"></main>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261205"></script>
+<script src="js/layout.js?v=20261205b"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261205a"></script>
+<script src="js/movimenti-db.js?v=20261205b"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
   // ?nuovo=1 nuovo · ?db=12 inventario salvato (in corso = Provvisorio, si continua a contare; confermato = Definitivo, solo da guardare).
@@ -582,12 +582,25 @@
   };
 
   // ---------- Excel ----------
-  // Colonne chieste dall'utente: Codice art., Descrizione, Quantità, Costo, Totale, Anno (anno di acquisto).
+  // Colonne: Codice art., Descrizione, Fornitore, Quantità, Costo, Totale, Anno (anno di acquisto).
   // Un articolo con pezzi di anni diversi ha una riga per anno. Costo = costo d'acquisto attuale dell'articolo.
+  // Costo e Totale sempre con due decimali (800,00); frecce di filtro sulle intestazioni (per fornitore, articolo…);
+  // in fondo TOTALE (cambia con i filtri applicati) e TOTALE GENERALE (tutte le righe).
   const nomeFile = parte => `${sedeLavoro.replace(/\s+/g, "_")}_${parte}`;
-  const INTESTAZIONE_EXCEL = ["Codice art.", "Descrizione", "Quantità", "Costo", "Totale", "Anno"];
-  const rigaExcel = (a, q, anno) => [a.codice, a.descr, q, a.costo || 0, Math.round(q * (a.costo || 0) * 100) / 100, anno];
-  const perCodice = (x, y) => x[0].localeCompare(y[0]) || x[5] - y[5];
+  const INTESTAZIONE_EXCEL = ["Codice art.", "Descrizione", "Fornitore", "Quantità", "Costo", "Totale", "Anno"];
+  let nomiForn = null;   // id fornitore → ragione sociale, letti una volta sola
+  const fornitori = async () => {
+    if (!nomiForn) {
+      const { data, error } = await db.from("fornitori").select("id, ragione_sociale");
+      if (error) throw error;
+      nomiForn = new Map((data || []).map(f => [f.id, f.ragione_sociale]));
+    }
+    return nomiForn;
+  };
+  const rigaExcel = (a, q, anno) => [a.codice, a.descr, (nomiForn && nomiForn.get(a.forn)) || "", q, a.costo || 0, Math.round(q * (a.costo || 0) * 100) / 100, anno];
+  const perCodice = (x, y) => x[0].localeCompare(y[0]) || x[6] - y[6];
+  const salvaExcel = (nome, foglio, righe) => esportaExcel(nome, foglio, [INTESTAZIONE_EXCEL].concat(righe.sort(perCodice)),
+    { formati: [, , , righe.every(r => Number.isInteger(r[3])) ? "intero" : "euro", "euro", "euro", "intero"], filtro: true, totali: [3, 5] });
   // Lotti per anno letti una volta sola (servono a tutti e due gli Excel)
   let lottiPronti = null;
   const lotti = () => lottiPronti || (lottiPronti = lottiSedeDb(db, sedeId));
@@ -597,6 +610,7 @@
   $("btnExcelGiac").onclick = async () => {
     avviso("Preparo l'Excel della giacenza…");
     try {
+      await fornitori();
       const L = await lotti(), righe = [];
       ARTICOLI.filter(a => a.giac).forEach(a => {
         const anni = [...(L.get(a.id) || new Map())].filter(([, q]) => Math.abs(q) > 0.0001);
@@ -604,7 +618,7 @@
         else righe.push(rigaExcel(a, a.giac, ""));
       });
       if (!righe.length) { avviso("In questa sede non ci sono articoli con giacenza"); return; }
-      esportaExcel(nomeFile(`Giacenza_${oggi}`), "Giacenza", [INTESTAZIONE_EXCEL].concat(righe.sort(perCodice)));
+      salvaExcel(nomeFile(`Giacenza_${oggi}`), "Giacenza", righe);
     } catch (err) { avviso("Errore nel preparare l'Excel: " + err.message, true); }
   };
 
@@ -616,6 +630,7 @@
     if (!contati.length && !lasciati.length) { avviso("Non ci sono ancora articoli contati"); return; }
     avviso("Preparo l'Excel dell'inventario…");
     try {
+      await fornitori();
       const righe = contati.map(c => rigaExcel(c.articolo, c.contati, c.anno));
       if (lasciati.length) {
         const L = await lotti();
@@ -625,7 +640,7 @@
           else righe.push(rigaExcel(a, a.giac, ""));
         });
       }
-      esportaExcel(nomeFile(`Inventario_${mov ? "#" + mov.id : "nuovo"}`), "Inventario", [INTESTAZIONE_EXCEL].concat(righe.sort(perCodice)));
+      salvaExcel(nomeFile(`Inventario_${mov ? "#" + mov.id : "nuovo"}`), "Inventario", righe);
     } catch (err) { avviso("Errore nel preparare l'Excel: " + err.message, true); }
   };
 

@@ -19,7 +19,7 @@ async function nomeSedeDb(db, id) {
 // Per i trasferimenti la controparte è la sede di arrivo, per gli altri il fornitore.
 async function elencoMovimentiDb(db, tipo, sedeId, pagina, { inArrivo = false } = {}) {
   const leggi = campi => db.from("movimenti")
-    .select("id, stato, protocollo, numero_documento, data_movimento, data_documento, data_bolla, causale, spese, sede_id, sede_altra_id, fornitori(ragione_sociale), clienti(nome), movimenti_righe(quantita, totale)" + campi)
+    .select("id, stato, protocollo, numero_documento, data_movimento, data_documento, data_bolla, causale, spese, sede_id, sede_altra_id, fornitori(ragione_sociale), clienti(nome), movimenti_righe(quantita, totale" + (tipo === "riallineamento" ? ", quantita_contata, prezzo, azione" : "") + ")" + campi)
     .eq("tipo", tipo).eq(inArrivo ? "sede_altra_id" : "sede_id", sedeId)
     .order("data_movimento", { ascending: false }).order("id", { ascending: false });
   let { data, error } = await leggi(", ricevuto_il");
@@ -28,7 +28,9 @@ async function elencoMovimentiDb(db, tipo, sedeId, pagina, { inArrivo = false } 
   if (error) throw error;
   const righe = [];
   for (const m of data) {
-    const totArt = Math.round(m.movimenti_righe.reduce((s, r) => s + +r.totale, 0) * 100) / 100;
+    // Inventario: il valore dei pezzi CONTATI (pezzi contati × costo). La somma delle righe (−giacenza e +contati) darebbe la sola differenza di valore,
+    // e con i pezzi contati uguali a quelli in giacenza è zero.
+    const totArt = Math.round(m.movimenti_righe.reduce((s, r) => s + (tipo === "riallineamento" ? (r.azione == null ? (+r.quantita_contata || 0) * +r.prezzo : 0) : +r.totale), 0) * 100) / 100;
     const cpNome = inArrivo ? await nomeSedeDb(db, m.sede_id)
       : m.sede_altra_id ? await nomeSedeDb(db, m.sede_altra_id) : m.clienti ? m.clienti.nome : m.fornitori ? m.fornitori.ragione_sociale : "";
     righe.push({
