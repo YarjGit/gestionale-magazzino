@@ -8,6 +8,7 @@
     "verifica": "node verifica-guidata.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "embedded-postgres": "^17.12.0-beta.19",
     "pg": "^8.23.1",
     "vitest": "^4.1.12"

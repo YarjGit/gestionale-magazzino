@@ -26,3 +26,7 @@ backup-gestionale-*.sql
 
 # Script con nomi di fornitori reali (solo PC di lavoro)
 strumenti/importa-articoli-mc.ps1
+
+# Risultati delle prove Playwright (schermate e tracce delle prove fallite)
+tests/test-results/
+tests/playwright-report/

@@ -521,6 +521,9 @@
     // sconto: "10", "10%", "12,5" o "12.5" vanno tutti bene
     art[k] = k === "sconto" || k === "ricarico" ? cent(+$(k).value.replace("%", "").replace(",", ".").trim() || 0) : cent(num($(k).value));
     if (k === "sconto") art.sconto = Math.min(100, Math.max(0, art.sconto));
+    // valori assurdi (collaudo 06/12/2026): ricarico sotto −100% dava un prezzo negativo; costo negativo o "infinito" non hanno senso
+    if (k === "ricarico") art.ricarico = Number.isFinite(art.ricarico) ? Math.max(-100, art.ricarico) : 100;
+    if (k === "costoLordo") art.costoLordo = Number.isFinite(art.costoLordo) ? Math.max(0, art.costoLordo) : 0;
     $(k).value = mostra(k, art[k]);
     // Costo, sconto o ricarico cambiati: il ricarico resta quello (di solito 100) e il prezzo si ricalcola, ai 10 centesimi
     // (deciso con l'utente: si ristampano le etichette). Il ricarico cambia solo se lo si scrive a mano.
@@ -661,9 +664,19 @@
           dati.barcode = await generaBarcode();
           ({ error } = await db.from("articoli").insert(dati));
         }
+      } else if (nuovo) {
+        ({ error } = await db.from("articoli").insert(dati));
       } else {
-        const q = nuovo ? db.from("articoli").insert(dati) : db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id);
-        ({ error } = await q);
+        // Modifica: salva_articolo controlla che nessun altro abbia salvato la scheda nel frattempo (collaudo 06/12/2026:
+        // prima vinceva chi salvava per ultimo e il lavoro del collega spariva senza avviso). Codice e barcode non li cambia.
+        ({ error } = await db.rpc("salva_articolo", { p_id: art.id, p_dati: dati, p_versione: art.versione || null }));
+        if (error && (error.code === "PGRST202" || /salva_articolo/.test(error.message || ""))) {
+          ({ error } = await db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id));
+        } else if (!error && dati.barcode && !art.barcode) {
+          // articolo vecchio senza barcode: quello appena creato si scrive a parte (salva_articolo non tocca il barcode)
+          ({ error } = await db.from("articoli").update({ barcode: dati.barcode }).eq("id", art.id).is("barcode", null));
+        }
+        if (error) throw erroreLavoroInsieme(error);
       }
       if (error) throw error;
       avviso(`Articolo ${dati.codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
@@ -878,6 +891,7 @@
     nuovoArt.imballaggio = +a.spese_imballaggio || 0;
     nuovoArt.accessorie = +a.spese_accessorie || 0;
     if (a.ricarico != null) nuovoArt.ricarico = +a.ricarico;
+    nuovoArt.versione = a.modificato_il;   // per accorgersi se un collega salva la stessa scheda nel frattempo
     Object.assign(art, nuovoArt);
     art.arrotondamento = cent(+a.prezzo_vendita_ivato - calcola(art).conIva);
     avvia();

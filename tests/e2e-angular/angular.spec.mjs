@@ -1,0 +1,87 @@
+// Versione Angular sulle pagine vere (Supabase locale): sicurezza, ricerche, "Esamina una consegna", modifiche contemporanee.
+import { test, expect } from '@playwright/test';
+import { entra, dbLocale, preparaConsegne, ripristina } from '../e2e/aiuto.mjs';
+
+test.beforeAll(async () => { await ripristina(); await preparaConsegne(); });
+
+test('Angular in sviluppo usa SOLO il Supabase locale', async ({ page }) => {
+  const indirizzi = [];
+  page.on('request', (r) => indirizzi.push(r.url()));
+  await entra(page, 'oper.smm@prova.test', 'cal-smm-roma');
+  await page.goto('/dashboard');
+  await expect(page.locator('body')).toContainText('Ordini in arrivo');
+  await page.waitForLoadState('networkidle');
+  const db = indirizzi.filter((u) => /\/rest\/v1\/|\/auth\/v1\//.test(u));
+  expect(db.length).toBeGreaterThan(0);
+  for (const u of db) expect(u.startsWith('http://127.0.0.1:54321/')).toBe(true);
+});
+
+test('utente bloccato: va alla pagina "non autorizzato"', async ({ page }) => {
+  await entra(page, 'bloccato@prova.test', 'cal-smm-roma');
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/non-autorizzato/);
+});
+
+test.describe('Esamina una consegna arrivata (Angular)', () => {
+  test.beforeEach(async ({ page }) => {
+    await entra(page, 'resp.mc@prova.test', 'magazzino-centrale');
+    await page.goto('/dashboard');
+    await expect(page.locator('h2', { hasText: 'Esamina una consegna arrivata' }).locator('.count')).toHaveText('1');
+  });
+  const campo = (page) => page.locator('input[placeholder*="Scrivi il fornitore"]');
+  for (const [scritto, atteso] of [['  bol-777 ', 'Editrice'], ['EDITRICE q11/03', 'Editrice'], ['x/42', 'Ceramiche']]) {
+    test(`"${scritto}" → ${atteso}`, async ({ page }) => {
+      await campo(page).fill(scritto);
+      await expect(page.locator('.riga-consegna')).toHaveCount(1);
+      await expect(page.locator('.riga-consegna')).toContainText(atteso);
+    });
+  }
+  test('"%" e "_" non sono jolly', async ({ page }) => {
+    for (const s of ['%', '_']) { await campo(page).fill(s); await expect(page.locator('body')).toContainText('Nessuna consegna trovata'); }
+  });
+  test('dettaglio: Firenze aspetta 2, SMM 3; niente icona annullata né Q1103', async ({ page }) => {
+    await campo(page).fill('bol-777');
+    await page.locator('.riga-consegna').click();
+    const corpo = page.locator('body');
+    await expect(corpo).toContainText('CAL Firenze');
+    await expect(corpo).toContainText('CAL SMM Roma');
+    const righe = page.locator('.blocco-filiale tbody tr', { hasText: 'Q11/03' });
+    await expect(righe).toHaveCount(2);
+    await expect(righe.nth(0).locator('td').last()).toHaveText('2');
+    await expect(righe.nth(1).locator('td').last()).toHaveText('3');
+    for (const b of await page.locator('.blocco-filiale').all()) { await expect(b).not.toContainText('ICO/001'); await expect(b).not.toContainText('Q1103'); }
+  });
+});
+
+test.describe('Ricerca articoli (Angular, nel database)', () => {
+  for (const [scritto, si, no] of [['q11/03', 'Q11/03', 'Q1103'], ['  ALABASTRO ', 'CER/001', 'CER/002'], ['%', 'LIB%50', 'CER/001'], ['_', 'A.B-C_1', 'CER/001'], ['2009900000019', 'CER/001', 'CER/002']]) {
+    test(`"${scritto}" → ${si}`, async ({ page }) => {
+      await entra(page, 'oper.smm@prova.test', 'cal-smm-roma');
+      await page.goto('/articoli');
+      await expect(page.locator('tbody')).toContainText('CER/001');
+      await page.locator('input[placeholder="Anche solo una parte…"]').fill(scritto);
+      await expect(page.locator('tbody')).toContainText(si);
+      await expect(page.locator('tbody tr', { hasText: new RegExp(`(^|\s)${no.replace(/[.*+?^${}()|[\]\/%]/g, '\$&')}(\s|$)`) })).toHaveCount(0);
+    });
+  }
+});
+
+test('stesso articolo modificato da due persone insieme (Angular): la seconda riceve l\'avviso', async ({ browser }) => {
+  const db = await dbLocale();
+  const pc = [];
+  for (const [email, sede] of [['oper.smm@prova.test', 'cal-smm-roma'], ['oper.fi@prova.test', 'cal-firenze']]) {
+    const ctx = await browser.newContext(); const page = await entra(await ctx.newPage(), email, sede);
+    await page.goto('/articoli/' + encodeURIComponent('CRO/001'));
+    await page.locator('button', { hasText: 'Modifica' }).click();
+    pc.push({ ctx, page });
+  }
+  const descr = (p) => p.locator('.det-descr input');
+  await descr(pc[0].page).fill('Croce pettorale – da SMM');
+  await descr(pc[1].page).fill('Croce pettorale – da Firenze');
+  await pc[0].page.locator('button', { hasText: '💾' }).click();
+  await expect.poll(async () => (await db.query(`select descrizione from articoli where codice = 'CRO/001'`)).rows[0].descrizione).toBe('Croce pettorale – da SMM');
+  await pc[1].page.locator('button', { hasText: '💾' }).click();
+  await expect(pc[1].page.locator('body')).toContainText(/cambiat|un altro computer|CONFLITTO/i);
+  expect((await db.query(`select descrizione from articoli where codice = 'CRO/001'`)).rows[0].descrizione).toBe('Croce pettorale – da SMM');
+  await Promise.all(pc.map((x) => x.ctx.close())); await db.end();
+});

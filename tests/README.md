@@ -9,6 +9,16 @@ articoli, barcode, prezzi, lavoro da più computer insieme.
   A fine prova tutto viene buttato.
 - Nessuna chiave, nessuna password, nessun indirizzo del database vero in questa cartella.
 
+## REGOLA ZERO (06/12/2026)
+- Il database vero (progetto Supabase `azjrpkxejrhmrhlpfmhx`) non si usa MAI per le prove. `support/sicurezza.js` ferma ogni script
+  se l'indirizzo non è del PC (127.0.0.1 / localhost) o contiene quel codice; nel browser delle prove ogni richiesta verso di esso fa fallire la prova.
+- Due database di prova, a scelta:
+  - **PostgreSQL temporaneo** (default, `npm test`): si crea e si butta a ogni giro, non serve Docker.
+  - **Supabase locale su Docker** (`http://127.0.0.1:54321`, Postgres `127.0.0.1:54322`, lo avvia l'utente): stesso schema del vero
+    (confrontato colonna per colonna e funzione per funzione il 06/12/2026), con login, permessi (RLS) e API come online. Serve per Playwright.
+    `node support/prepara-locale.mjs` lo svuota e ricarica schema + dati finti (`../supabase/seed.sql`: utenti `@prova.test`, password `Prova-2026!`).
+    In `support/sicurezza.js` c'è solo la chiave pubblica del Supabase locale; la chiave secret non si scrive mai nei file.
+
 ## Come si lanciano
 Serve Node.js. Una volta sola: `npm install` in questa cartella. Poi:
 
@@ -16,12 +26,24 @@ Serve Node.js. Una volta sola: `npm install` in questa cartella. Poi:
 npm test
 ```
 
+- Le stesse prove sul Supabase locale (alla fine rimette i dati finti): `$env:DB='locale'; npm test`
+- Pagine vere del prototipo nel browser (Playwright; il prototipo è servito su http://localhost:8090, che usa il Supabase locale): `npx playwright test`
+- Pagine vere della versione Angular (avvia da solo `ng serve` sulla 4200): `npx playwright test -c playwright.angular.config.mjs`
 - Una prova sola: `npx vitest run prove/inventario.test.js`
 - Prova casuale più lunga (26 sequenze invece di 6): `$env:SEMI_EXTRA=20; npx vitest run prove/invarianti.test.js`
 - Altri semi: `$env:SEME_BASE=5000`.
 - Com'era prima delle correzioni del file 43 (per vedere che le prove trovano i difetti): `$env:SENZA_CORREZIONI=1; npm test` (toglie il 43 e il 44)
 
 ## Cosa c'è
+- `prove/collaudo-completo.test.js` – collaudo del 06/12/2026: calcolo VERO del prezzo della scheda articolo (sconti 0 / 100 / 33,33 / negativi / oltre 100,
+  ricarichi e costi assurdi, migliaia di combinazioni: mai NaN, infiniti o negativi, sempre ai 10 centesimi), storico che non cambia cambiando
+  prezzi e fornitori, inevasi annullati (arrivati + annullati mai oltre l'ordinato), eliminazioni senza righe orfane e con "Movimento eliminato"
+  nel registro, trasferimenti a catena MC → Firenze → SMM → MC (somma sedi + in viaggio sempre uguale), montaggio (componenti esatti, blocco se
+  manca 1 pezzo, eliminazione speculare), vendite negozio + e-commerce nello stesso giorno con IVA, inventario con rettifiche + e −, ora italiana.
+- `e2e/` – Playwright sul prototipo: accesso e permessi (bloccato, non autorizzato, senza accesso), ricerche (articoli, carichi, fornitori:
+  maiuscole, spazi, %, _, apostrofi, codici quasi uguali, barcode, disattivati), "Esamina una consegna arrivata", più operatori insieme in
+  browser separati (ultimo pezzo, stesso articolo, stesso trasferimento dagli inevasi, utente bloccato che prova a scrivere dalla console).
+- `e2e-angular/` – le stesse cose principali sulla versione Angular.
 - `prove/articoli.test.js` – anagrafica, codici doppi, barcode, prezzi ai 10 centesimi, ricerca.
 - `prove/movimenti.test.js` – carico, vendita, quantità non valide, modifica/annulla/elimina, lotti per anno, utenti non autorizzati, numeri di bolla.
 - `prove/trasferimenti.test.js` – invio e ricezione, articoli non arrivati, ordini alle sedi e inevasi, carichi da ordini.

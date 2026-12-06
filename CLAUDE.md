@@ -7,6 +7,20 @@ di `js/dati-articoli.js`, `cal_attiva` dei magazzini) **e ogni sede vede tutti i
 del fornitore resta per "Usato da"). Con Supabase restano 3 sedi attive e i fornitori per sede.
 L'utente parla italiano e non è un programmatore: rispondere in italiano, semplice, senza gergo.
 
+## REGOLA ZERO – database vero intoccabile nelle prove (decisa dall'utente il 06/12/2026, vincolo permanente)
+- Il database vero è il progetto Supabase **`azjrpkxejrhmrhlpfmhx`** (`azjrpkxejrhmrhlpfmhx.supabase.co`).
+  **Vietato** eseguire contro di esso test, seed, scritture, modifiche o cancellazioni, in qualsiasi forma.
+- **Sola lettura consentita** (MCP `.mcp.json`, `read_only=true`) solo per allineare schema e tipi: esportare/confrontare lo schema
+  (tabelle, vincoli, funzioni, trigger, policy) e rigenerare i tipi Angular; anche per controlli in sola lettura chiesti dall'utente.
+- Prove, Playwright, seed e sviluppo: **solo il Supabase locale su Docker** (`http://127.0.0.1:54321`, Postgres `127.0.0.1:54322`,
+  progetto Docker "gestionale-magazzino", lo avvia l'utente) oppure il PostgreSQL temporaneo di `tests/`.
+  `environment.development.ts` punta al locale; il prototipo usa il locale solo se aperto da `http://localhost:8090`.
+  `environment.ts`, `_headers` e il prototipo online/8080 restano sul database vero (produzione).
+- Se in un file di test, in una configurazione di sviluppo o in una variabile d'ambiente delle prove compare `azjrpkxejrhmrhlpfmhx`:
+  **fermarsi subito e avvisare l'utente** prima di eseguire qualsiasi comando. Gli script di prova lo controllano da soli
+  (`tests/support/sicurezza.js`, `soloLocale()`): accettano solo indirizzi 127.0.0.1 / localhost.
+- Mai la chiave secret/service_role nel codice del sito: quella del Supabase locale solo negli script di prova.
+
 ## Cosa fa e cosa no
 - Serve solo a tenere sotto controllo il magazzino: carichi, ordini, trasferimenti tra filiali, vendite giornaliere come scarico, giacenze, etichette.
 - Fatturazione elettronica (SDI) e scontrini/corrispettivi restano al commercialista: niente XML, niente registratore telematico. I documenti sono proforma/PDF interni su carta intestata.
@@ -248,7 +262,7 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
 - Database per la nuova versione: `33-funzioni-sicure.sql` e `34-funzioni-angular.sql` (eseguiti il 26/11/2026; il 34 si riesegue
   quando cambia), `38-inventario-per-anno.sql` (eseguito il 27/11/2026, dopo il 33), `35-indici-e-controlli.sql` (eseguito il 26/11/2026), `36-permessi-per-sede.sql` (dopo aver spuntato la sede di ogni
   persona in Utenti Sito), `37-solo-funzioni.sql` (**solo** quando il prototipo non si usa più).
-- Provarla: `Avvia versione Angular.bat` (serve Node.js); dati inventati con `http://localhost:4200/?anteprima=1`, veri con `?anteprima=0`.
+- Provarla: `Avvia versione Angular.bat` (serve Node.js); dati inventati con `http://localhost:4200/?anteprima=1`; con `?anteprima=0` dal 06/12/2026 usa il **Supabase locale** su Docker (REGOLA ZERO: in sviluppo mai il database vero; utenti `@prova.test` di `supabase/seed.sql`).
 - Pubblicazione **preparata ma non attiva** (Cloudflare Pages o GitHub Pages: `frontend-angular/README.md`): la decide l'utente.
 - E-commerce (Joomla 3 + VirtueMart): solo il piano in `frontend-angular/ECOMMERCE.md`, da non realizzare finché l'utente non lo chiede.
 - **Portati in Angular il 26/11/2026** (34 rieseguito, "dà 24"; funzioni nuove: ordini_alle_sedi_in_attesa, annulla_ordine,
@@ -314,6 +328,14 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   quantità negative, trasferimento già ricevuto modificabile, movimento annullato riaperto, trasferimento senza sede di arrivo, codici articolo doppi per maiuscole,
   valori negativi negli articoli, ricerca con % e _, motivo obbligatorio per cancellare un inevaso, ordini con merce collegata non modificabili, montaggio che rispetta la composizione, articolo non composto da sé stesso. Se si riesegue il 28/34 o si cambia `salva_movimento`, rieseguire il 43.
 - Gli script di `database/` da soli non ricostruiscono il database vero (`movimenti_righe.quantita` è numeric(12,2) sul vero, integer nel 01): vedi `tests/support/schema-come-in-produzione.sql`.
+- **Collaudo del 06/12/2026 sul Supabase locale** (REGOLA ZERO): `tests/support/prepara-locale.mjs` carica sul locale lo schema (identico al vero:
+  confrontati colonne, vincoli, indici, policy, trigger e il testo di ogni funzione) e i dati finti `supabase/seed.sql`. 299 prove passano sia sul
+  PostgreSQL temporaneo sia sul locale (`$env:DB='locale'; npm test`), più Playwright: 41 sul prototipo (`npx playwright test`, pagine da localhost:8090)
+  e 13 su Angular (`npx playwright test -c playwright.angular.config.mjs`). Difetti trovati e corretti: **database in ora di Londra** (tra mezzanotte
+  e l'una le funzioni pensavano fosse ieri: `database/45-ora-italiana.sql`, **da eseguire dall'utente**); scheda articolo del prototipo che con due
+  persone sullo stesso articolo perdeva il lavoro del primo (ora `salva_articolo` con la versione, avviso "cambiata da un altro computer"); ricarico
+  sotto −100% o valori "infiniti" che davano prezzi negativi (prototipo e Angular); colonna `articoli.fornitore_dedotto` mancante negli script
+  (aggiunta in `tests/support/schema-come-in-produzione.sql`). Ogni nuova regola: aggiungere la prova anche in `e2e/` se riguarda una pagina.
 
 ## Ambito operativo e risparmio token
 - Il codice attivo principale del progetto è `prototipo/`. Per modifiche o analisi generiche sul gestionale, lavorare esclusivamente dentro `prototipo/`.

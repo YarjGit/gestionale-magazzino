@@ -256,8 +256,10 @@ export class SchedaArticolo implements OnDestroy {
   protected cambiaPrezzo(k: 'costoLordo' | 'sconto' | 'ricarico', e: Event): void {
     const el = e.target as HTMLInputElement;
     let v = k === 'costoLordo' ? cent(leggiNumero(el.value)) : cent(Number(el.value.replace('%', '').replace(',', '.').trim()) || 0);
-    if (k === 'sconto') v = Math.min(100, Math.max(0, v));
-    if (k === 'costoLordo') v = Math.max(0, v);
+    if (k === 'sconto') v = Math.min(100, Math.max(0, Number.isFinite(v) ? v : 100));
+    // collaudo 06/12/2026: ricarico sotto −100% dava un prezzo negativo; valori "infiniti" (es. 1e400) non hanno senso
+    if (k === 'ricarico') v = Number.isFinite(v) ? Math.max(-100, v) : 100;
+    if (k === 'costoLordo') v = Number.isFinite(v) ? Math.max(0, v) : 0;
     this.modulo.update(m => ({ ...m, [k]: v }));
     this.arrotondaDieci();
     el.value = k === 'costoLordo' ? numero(v) : this.percento(v);
