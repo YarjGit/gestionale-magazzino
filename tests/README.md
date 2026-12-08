@@ -47,7 +47,12 @@ npm test
 - `prove/articoli.test.js` – anagrafica, codici doppi, barcode, prezzi ai 10 centesimi, ricerca.
 - `prove/movimenti.test.js` – carico, vendita, quantità non valide, modifica/annulla/elimina, lotti per anno, utenti non autorizzati, numeri di bolla.
 - `prove/trasferimenti.test.js` – invio e ricezione, articoli non arrivati, ordini alle sedi e inevasi, carichi da ordini.
-- `prove/inventario.test.js` – inventari (tutto il magazzino, una parte, per anno, eliminati, permessi) e inventari casuali.
+- `prove/inventario.test.js` – inventari (tutto il magazzino, una parte, per anno, eliminati, permessi) e inventari casuali;
+  dal 08/12/2026 (database 46) blocco di carichi, scarichi e trasferimenti durante il conteggio, conferma anno per anno, annullo vietato con movimenti dopo.
+- `prove/scenario-inventario.test.js` – scenario grande: Magazzino Centrale (tutto il magazzino) e CAL SMM con anni misti, correzioni, vendite;
+  rapporto in `rapporto-inventario.json`.
+- `prove/continuita-post-inventario.test.js` – dopo la chiusura dell'inventario: carichi, aumenti, trasferimenti (anche con mancanti e in viaggio),
+  vendite negozio ed e-commerce, scarichi, diminuzioni, annulli, confrontati con un modello indipendente dei lotti; rapporto in `rapporto-continuita.json`.
 - `prove/concorrenza.test.js` – più computer insieme (ultimo pezzo, giornata doppia, bolle, versioni, ricezioni).
 - `prove/invarianti.test.js` – migliaia di operazioni a caso: la giacenza non è mai negativa, è sempre la somma dei movimenti e dei lotti.
 - `prove/storico-e-report.test.js` – storico, elenchi, totali, Dashboard, ordini da cliente, montaggio.
