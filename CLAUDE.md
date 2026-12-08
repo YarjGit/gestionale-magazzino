@@ -336,6 +336,15 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   persone sullo stesso articolo perdeva il lavoro del primo (ora `salva_articolo` con la versione, avviso "cambiata da un altro computer"); ricarico
   sotto −100% o valori "infiniti" che davano prezzi negativi (prototipo e Angular); colonna `articoli.fornitore_dedotto` mancante negli script
   (aggiunta in `tests/support/schema-come-in-produzione.sql`). Ogni nuova regola: aggiungere la prova anche in `e2e/` se riguarda una pagina.
+- **Correzioni dell'inventario (08/12/2026, ramo `test/correzioni-inventario`, trovate con `tests/prove/scenario-inventario.test.js`)**:
+  `database/46-correzioni-inventario.sql` (**da eseguire dall'utente dopo il 45**; se si riesegue il 38 o il 41, rieseguire il 46):
+  durante un inventario in corso il database blocca nella sede tutto ciò che cambia la giacenza (carichi, aumenti, diminuzioni, montaggi,
+  scarichi, trasferimenti in partenza, ricezioni; le bozze no), anche scrivendo direttamente nelle tabelle (trigger su movimenti e
+  movimenti_righe); la conferma toglie la giacenza anno per anno (righe con `quantita_contata` null, anche positive per gli anni
+  negativi: le pagine leggono i contati solo dalle righe con `quantita_contata`); un inventario confermato non si annulla né si elimina
+  se dopo ci sono movimenti dei suoi articoli in quella sede. Pagina inventario (prototipo e Angular): contato a 0 la riga resta (va a zero).
+  `database/47-totale-elenco-inventari.sql` (dopo il 46; **se si riesegue il 34, rieseguire il 47**): valore dell'inventario nell'elenco
+  Angular = pezzi contati × costo. Prove: `pulisciSede` in `tests/support/helpers.js` cancella i movimenti nell'ordine che il 46 permette.
 
 ## Ambito operativo e risparmio token
 - Il codice attivo principale del progetto è `prototipo/`. Per modifiche o analisi generiche sul gestionale, lavorare esclusivamente dentro `prototipo/`.

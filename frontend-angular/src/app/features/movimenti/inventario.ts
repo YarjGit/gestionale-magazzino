@@ -114,14 +114,16 @@ export class Inventario extends SchedaBase {
       letto.righe.forEach(r => {
         const a = r.articolo;
         if (!a) return;
-        if (confermato && r.sped < 0) this.prime.set(a.id, (this.prime.get(a.id) ?? 0) - r.sped);
+        // confermato: le righe senza "contati" tolgono la giacenza di prima (dal 08/12/2026 una per anno, anche positive per
+        // riportare a zero un anno negativo); le righe con i contati li mettono con il loro anno
+        if (confermato && r.quantitaContata == null) this.prime.set(a.id, (this.prime.get(a.id) ?? 0) - r.sped);
         if (r.azione) {
           if (r.azione === 'lascia') scelte.set(a.id, 'lascia');
-          if (confermato) fatti.push({ codice: a.codice, descrizione: a.descrizione, azione: r.azione, prima: 0 });
+          if (confermato && !fatti.some(f => f.codice === a.codice)) fatti.push({ codice: a.codice, descrizione: a.descrizione, azione: r.azione, prima: 0 });
           return;
         }
-        // confermato: le righe positive mettono i contati (con il loro anno); in corso: quantita_contata con l'anno della riga
-        if (confermato) { if (r.sped > 0) aggiungi(a, r.annoRiga ?? annoMov, r.sped); return; }
+        // in corso: quantita_contata con l'anno della riga
+        if (confermato) { if (r.quantitaContata != null && r.quantitaContata > 0) aggiungi(a, r.annoRiga ?? annoMov, r.quantitaContata); return; }
         if (r.quantitaContata != null) aggiungi(a, r.annoRiga ?? this.annoOggi, r.quantitaContata);
       });
       fatti.forEach(f => { const id = letto.righe.find(r => r.articolo?.codice === f.codice)?.articolo?.id; f.prima = id ? this.prime.get(id) ?? 0 : 0; });
@@ -139,13 +141,14 @@ export class Inventario extends SchedaBase {
   protected scegliAmbito(a: 'tutto' | 'parte'): void { if (this.inCorso() && !this.salvataggio()) this.ambito.set(a); }
 
   // ---------- Conteggio per articolo e anno ----------
-  private aggiungi(a: ArticoloRiga, anno: number, n: number): string {
+  // tieni = true (− / + e numero scritto a mano): a 0 pezzi la riga resta, l'articolo è contato e alla conferma va a zero (08/12/2026)
+  private aggiungi(a: ArticoloRiga, anno: number, n: number, tieni = false): string {
     const k = `${a.id}|${anno}`;
     this.contati.update(l => {
       const c = l.find(x => this.chiave(x) === k);
       const resto = l.filter(x => x !== c);
       const tot = Math.max(0, Math.round(((c?.contati ?? 0) + n) * 100) / 100);
-      return tot ? [...resto, { articolo: c?.articolo ?? a, anno, contati: tot, pos: ++this.pos }] : resto;
+      return tot || (tieni && c) ? [...resto, { articolo: c?.articolo ?? a, anno, contati: tot, pos: c?.pos ?? ++this.pos }] : resto;
     });
     return k;
   }
@@ -168,8 +171,8 @@ export class Inventario extends SchedaBase {
     this.ultimoTesto.set(`Spostato dal ${da} al ${anno} con il cartellino.`);
     this.avvisi.mostra(`${c.articolo.codice}: ${this.q2(n)} ${n === 1 ? 'pezzo' : 'pezzi'} sul ${anno}`);
   }
-  protected passo(c: Contato, d: number): void { this.aggiungi(c.articolo, c.anno, d); this.ultimo.set(this.chiave(c)); this.ultimoN.set(0); }
-  protected scrivi(c: Contato, e: Event): void { this.aggiungi(c.articolo, c.anno, leggiNumero(this.testo(e)) - c.contati); this.ultimoN.set(0); }
+  protected passo(c: Contato, d: number): void { this.aggiungi(c.articolo, c.anno, d, true); this.ultimo.set(this.chiave(c)); this.ultimoN.set(0); }
+  protected scrivi(c: Contato, e: Event): void { this.aggiungi(c.articolo, c.anno, leggiNumero(this.testo(e)) - c.contati, true); this.ultimoN.set(0); }
   /** anno cambiato a mano nella riga */
   protected cambiaAnno(c: Contato, e: Event): void {
     const anno = Math.floor(+this.testo(e));

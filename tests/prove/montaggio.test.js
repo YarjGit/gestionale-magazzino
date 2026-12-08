@@ -6,6 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { utente, servizio, rpc, errore, nuovoArticolo, salva, carico, vendita, giacenza, giacenzaAttesa, giacenzaPerAnno, stato, SEDI } from '../support/helpers.js';
+import { pulisciSede } from '../support/helpers.js';
 
 const qui = path.dirname(fileURLToPath(import.meta.url));
 const codice = fs.readFileSync(path.resolve(qui, '../../prototipo/js/movimenti-db.js'), 'utf8');
@@ -58,7 +59,7 @@ async function coerente(articoli, sedi) {
     expect(Object.values(await giacenzaPerAnno(s, sd, a.id)).reduce((t, x) => t + x, 0)).toBeCloseTo(g, 2);
   }
 }
-const sedePulita = async (sede) => { await s.query('delete from movimenti where sede_id = $1 or sede_altra_id = $1', [sede]); return sede; };
+const sedePulita = async (sede) => { await pulisciSede(s, sede); return sede; };
 
 describe('Calcolo dei pezzi montabili e montaggio (codice vero del prototipo)', () => {
   test('1 ASS = 1 ABB + 1 ADD + 1 AVV: con 30/30/30 si montano 30 e i componenti vanno a zero', async () => {

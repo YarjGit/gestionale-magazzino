@@ -1,11 +1,12 @@
 // Storico, elenchi, totali e dashboard devono dire la stessa cosa dei movimenti registrati. Ordini a cliente e montaggio.
 import { describe, test, expect, beforeAll, afterAll, inject } from 'vitest';
 import { utente, servizio, rpc, errore, unico, nuovoArticolo, nuovoCliente, salva, carico, vendita, giacenza, giacenzaAttesa, stato, SEDI, OGGI } from '../support/helpers.js';
+import { pulisciSede } from '../support/helpers.js';
 
 let u, s;
 beforeAll(async () => { u = await utente(inject('dbUrl')); s = await servizio(inject('dbUrl')); });
 afterAll(async () => { await u.end(); await s.end(); });
-const nuovaSede = async (sede) => { await s.query('delete from movimenti where sede_id = $1 or sede_altra_id = $1', [sede]); return sede; };
+const nuovaSede = async (sede) => { await pulisciSede(s, sede); return sede; };
 
 describe('Storico di un articolo (lotti e movimenti)', () => {
   test('il saldo dell\'ultimo movimento dello storico è la giacenza, dopo una serie di operazioni', async () => {

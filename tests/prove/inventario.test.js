@@ -1,6 +1,7 @@
 // Inventari di prova: tutto il magazzino / solo una parte, anno di acquisto, non sparati, eliminati, permessi, concorrenza e prove casuali.
 import { describe, test, expect, beforeAll, afterAll, inject } from 'vitest';
 import { utente, servizio, rpc, errore, unico, nuovoArticolo, salva, carico, vendita, giacenza, giacenzaAttesa, giacenzaPerAnno, stato, SEDI } from '../support/helpers.js';
+import { pulisciSede } from '../support/helpers.js';
 
 let u, s;
 beforeAll(async () => { u = await utente(inject('dbUrl')); s = await servizio(inject('dbUrl')); });
@@ -9,7 +10,7 @@ afterAll(async () => { await u.end(); await s.end(); });
 const ANNO = new Date().getFullYear();
 /** Una sede "pulita" per ogni prova (l'inventario di "tutto il magazzino" tocca tutti gli articoli della sede). */
 async function sedePulita(sede) {
-  await s.query('delete from movimenti where sede_id = $1 or sede_altra_id = $1', [sede]);
+  await pulisciSede(s, sede);
   return sede;
 }
 /** Bozza di inventario (Provvisorio): righe = [{ articolo, contati, anno?, azione? }] */
@@ -133,12 +134,137 @@ describe('Inventario di tutto il magazzino', () => {
       expect(await giacenza(s, sede, a.id)).toBe(4);
     });
 
-    test('la regola riguarda solo le vendite: un carico durante l\'inventario resta possibile', async () => {
-      const sede = await sedePulita(SEDI.li);
+  });
+
+  describe('(46, 08/12/2026) Durante l\'inventario il database blocca tutto quello che cambia la giacenza della sede', () => {
+    test('carico, aumento, diminuzione, trasferimento in partenza: bloccati; le bozze no; la giacenza non cambia', async () => {
+      const sede = await sedePulita(SEDI.li), altra = await sedePulita(SEDI.mi);
       const a = await nuovoArticolo(s);
-      await bozza(sede, [{ articolo: a, contati: 0 }]);
-      await carico(u, sede, a.id, 3);
-      expect(await giacenza(s, sede, a.id)).toBe(3);
+      await carico(u, sede, a.id, 10);
+      const id = await bozza(sede, [{ articolo: a, contati: 6 }]);
+      expect(await errore(carico(u, sede, a.id, 3))).toMatch(/Inventario in corso/);
+      expect(await errore(salva(u, { tipo: 'aumento_giacenza', sede_id: sede, motivo: 'Altro', anno_acquisto: ANNO }, [{ articolo_id: a.id, quantita: 1, prezzo: 1 }]))).toMatch(/Inventario in corso/);
+      expect(await errore(salva(u, { tipo: 'diminuzione_giacenza', sede_id: sede, motivo: 'Rotta' }, [{ articolo_id: a.id, quantita: 1, prezzo: 1 }]))).toMatch(/Inventario in corso/);
+      expect(await errore(salva(u, { tipo: 'trasferimento_a_filiale', sede_id: sede, sede_altra_id: altra }, [{ articolo_id: a.id, quantita: 2, prezzo: 1 }]))).toMatch(/Inventario in corso/);
+      // bozza di carico: permessa (non cambia la giacenza); renderla Definitiva: bloccato
+      const bc = await carico(u, sede, a.id, 4, { stato: 'Provvisorio' });
+      expect(await errore(salva(u, { tipo: 'carico_fornitore', sede_id: sede, stato: 'Definitivo' }, [{ articolo_id: a.id, quantita: 4, prezzo: 1 }], bc))).toMatch(/Inventario in corso|CONFLITTO/);
+      expect(await giacenza(s, sede, a.id)).toBe(10);
+      await conferma(id);
+      expect(await giacenza(s, sede, a.id)).toBe(6);
+      await carico(u, sede, a.id, 3);                                  // dopo la conferma si torna a lavorare
+      expect(await giacenza(s, sede, a.id)).toBe(9);
+    });
+
+    test('anche scrivendo direttamente nel database (come il prototipo): carico nuovo, righe aggiunte o cambiate, annullo di un carico', async () => {
+      const sede = await sedePulita(SEDI.pa);
+      const a = await nuovoArticolo(s);
+      const car = await carico(u, sede, a.id, 10);
+      await bozza(sede, [{ articolo: a, contati: 6 }]);
+      expect(await errore(u.query(`insert into movimenti (tipo, stato, sede_id, data_movimento) values ('carico_fornitore', 'Definitivo', $1, current_date)`, [sede]))).toMatch(/Inventario in corso/);
+      expect(await errore(u.query('insert into movimenti_righe (movimento_id, articolo_id, quantita, prezzo) values ($1, $2, 5, 1)', [car, a.id]))).toMatch(/Inventario in corso/);
+      expect(await errore(u.query('update movimenti_righe set quantita = 50 where movimento_id = $1', [car]))).toMatch(/Inventario in corso/);
+      expect(await errore(u.query(`update movimenti set stato = 'Annullato' where id = $1`, [car]))).toMatch(/Inventario in corso/);
+      expect(await errore(rpc(u, 'annulla_movimento', [car], ['bigint']))).toMatch(/Inventario in corso/);
+      // cambiare solo la causale di un carico non tocca la giacenza: permesso
+      expect(await errore(u.query(`update movimenti set causale = 'nota' where id = $1`, [car]))).toBeNull();
+      expect(await giacenza(s, sede, a.id)).toBe(10);
+    });
+
+    test('trasferimenti: la sede in inventario non riceve; un\'altra sede può mandarle merce (resta "da ricevere") e la riceve dopo la conferma', async () => {
+      const sede = await sedePulita(SEDI.zu), altra = await sedePulita(SEDI.se);
+      const a = await nuovoArticolo(s);
+      await carico(u, altra, a.id, 5);
+      const id = await bozza(sede, [{ articolo: a, contati: 0 }]);
+      const tr = await salva(u, { tipo: 'trasferimento_a_filiale', sede_id: altra, sede_altra_id: sede }, [{ articolo_id: a.id, quantita: 2, prezzo: 1 }]);
+      expect(await giacenza(s, altra, a.id)).toBe(3);                // chi manda non è in inventario: la merce parte
+      expect(await errore(rpc(u, 'conferma_ricezione', [tr], ['bigint']))).toMatch(/Inventario in corso/);
+      expect(await giacenza(s, sede, a.id)).toBe(0);
+      await conferma(id);
+      await rpc(u, 'conferma_ricezione', [tr], ['bigint']);
+      expect(await giacenza(s, sede, a.id)).toBe(2);
+    });
+
+    test('le altre sedi lavorano normalmente', async () => {
+      const sede = await sedePulita(SEDI.ci), altra = await sedePulita(SEDI.es);
+      const a = await nuovoArticolo(s);
+      await carico(u, sede, a.id, 5);
+      await bozza(sede, [{ articolo: a, contati: 5 }]);
+      await carico(u, altra, a.id, 4);
+      await salva(u, { tipo: 'diminuzione_giacenza', sede_id: altra, motivo: 'Rotta' }, [{ articolo_id: a.id, quantita: 1, prezzo: 1 }]);
+      expect(await giacenza(s, altra, a.id)).toBe(3);
+    });
+  });
+
+  describe('(46) Conferma anno per anno: nessun anno vecchio o negativo resta dopo l\'inventario', () => {
+    test('anni negativi ereditati dal vecchio gestionale: dopo la conferma restano solo gli anni contati', async () => {
+      const sede = await sedePulita(SEDI.lc);
+      const a = await nuovoArticolo(s);
+      await carico(u, sede, a.id, 10, { data_movimento: '2019-03-01' }, { anno_acquisto: 2019 });
+      await carico(u, sede, a.id, 8, { data_movimento: '2023-03-01' }, { anno_acquisto: 2023 });
+      // uscita del vecchio gestionale nel 2018, prima di qualsiasi carico: il 2018 diventa negativo
+      const m = (await s.query(`insert into movimenti (tipo, stato, sede_id, data_movimento) values ('vendite_giornaliere', 'Definitivo', $1, '2018-06-01') returning id`, [sede])).rows[0].id;
+      await s.query('insert into movimenti_righe (movimento_id, articolo_id, quantita) values ($1, $2, 6)', [m, a.id]);
+      const prima = await giacenzaPerAnno(s, sede, a.id);
+      expect(Object.values(prima).some((q) => q < 0)).toBe(true);    // c'è davvero un anno negativo
+      await conferma(await bozza(sede, [{ articolo: a, contati: 2, anno: 2019 }, { articolo: a, contati: 5, anno: 2024 }]));
+      expect(await giacenzaPerAnno(s, sede, a.id)).toEqual({ 2019: 2, 2024: 5 });
+      expect(await giacenza(s, sede, a.id)).toBe(7);
+    });
+
+    test('non sparato con più anni (tutto il magazzino): tutti gli anni a zero', async () => {
+      const sede = await sedePulita(SEDI.ca);
+      const a = await nuovoArticolo(s), b = await nuovoArticolo(s);
+      await carico(u, sede, a.id, 3, {}, { anno_acquisto: 2020 });
+      await carico(u, sede, a.id, 4, {}, { anno_acquisto: 2022 });
+      await carico(u, sede, b.id, 1);
+      await conferma(await bozza(sede, [{ articolo: b, contati: 1 }]));
+      expect(await giacenzaPerAnno(s, sede, a.id)).toEqual({});
+      expect(await giacenza(s, sede, a.id)).toBe(0);
+    });
+
+    test('solo una parte: articolo contato 0 pezzi va a zero in tutti i suoi anni', async () => {
+      const sede = await sedePulita(SEDI.ba);
+      const a = await nuovoArticolo(s), b = await nuovoArticolo(s);
+      await carico(u, sede, a.id, 3, {}, { anno_acquisto: 2021 });
+      await carico(u, sede, a.id, 9, {}, { anno_acquisto: ANNO });
+      await carico(u, sede, b.id, 2);
+      await conferma(await bozza(sede, [{ articolo: a, contati: 0 }], false));
+      expect(await giacenzaPerAnno(s, sede, a.id)).toEqual({});
+      expect(await giacenza(s, sede, b.id)).toBe(2);                  // non contato: non toccato
+    });
+  });
+
+  describe('(46) Un inventario confermato non si annulla né si elimina se dopo ci sono altri movimenti', () => {
+    test('con una vendita dopo: rifiutato (anche scrivendo direttamente nel database); senza movimenti dopo: permesso', async () => {
+      const sede = await sedePulita(SEDI.fi);
+      const a = await nuovoArticolo(s), b = await nuovoArticolo(s);
+      await carico(u, sede, a.id, 10); await carico(u, sede, b.id, 4);
+      const inv = await bozza(sede, [{ articolo: a, contati: 8 }, { articolo: b, contati: 4 }], false);
+      await conferma(inv);
+      const ven = await vendita(u, sede, [{ articolo_id: a.id, quantita: 2 }]);
+      expect(await errore(rpc(u, 'annulla_movimento', [inv], ['bigint']))).toMatch(/altri movimenti/);
+      expect(await errore(rpc(u, 'elimina_movimento', [inv], ['bigint']))).toMatch(/altri movimenti/);
+      expect(await errore(u.query(`update movimenti set stato = 'Annullato' where id = $1`, [inv]))).toMatch(/altri movimenti/);
+      expect(await errore(u.query('delete from movimenti where id = $1', [inv]))).toMatch(/altri movimenti/);
+      expect(await rpc(u, 'motivo_non_eliminabile', [inv], ['bigint'])).toMatch(/altri movimenti/);
+      expect(await giacenza(s, sede, a.id)).toBe(6);
+      // tolta la vendita, l'inventario si può annullare: la giacenza torna quella di prima
+      await rpc(u, 'annulla_movimento', [ven], ['bigint']);
+      await rpc(u, 'annulla_movimento', [inv], ['bigint']);
+      expect([await giacenza(s, sede, a.id), await giacenza(s, sede, b.id)]).toEqual([10, 4]);
+    });
+
+    test('un movimento di un altro articolo o di un\'altra sede non blocca l\'annullo', async () => {
+      const sede = await sedePulita(SEDI.mi), altra = await sedePulita(SEDI.se);
+      const a = await nuovoArticolo(s), b = await nuovoArticolo(s);
+      await carico(u, sede, a.id, 5);
+      const inv = await bozza(sede, [{ articolo: a, contati: 3 }], false);
+      await conferma(inv);
+      await carico(u, sede, b.id, 2);                                 // altro articolo, stessa sede
+      await carico(u, altra, a.id, 2);                                // stesso articolo, altra sede
+      expect(await errore(rpc(u, 'annulla_movimento', [inv], ['bigint']))).toBeNull();
+      expect(await giacenza(s, sede, a.id)).toBe(5);
     });
   });
 

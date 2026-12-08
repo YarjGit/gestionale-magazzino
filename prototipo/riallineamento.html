@@ -85,7 +85,7 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js"></script>
-<script src="js/movimenti-db.js?v=20261205b"></script>
+<script src="js/movimenti-db.js?v=20261208"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
   // ?nuovo=1 nuovo · ?db=12 inventario salvato (in corso = Provvisorio, si continua a contare; confermato = Definitivo, solo da guardare).
@@ -145,11 +145,12 @@
     const annoMov = mov.anno_acquisto || +mov.data_movimento.slice(0, 4);
     mov.movimenti_righe.sort((a, b) => a.id - b.id).forEach(r => {
       const a = ARTICOLI.find(x => x.id === r.articoli.id) || articoloDalDb(r.articoli, 0);
-      if (r.azione) { SCELTE.set(a.id, r.azione); if (confermato && +r.quantita < 0) PRIMA.set(a.id, (PRIMA.get(a.id) || 0) - +r.quantita); return; }
+      if (r.azione) { SCELTE.set(a.id, r.azione); if (confermato) PRIMA.set(a.id, (PRIMA.get(a.id) || 0) - +r.quantita); return; }
       if (confermato) {
-        // confermato: le righe negative tolgono la giacenza di prima, le positive mettono i contati (con il loro anno)
-        if (+r.quantita < 0) { PRIMA.set(a.id, (PRIMA.get(a.id) || 0) - +r.quantita); return; }
-        if (+r.quantita > 0) aggiungi(a, r.anno_acquisto || annoMov, +r.quantita);
+        // confermato: le righe senza "contati" tolgono la giacenza di prima (dal 08/12/2026 una per anno: anche positive, per
+        // riportare a zero un anno negativo); quelle con i contati li mettono con il loro anno
+        if (r.quantita_contata == null) { PRIMA.set(a.id, (PRIMA.get(a.id) || 0) - +r.quantita); return; }
+        if (+r.quantita_contata > 0) aggiungi(a, r.anno_acquisto || annoMov, +r.quantita_contata);
         return;
       }
       if (r.quantita_contata != null) aggiungi(a, r.anno_acquisto || annoOggi, +r.quantita_contata);
@@ -421,8 +422,8 @@
       d.pos = ++pos;
       ultimo = chiave(c.articolo.id, nuovoAnno); ultimoN = 0;
     } else {
+      // (08/12/2026) a 0 pezzi la riga resta: l'articolo è stato contato e alla conferma va a zero (si toglie solo col 🗑)
       c.contati = Math.max(0, Math.round(nuovi * 100) / 100);
-      if (!c.contati) CONTATI.delete(k);
       ultimo = k; ultimoN = 0;
     }
     disegna();

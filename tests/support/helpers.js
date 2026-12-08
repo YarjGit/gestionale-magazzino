@@ -83,3 +83,14 @@ export async function giacenzaPerAnno(c, sede, articolo) {
   return Object.fromEntries(r.rows.map(x => [x.anno, Number(x.quantita)]));
 }
 export async function stato(c, id) { return (await c.query('select stato from movimenti where id = $1', [id])).rows[0]?.stato; }
+
+/** Toglie tutti i movimenti di una sede (o solo quelli dove è sede_id) nell'ordine che il database permette (46):
+ *  prima gli inventari in corso (bloccano carichi e vendite), poi gli altri movimenti, per ultimi gli inventari confermati
+ *  (non si eliminano finché dopo ci sono altri movimenti). */
+export async function pulisciSede(c, sede, anche_in_arrivo = true) {
+  const dove = anche_in_arrivo ? '(sede_id = $1 or sede_altra_id = $1)' : 'sede_id = $1';
+  await c.query(`delete from movimenti where tipo = 'riallineamento' and stato = 'Provvisorio' and ${dove}`, [sede]);
+  await c.query(`delete from movimenti where tipo <> 'riallineamento' and ${dove}`, [sede]);
+  const resto = (await c.query(`select id from movimenti where ${dove} order by data_movimento desc, id desc`, [sede])).rows;
+  for (const r of resto) await c.query('delete from movimenti where id = $1', [r.id]);   // dal più recente
+}

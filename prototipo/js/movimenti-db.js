@@ -246,6 +246,11 @@ async function evadiOrdiniArrivatiDb(db, ordineIds) {
 // (pezzi già venduti o mandati via). Gli ordini Evasi da cui veniva tornano Definitivi se non è arrivato altro.
 // Restituisce null se si può eliminare, altrimenti il motivo.
 async function motivoNonEliminabileDb(db, mov) {
+  // (08/12/2026, database/46) inventario confermato con movimenti dopo: lo dice il database (stessa regola del trigger)
+  if (mov.tipo === "riallineamento" && ["Definitivo", "Evaso"].includes(mov.stato)) {
+    const { data: motivo, error } = await db.rpc("motivo_non_eliminabile", { p_id: mov.id });
+    if (!error && motivo) return motivo;
+  }
   const { data: righe, error } = await db.from("movimenti_righe").select("id, articolo_id, quantita").eq("movimento_id", mov.id);
   if (error) throw error;
   const ids = righe.map(r => r.id);

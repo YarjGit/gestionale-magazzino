@@ -1,6 +1,7 @@
 // Lavoro da più computer insieme: ultimo pezzo, giornata di vendite doppia, numeri di bolla, versioni, ricezioni e annullamenti in contemporanea.
 import { describe, test, expect, beforeAll, afterAll, inject } from 'vitest';
 import { utente, servizio, rpc, errore, unico, nuovoArticolo, nuovoFornitore, salva, carico, vendita, giacenza, giacenzaAttesa, stato, SEDI } from '../support/helpers.js';
+import { pulisciSede } from '../support/helpers.js';
 
 let s, computer = [];
 const SMM = SEDI.smm, MC = SEDI.mc;
@@ -70,7 +71,7 @@ describe('Vendite contemporanee', () => {
 describe('Giornata di vendite e numeri di bolla', () => {
   test('la giornata di oggi creata da 10 computer insieme nasce una volta sola (gli altri ricevono GIORNATA_ESISTE)', async () => {
     const sede = SEDI.pa;
-    await s.query('delete from movimenti where sede_id = $1', [sede]);
+    await pulisciSede(s, sede, false);
     const a = await nuovoArticolo(s);
     await carico(computer[0], sede, a.id, 100);
     const esiti = await insieme(c => salva(c, { tipo: 'vendite_giornaliere', sede_id: sede, causale: 'Vendite del giorno' }, [{ articolo_id: a.id, quantita: 1 }]));
@@ -81,7 +82,7 @@ describe('Giornata di vendite e numeri di bolla', () => {
 
   test('negozio ed e-commerce sono due giornate diverse nello stesso giorno', async () => {
     const sede = SEDI.fi;
-    await s.query('delete from movimenti where sede_id = $1', [sede]);
+    await pulisciSede(s, sede, false);
     const a = await nuovoArticolo(s);
     await carico(computer[0], sede, a.id, 10);
     await salva(computer[0], { tipo: 'vendite_giornaliere', sede_id: sede, causale: 'Vendite del giorno' }, [{ articolo_id: a.id, quantita: 1 }]);

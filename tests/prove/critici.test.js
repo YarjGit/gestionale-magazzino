@@ -1,6 +1,7 @@
 // Punti critici: trasferimenti in due fasi, lotti per anno e modifiche al passato, ordini a cliente, inevasi, montaggio.
 import { describe, test, expect, beforeAll, afterAll, inject } from 'vitest';
 import { utente, servizio, rpc, errore, unico, nuovoArticolo, nuovoFornitore, nuovoCliente, salva, carico, vendita, giacenza, giacenzaAttesa, giacenzaPerAnno, stato, SEDI } from '../support/helpers.js';
+import { pulisciSede } from '../support/helpers.js';
 
 let u, s, computer = [], fornMC;
 const SMM = SEDI.smm, MC = SEDI.mc, FI = SEDI.fi;
@@ -17,7 +18,7 @@ const ricevi = (id, c = u) => rpc(c, 'conferma_ricezione', [id], ['bigint']);
 const annulla = (id, c = u) => rpc(c, 'annulla_movimento', [id], ['bigint']);
 const elimina = (id, c = u) => rpc(c, 'elimina_movimento', [id], ['bigint']);
 const righeDi = async (id) => (await s.query('select id, articolo_id, quantita, ordine_riga_id from movimenti_righe where movimento_id = $1 order by id', [id])).rows;
-const sedePulita = async (sede) => { await s.query('delete from movimenti where sede_id = $1 or sede_altra_id = $1', [sede]); return sede; };
+const sedePulita = async (sede) => { await pulisciSede(s, sede); return sede; };
 async function conti(articoli, sedi) {
   for (const a of articoli) for (const sd of sedi) {
     const g = await giacenza(s, sd, a.id);

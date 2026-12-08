@@ -7,6 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { utente, servizio, rpc, errore, unico, nuovoArticolo, nuovoFornitore, salva, carico, vendita, giacenza, giacenzaAttesa, giacenzaPerAnno, stato, OGGI, SEDI } from '../support/helpers.js';
+import { pulisciSede } from '../support/helpers.js';
 import { soloLocale } from '../support/sicurezza.js';
 
 const qui = path.dirname(fileURLToPath(import.meta.url));
@@ -25,7 +26,7 @@ const trasferisci = (da, a, righe, c = u) => salva(c, { tipo: 'trasferimento_a_f
 const totaleTutteLeSedi = async (articolo) => Number((await s.query('select coalesce(sum(quantita), 0) q from giacenze where articolo_id = $1', [articolo])).rows[0].q);
 const inViaggio = async (articolo) => Number((await s.query(`select coalesce(sum(r.quantita), 0) q from movimenti_righe r join movimenti m on m.id = r.movimento_id
   where r.articolo_id = $1 and m.tipo = 'trasferimento_a_filiale' and m.stato in ('Definitivo', 'Evaso') and m.ricevuto_il is null`, [articolo])).rows[0].q);
-const sedePulita = async (sede) => { await s.query('delete from movimenti where sede_id = $1 or sede_altra_id = $1', [sede]); return sede; };
+const sedePulita = async (sede) => { await pulisciSede(s, sede); return sede; };
 
 // ======================================================================================================
 // PUNTO 1 – calcolo del prezzo: codice VERO della scheda articolo del prototipo (prototipo/articolo.html), senza database
