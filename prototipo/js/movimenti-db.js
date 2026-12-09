@@ -571,14 +571,15 @@ async function tastoMontaggio(movDb, origine) {
   if (document.body.classList.contains("in-modifica")) return;
   b.hidden = false;
   // chiusa la finestra si ricarica la pagina (giacenze aggiornate); true = sta già andando alle etichette
-  b.onclick = async () => { b.disabled = true; if (!(await proponiMontaggio(db, movDb.sede_id, righe, movDb.id, origine))) location.reload(); };
+  b.onclick = async () => { b.disabled = true; const fatto = await proponiMontaggio(db, movDb.sede_id, righe, movDb.id, origine); if (fatto === false) location.reload(); else if (fatto === null) b.disabled = false; };
 }
 // origine: "carico" (carico da fornitore) o "aumento" (aumento giacenza, dal 29/11/2026)
 async function proponiMontaggio(db, sedeId, righeCarico, caricoId, origine = "carico", soloArticoloId = null) {
   let possibili;
   try { possibili = (await montaggiPossibiliDb(db, sedeId, righeCarico, soloArticoloId)).filter(v => v.massimo > 0); }
   catch (err) { avviso("Non sono riuscito a controllare gli articoli da montare: " + err.message, true); return false; }
-  if (!possibili.length) { if (soloArticoloId) avviso("Con i pezzi in giacenza in questa sede non si può montare nemmeno un pezzo", true); return false; }
+  // null = la finestra non si è aperta (niente da montare): chi chiama non deve ricaricare la pagina, se no l'avviso sparisce (09/12/2026)
+  if (!possibili.length) { if (soloArticoloId) avviso("Con i pezzi in giacenza in questa sede non si può montare nemmeno un pezzo", true); return null; }
   const e = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fin = document.createElement("div");
   fin.className = "modal-bg show";

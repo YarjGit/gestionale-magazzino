@@ -103,7 +103,7 @@
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
-<script src="js/movimenti-db.js?v=20261209"></script>
+<script src="js/movimenti-db.js?v=20261209b"></script>
 <script>
   // Scheda articolo (?cod=A01/P), come nel gestionale attuale: Dettagli con il calcolo del prezzo,
   // Materiali, Giacenza (per anno di acquisto, reale e virtuale), Giacenza altre sedi, Movimenti, Storico modifiche.
@@ -481,7 +481,8 @@
     if (!db || !art.id) { avviso("Serve l'accesso al database"); return; }
     $("btnMontaOra").disabled = true;
     const fatto = await proponiMontaggio(db, ID_SEDI_DB[sedeLavoro], [], null, "articolo", art.id);
-    if (!fatto) location.reload();   // chiusa la finestra: si rilegge la giacenza (true = sta andando alle etichette)
+    if (fatto === false) location.reload();   // chiusa la finestra: si rilegge la giacenza (true = sta andando alle etichette)
+    else if (fatto === null) $("btnMontaOra").disabled = false;   // niente da montare: resta l'avviso, la pagina non si ricarica
   };
 
   // ---------- Schede ----------
