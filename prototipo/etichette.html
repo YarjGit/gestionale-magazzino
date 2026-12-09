@@ -247,7 +247,7 @@
 <script src="js/layout.js?v=20261205b"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js"></script>
+<script src="js/dati-articoli.js?v=20261209"></script>
 <script src="js/dati-carichi.js"></script>
 <script src="js/barcode.js"></script>
 <script>
@@ -388,14 +388,23 @@
   const costoCifrato = v => (Math.round((+v || 0) * 100) / 100).toFixed(2).split(".")
     .map(p => [...p].map(c => CIFRARIO[+c]).join("")).join("-");
 
+  // Dal 1° gennaio 2027 il barcode porta dentro l'anno di carico (database/50); prima resta quello dell'articolo.
+  // ?conAnno=1 nell'indirizzo: anteprima delle etichette con l'anno anche prima del 2027 (per le prove)
+  const barcodeAnnoAttivo = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) >= INIZIO_BARCODE_ANNO || qs.get("conAnno") === "1";
+  function barcodeEtichetta(a, anno) {
+    if (!barcodeAnnoAttivo) return a.barcode;
+    const numero = a.numero ?? (ARTICOLI.find(x => x.codice === a.codice) || {}).numero;
+    return barcodeConAnno(numero, +anno) || a.barcode;
+  }
   function etichettaHtml({ art: a, anno, perScatola }, o) {
     // Come l'etichetta del negozio: codice, descrizione, poi "26  MP-DD ... 45,60" (anno di carico in due cifre,
     // costo cifrato, prezzo di vendita), barcode e cifre
+    const codiceBarre = barcodeEtichetta(a, anno);
     return `<div class="cella">
       ${o.codice ? (perScatola ? `<div class="c scatola" title="Seconda etichetta (doppia)"><span>${esc(a.codice)}</span></div>` : `<div class="c">${esc(a.codice)}</div>`) : ""}
       ${o.descr ? `<div class="d">${esc(a.descr)}</div>` : ""}
       <div class="riga-prezzo"><span><span class="anno" title="Anno di carico ${anno}">${String(anno).slice(-2)}</span>${o.cifrato ? `<span class="cifrato" title="Costo d'acquisto cifrato">${costoCifrato(a.costo)}</span>` : ""}</span>${o.prezzo ? `<span class="p">${numero(prezzoDieci(a.prezzo))}</span>` : ""}</div>
-      <div class="barre">${barcodeSvg(a.barcode)}${o.numero ? `<span class="n">${a.barcode}</span>` : ""}</div>
+      <div class="barre">${barcodeSvg(codiceBarre)}${o.numero ? `<span class="n">${codiceBarre}</span>` : ""}</div>
     </div>`;
   }
 

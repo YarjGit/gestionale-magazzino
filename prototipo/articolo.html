@@ -99,7 +99,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js"></script>
+<script src="js/dati-articoli.js?v=20261209"></script>
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
@@ -466,6 +466,7 @@
     if (!db) { avviso("Serve l'accesso al database"); return; }
     let { data } = await db.from("articoli").select(CAMPI_PEZZO).eq("codice", t);
     if (!data || !data.length) ({ data } = await db.from("articoli").select(CAMPI_PEZZO).eq("barcode", t));
+    if ((!data || !data.length) && leggiBarcodeAnno(t)) ({ data } = await db.from("articoli").select(CAMPI_PEZZO).eq("numero_interno", leggiBarcodeAnno(t).numero));
     const pezzo = (data || []).find(x => x.attivo !== false);
     if (pezzo) { aggiungiPezzo(pezzo); return; }
     // non è un codice esatto: se c'è un solo suggerimento si prende quello, altrimenti si sceglie dalla lista

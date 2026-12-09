@@ -2,9 +2,33 @@
 // ogni parola deve comparire (anche a metà, in qualsiasi ordine) nel codice, nel nome o nel barcode.
 // Es. "calice avorio" trova "CALICE CERAMICA AVORIO"; "a0110" trova tutti i codici che lo contengono.
 // Barcode letto dalla pistola: quello principale o uno degli altri dell'articolo (con ERPNext un articolo può averne più d'uno)
-const haBarcode = (a, t) => !!t && (a.barcode === t || (a.altriBarcode || []).includes(t));
+// o un barcode con l'anno (dal 2027) che porta il suo numero interno
+const haBarcode = (a, t) => !!t && (a.barcode === t || (a.altriBarcode || []).includes(t) ||
+  (a.numero != null && (leggiBarcodeAnno(t) || {}).numero === a.numero));
+
+// Barcode con l'anno di acquisto (etichette stampate dal 1° gennaio 2027, database/50-barcode-con-anno.sql):
+// EAN-13 = 2 + AA (anno a due cifre) + numero interno dell'articolo (9 cifre) + cifra di controllo.
+// Le etichette di prima (senza anno) restano valide. In vendita la giacenza esce sempre dal lotto più vecchio:
+// l'anno letto serve solo a trovare l'articolo e, nell'inventario, a contare il pezzo sul suo anno.
+const INIZIO_BARCODE_ANNO = "2027-01-01";
+const controlloEan13 = d => String((10 - [...d].reduce((t, c, i) => t + (+c) * (i % 2 ? 3 : 1), 0) % 10) % 10);
+// { numero, anno } se il testo è un barcode con l'anno, altrimenti null (anche i vecchi 250…269 e la serie 200 = senza anno)
+function leggiBarcodeAnno(testo) {
+  const s = String(testo || "").trim();
+  if (!/^2\d{12}$/.test(s) || controlloEan13(s.slice(0, 12)) !== s[12]) return null;
+  const aa = +s.slice(1, 3);
+  return aa >= 1 && aa <= 49 ? { numero: +s.slice(3, 12), anno: 2000 + aa } : null;
+}
+function barcodeConAnno(numero, anno) {
+  if (!(numero > 0 && numero <= 999999999) || !(anno >= 2001 && anno <= 2049)) return null;
+  const d = "2" + String(anno % 100).padStart(2, "0") + String(numero).padStart(9, "0");
+  return d + controlloEan13(d);
+}
+
 const normalizza = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 function corrispondeArticolo(a, testo) {
+  const conAnno = leggiBarcodeAnno(testo);
+  if (conAnno) return a.numero === conAnno.numero;
   const parole = normalizza(testo).split(/\s+/).filter(Boolean);
   if (!parole.length) return true;
   // il testo in cui cercare si prepara una volta sola per articolo
@@ -24,6 +48,8 @@ function cercaArticoli(testo, prima = () => 0, filtro = () => true) {
   const t = testo.trim().toLowerCase();
   ricercaCorta = t.length > 0 && t.length < MIN_CARATTERI;
   if (!t || ricercaCorta) return [];
+  const conAnno = leggiBarcodeAnno(t);
+  if (conAnno) return ARTICOLI.filter(a => filtro(a) && a.numero === conAnno.numero);
   const n = normalizza(t);
   const posto = a => {
     const cod = normalizza(a.codice);
@@ -83,9 +109,9 @@ async function caricaArticoliDalDb(db, sedeId) {
   return ARTICOLI.length;
 }
 // Campi da leggere per un articolo, e come diventa un articolo del prototipo (stessa forma di ARTICOLI)
-const CAMPI_ARTICOLO = "id, attivo, codice, descrizione, barcode, fornitore_id, fornitore_dedotto, sconto, costo_netto, prezzo_vendita_ivato, anno_listino, scorta_minima, aliquote_iva(aliquota)";
+const CAMPI_ARTICOLO = "id, attivo, codice, descrizione, barcode, numero_interno, fornitore_id, fornitore_dedotto, sconto, costo_netto, prezzo_vendita_ivato, anno_listino, scorta_minima, aliquote_iva(aliquota)";
 const articoloDalDb = (a, giac) => ({
-  id: a.id, codice: a.codice, descr: a.descrizione, barcode: a.barcode || "",
+  id: a.id, codice: a.codice, descr: a.descrizione, barcode: a.barcode || "", numero: a.numero_interno ?? null,
   costo: +a.costo_netto, prezzo: +a.prezzo_vendita_ivato, giac, sconto: +a.sconto || 0,
   forn: a.fornitore_id, fornDedotto: a.fornitore_dedotto, prov: "", iva: a.aliquote_iva ? +a.aliquote_iva.aliquota : 22,
   importato: false, anno: a.anno_listino || "", scorta: a.scorta_minima

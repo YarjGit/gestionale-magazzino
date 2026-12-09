@@ -84,7 +84,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js"></script>
+<script src="js/dati-articoli.js?v=20261209"></script>
 <script src="js/movimenti-db.js?v=20261208"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
@@ -386,10 +386,10 @@
   }
 
   // ---------- Conteggio ----------
-  // sparo di un articolo: n pezzi sull'anno in corso
-  function sparaArticolo(a, n) {
-    aggiungi(a, annoOggi, n);
-    const k = chiave(a.id, annoOggi);
+  // sparo di un articolo: n pezzi sull'anno in corso, o sull'anno scritto nel barcode (etichette dal 2027)
+  function sparaArticolo(a, n, anno = annoOggi) {
+    aggiungi(a, anno, n);
+    const k = chiave(a.id, anno);
     CONTATI.get(k).pos = ++pos;
     SCELTE.delete(a.id);
     ultimo = k; ultimoN = n;
@@ -442,7 +442,11 @@
     const pulisci = () => { $("spara").value = ""; $("quanti").value = 1; $("suggSpara").classList.remove("show"); $("spara").focus(); };
     const prendi = a => {
       const n = Math.max(1, num($("quanti").value) || 1);
-      sparaArticolo(a, n);
+      // etichetta con l'anno: il pezzo va subito sul suo anno, senza cartellino
+      const conAnno = leggiBarcodeAnno($("spara").value);
+      const anno = conAnno && conAnno.numero === a.numero && conAnno.anno <= annoOggi ? conAnno.anno : annoOggi;
+      sparaArticolo(a, n, anno);
+      if (anno !== annoOggi) avviso(`${a.codice}: ${q2(n)} ${n === 1 ? "pezzo" : "pezzi"} sul ${anno} (anno scritto sull'etichetta)`);
       pulisci();
     };
     $("spara").oninput = () => { attivo = 0; sugg(); };

@@ -193,7 +193,10 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
 - **Barcode con l'anno** (deciso il 09/12/2026, prova con la pistola riuscita): dal 1/1/2027 le etichette nuove hanno l'EAN-13
   `2 + AA + numero interno (9 cifre) + controllo`; quelle di oggi restano valide. In vendita si toglie **sempre dal lotto più vecchio**
   (anche col codice scritto a mano). Database: `database/50-barcode-con-anno.sql` (`articoli.numero_interno`, `barcode_con_anno`,
-  `leggi_barcode`; prove in `tests/prove/barcode-anno.test.js`), eseguito il 09/12/2026 (9.810 articoli numerati 1…9.810). Da fare: prototipo (etichette, pistola), poi Angular.
+  `leggi_barcode`; prove in `tests/prove/barcode-anno.test.js`), eseguito il 09/12/2026 (9.810 articoli numerati 1…9.810).
+  Prototipo (09/12/2026): `leggiBarcodeAnno` / `barcodeConAnno` / `INIZIO_BARCODE_ANNO` in `js/dati-articoli.js` (ora caricato con `?v=`):
+  ricerca e pistola di tutte le schede trovano l'articolo dal numero interno; inventario (`riallineamento.html`) mette il pezzo sull'anno
+  dell'etichetta senza cartellino; `etichette.html` stampa il barcode con l'anno dal 2027 (`?conAnno=1` per provarlo prima). Da fare: Angular.
 
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una

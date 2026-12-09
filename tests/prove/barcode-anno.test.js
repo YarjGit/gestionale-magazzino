@@ -103,6 +103,30 @@ describe('Barcode con l\'anno', () => {
     }
   });
 
+  test('prototipo (js/dati-articoli.js): stesso barcode del database e la ricerca/pistola trova l\'articolo', async () => {
+    const ctx = vm.createContext({ document: { addEventListener() {} }, requestAnimationFrame() {} });
+    vm.runInContext(fs.readFileSync(path.resolve(qui, '../../prototipo/js/dati-articoli.js'), 'utf8') +
+      '\nthis.P = { leggiBarcodeAnno, barcodeConAnno, cercaArticoli, haBarcode, corrispondeArticolo, articoloDalDb, ARTICOLI };', ctx);
+    const P = ctx.P;
+    const id = await nuovo();
+    const riga = (await s.query('select * from articoli where id = $1', [id])).rows[0];
+    const a = P.articoloDalDb({ ...riga, numero_interno: Number(riga.numero_interno) }, 0);
+    P.ARTICOLI.length = 0; P.ARTICOLI.push(a, P.articoloDalDb({ ...riga, id: 'altro', codice: 'ALTRO', barcode: '4006381333931', numero_interno: 1 }, 0));
+    for (const anno of [2027, 2028, 2049]) {
+      const b = await conAnno(id, anno);
+      expect(P.barcodeConAnno(a.numero, anno)).toBe(b);
+      expect({ ...P.leggiBarcodeAnno(b) }).toEqual({ numero: a.numero, anno });
+      expect(P.cercaArticoli(b).map(x => x.id)).toEqual([id]);
+      expect(P.haBarcode(a, b)).toBe(true);
+      expect(P.corrispondeArticolo(a, b)).toBe(true);
+    }
+    expect(P.cercaArticoli(riga.barcode)[0].id).toBe(id);          // etichetta di oggi
+    expect(P.cercaArticoli(riga.codice.toLowerCase())[0].id).toBe(id); // codice scritto a mano
+    expect(P.leggiBarcodeAnno(riga.barcode)).toBeNull();             // serie 200 = senza anno
+    expect(P.leggiBarcodeAnno('2577451444984')).toBeNull();          // vecchio gestionale
+    expect(P.barcodeConAnno(a.numero, 2050)).toBeNull();
+  });
+
   test('codice vuoto o sconosciuto: nessun articolo', async () => {
     expect(await leggi('')).toEqual([]);
     expect(await leggi('2279999999990')).toEqual([]);
