@@ -230,6 +230,12 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   (`database/23-fornitori-per-sede.sql`; elenchi veri SMM 231 / Magazzino Centrale 51 / Roma per Estero 111 in `riferimenti/import/25-fornitori-per-sede.sql`).
   `soloFornitoriSede` / `idFornitoriSedeDb` in `layout.js`: carico, ordine e scheda articolo mostrano solo i fornitori della sede (più quello già scelto);
   l'elenco Fornitori ha il tasto "Anche delle altre sedi" e la colonna "Usato da". Senza la tabella o senza collegamenti si vedono tutti.
+  **09/12/2026**: CAL SMM ha solo i 95 fornitori dell'elenco del vecchio gestionale; i vecchi fornitori di SMM non usati da altre sedi
+  sono stati cancellati (quelli del Magazzino Centrale, di Bari e di Roma per Estero restano). Anagrafica articoli del Magazzino Centrale
+  dall'Excel "Articoli_MAGAZZINO CENTRALE MODIFICATO" (semilavorati scritti **A99/…**, non più A99-…).
+- **Un solo fornitore per articolo** (deciso dall'utente il 09/12/2026): tolti il secondo fornitore (`fornitore2_id`) e la provenienza
+  da prototipo, Angular e database (`database/48-togli-fornitore2-provenienza.sql`: i 76 articoli montati che avevano due fornitori
+  passano a MAGAZZINO CENTRALE 900009). Non rimetterli.
 - Scheda fornitore `fornitore.html`: caselle "Sedi che usano questo fornitore" (il nuovo è della sede che lo crea); se esiste già in un'altra sede, "Usalo anche a …" invece del doppione.
   Scheda fornitore `fornitore.html` (`?nuovo=1`, `?cod=…`; colonne in `database/22-scheda-fornitori.sql`): codice automatico (il successivo sotto 003500),
   avviso se nome o partita IVA ci sono già (la P.IVA delle Pie Discepole è comune a tutte le sedi), schede Articoli e Storico.

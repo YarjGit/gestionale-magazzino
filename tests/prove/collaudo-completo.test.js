@@ -135,8 +135,8 @@ describe('Punto 1 – nel database: valori assurdi rifiutati, storico mai cambia
     }
   });
 
-  test('cambiare costo, prezzo e fornitori di un articolo NON cambia i movimenti già chiusi (prezzi, fornitore, giacenza, totali)', async () => {
-    const f1 = await nuovoFornitore(s), f2 = await nuovoFornitore(s), f3 = await nuovoFornitore(s);
+  test('cambiare costo, prezzo e fornitore di un articolo NON cambia i movimenti già chiusi (prezzi, fornitore, giacenza, totali)', async () => {
+    const f1 = await nuovoFornitore(s), f2 = await nuovoFornitore(s);
     const id = await salvaArt(null, { codice: unico('STO'), descrizione: 'Storico', costo_lordo: 10, costo_netto: 10, prezzo_vendita: 20, prezzo_vendita_ivato: 24.4, fornitore_id: f1 });
     const car = await salva(u, { tipo: 'carico_fornitore', sede_id: SMM, fornitore_id: f1 }, [{ articolo_id: id, quantita: 6, prezzo: 10, sconto: 5 }]);
     const ven = await vendita(u, SMM, [{ articolo_id: id, quantita: 2, prezzo: 24.4 }]);
@@ -144,11 +144,11 @@ describe('Punto 1 – nel database: valori assurdi rifiutati, storico mai cambia
       where m.id = any($1::bigint[]) order by m.id`, [[car, ven]])).rows;
     const prima = await foto(), giacPrima = await giacenza(s, SMM, id);
     const { rows: [{ modificato_il }] } = await s.query('select modificato_il from articoli where id = $1', [id]);
-    await salvaArt(id, { descrizione: 'Storico (prezzi nuovi)', costo_lordo: 99, sconto: 50, costo_netto: 49.5, ricarico: 300, prezzo_vendita: 198, prezzo_vendita_ivato: 241.6, fornitore_id: f2, fornitore2_id: f3 }, modificato_il);
+    await salvaArt(id, { descrizione: 'Storico (prezzi nuovi)', costo_lordo: 99, sconto: 50, costo_netto: 49.5, ricarico: 300, prezzo_vendita: 198, prezzo_vendita_ivato: 241.6, fornitore_id: f2 }, modificato_il);
     expect(await foto()).toEqual(prima);
     expect(await giacenza(s, SMM, id)).toBe(giacPrima);
-    const art = (await s.query('select fornitore_id, fornitore2_id, prezzo_vendita_ivato from articoli where id = $1', [id])).rows[0];
-    expect(art).toMatchObject({ fornitore_id: f2, fornitore2_id: f3 });
+    const art = (await s.query('select fornitore_id, prezzo_vendita_ivato from articoli where id = $1', [id])).rows[0];
+    expect(art).toMatchObject({ fornitore_id: f2 });
     expect(Number(art.prezzo_vendita_ivato)).toBe(241.6);
   });
 

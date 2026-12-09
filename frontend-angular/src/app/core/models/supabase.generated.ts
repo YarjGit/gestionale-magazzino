@@ -62,14 +62,12 @@ export type Database = {
           descrizione: string
           fornitore_dedotto: boolean
           fornitore_id: string | null
-          fornitore2_id: string | null
           id: string
           id_vecchio: string | null
           materiali: NonNullable<Json>
           modificato_il: string
           prezzo_vendita: number
           prezzo_vendita_ivato: number
-          provenienza: string | null
           ricarico: number | null
           scaffale: string | null
           sconto: number
@@ -98,14 +96,12 @@ export type Database = {
           descrizione: string
           fornitore_dedotto?: boolean
           fornitore_id?: string | null
-          fornitore2_id?: string | null
           id?: string
           id_vecchio?: string | null
           materiali?: NonNullable<Json>
           modificato_il?: string
           prezzo_vendita?: number
           prezzo_vendita_ivato?: number
-          provenienza?: string | null
           ricarico?: number | null
           scaffale?: string | null
           sconto?: number
@@ -133,14 +129,12 @@ export type Database = {
           descrizione?: string
           fornitore_dedotto?: boolean
           fornitore_id?: string | null
-          fornitore2_id?: string | null
           id?: string
           id_vecchio?: string | null
           materiali?: NonNullable<Json>
           modificato_il?: string
           prezzo_vendita?: number
           prezzo_vendita_ivato?: number
-          provenienza?: string | null
           ricarico?: number | null
           scaffale?: string | null
           sconto?: number
@@ -163,13 +157,6 @@ export type Database = {
           {
             foreignKeyName: "articoli_fornitore_id_fkey"
             columns: ["fornitore_id"]
-            isOneToOne: false
-            referencedRelation: "fornitori"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "articoli_fornitore2_id_fkey"
-            columns: ["fornitore2_id"]
             isOneToOne: false
             referencedRelation: "fornitori"
             referencedColumns: ["id"]

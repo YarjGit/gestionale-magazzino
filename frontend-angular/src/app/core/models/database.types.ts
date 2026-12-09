@@ -167,7 +167,6 @@ export interface Articolo {
   /** EAN-13 della serie interna 200… creato dal gestionale (o vecchio barcode importato). */
   barcode: string | null;
   fornitore_id: string | null;
-  fornitore2_id: string | null;
   fornitore_dedotto: boolean;
   aliquota_iva: string | null; // codice in aliquote_iva (può mancare: allora 22%)
   costo_lordo: Numerico;
@@ -183,7 +182,6 @@ export interface Articolo {
   spese_accessorie: Numerico;
   scorta_minima: number;
   anno_listino: number | null;
-  provenienza: string | null;
   unita_misura: string | null;
   tipologia: string | null;
   categoria: string | null;

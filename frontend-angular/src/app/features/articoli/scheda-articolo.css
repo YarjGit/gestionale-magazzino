@@ -1,4 +1,4 @@
-  /* Scelte a pulsanti (provenienza, unità di misura) */
+  /* Scelte a pulsanti (unità di misura) */
   .scelte { display: flex; flex-wrap: wrap; gap: 4px; }
   .scelte label { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fbfcfe; font-size: 0.82rem; font-weight: 600; color: var(--muted); cursor: pointer; }
   .scelte input { display: none; }

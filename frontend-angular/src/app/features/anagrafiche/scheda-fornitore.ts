@@ -137,7 +137,7 @@ export class SchedaFornitore implements OnDestroy {
     if (!f) return;
     try {
       const p = await this.supabase.pagina<ArticoloFornitore>('articoli', { select: 'codice, descrizione, costo_netto, prezzo_vendita_ivato, attivo',
-        pagina: this.artPagina(), perPagina: this.artPerPagina(), ordina: { colonna: 'codice' }, condizioni: [`fornitore_id.eq.${f.id},fornitore2_id.eq.${f.id}`] });
+        pagina: this.artPagina(), perPagina: this.artPerPagina(), ordina: { colonna: 'codice' }, condizioni: [`fornitore_id.eq.${f.id}`] });
       this.articoli.set(p.righe);
       this.artTotale.set(p.totale);
     } catch (e) { this.avvisi.errore(e); this.articoli.set([]); }

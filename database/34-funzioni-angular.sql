@@ -297,20 +297,20 @@ language sql stable security invoker set search_path = public as $$
       and (select testo from t) <> ''
       and not exists (select 1 from unnest((select p from parole)) w
                       where position(w in lower(a.codice || ' ' || coalesce(a.descrizione, '') || ' ' || coalesce(a.barcode, ''))) = 0)
-      and (not p_solo_fornitore or p_fornitore is null or a.fornitore_id = p_fornitore or a.fornitore2_id = p_fornitore
+      and (not p_solo_fornitore or p_fornitore is null or a.fornitore_id = p_fornitore
            or lower(coalesce(a.barcode, '')) = (select testo from t) or lower(a.codice) = (select testo from t))
   )
   select x.id, x.codice, x.descrizione, x.barcode, x.fornitore_id, x.costo_netto::numeric, x.prezzo_vendita_ivato::numeric,
     coalesce(ai.aliquota, 22)::numeric, x.anno_listino::int, x.unita_misura,
     g.quantita::numeric, ga.quantita::numeric,
-    (p_fornitore is not null and x.fornitore_id is distinct from p_fornitore and x.fornitore2_id is distinct from p_fornitore),
+    (p_fornitore is not null and x.fornitore_id is distinct from p_fornitore),
     x.e_esatto
   from trovati x
   left join aliquote_iva ai on ai.codice = x.aliquota_iva
   left join giacenze g on g.sede_id = p_sede and g.articolo_id = x.id
   left join giacenze ga on p_sede_altra is not null and ga.sede_id = p_sede_altra and ga.articolo_id = x.id
   order by x.e_esatto desc,
-    (p_fornitore is not null and x.fornitore_id is distinct from p_fornitore and x.fornitore2_id is distinct from p_fornitore),
+    (p_fornitore is not null and x.fornitore_id is distinct from p_fornitore),
     x.posto, x.codice
   limit greatest(1, least(p_quanti, 100));
 $$;

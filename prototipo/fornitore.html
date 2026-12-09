@@ -65,7 +65,7 @@
         forn = data;
         if (forn) {
           const { data: art } = await db.from("articoli").select("codice, descrizione, costo_netto, prezzo_vendita_ivato, attivo")
-            .or(`fornitore_id.eq.${forn.id},fornitore2_id.eq.${forn.id}`).order("codice").limit(2000);
+            .eq("fornitore_id", forn.id).order("codice").limit(2000);
           articoli = art || [];
           const { data: leg, error: e3 } = await db.from("fornitori_sedi").select("sede_id").eq("fornitore_id", forn.id);
           if (e3) conSedi = false; else (leg || []).forEach(l => sediUsate.add(l.sede_id));

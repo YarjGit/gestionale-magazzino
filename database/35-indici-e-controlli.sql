@@ -9,7 +9,6 @@ create index if not exists movimenti_fornitore   on movimenti (fornitore_id);   
 create index if not exists movimenti_cliente     on movimenti (cliente_id);
 create index if not exists movimenti_tipo_stato  on movimenti (tipo, stato);                               -- ordini aperti, inventari in corso
 create index if not exists articoli_fornitore    on articoli (fornitore_id);
-create index if not exists articoli_fornitore2   on articoli (fornitore2_id);
 create index if not exists articoli_codice_lower on articoli (lower(codice));                              -- codice esatto (pistola)
 create index if not exists registro_riferimento  on registro_attivita (tabella, riferimento);              -- storico di una scheda
 create index if not exists annullati_riga        on inevasi_annullati (ordine_riga_id);
@@ -50,9 +49,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function spazio_database() to authenticated;
 
--- Controllo: deve dare una riga con indici_ok = 11 e vincolo_ok = true
+-- Controllo: deve dare una riga con indici_ok = 10 e vincolo_ok = true
 select
   (select count(*) from pg_indexes where schemaname = 'public' and indexname in ('movimenti_arrivo', 'movimenti_fornitore', 'movimenti_cliente',
-     'movimenti_tipo_stato', 'articoli_fornitore', 'articoli_fornitore2', 'articoli_codice_lower', 'registro_riferimento', 'annullati_riga',
+     'movimenti_tipo_stato', 'articoli_fornitore', 'articoli_codice_lower', 'registro_riferimento', 'annullati_riga',
      'articoli_codice_trgm', 'articoli_descr_trgm')) as indici_ok,
   exists (select 1 from pg_constraint where conname = 'trasferimento_non_a_se_stessa') as vincolo_ok;

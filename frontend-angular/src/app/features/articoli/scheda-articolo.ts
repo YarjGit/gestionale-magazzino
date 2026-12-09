@@ -24,7 +24,6 @@ interface Modulo {
   descrizione: string;
   barcode: string;
   attivo: boolean;
-  provenienza: string;
   unita: string;
   iva: string;
   scorta: number;
@@ -51,9 +50,8 @@ interface PezzoScheda { articolo_id: string; codice: string; descrizione: string
 interface PezzoTrovato { id: string; codice: string; descrizione: string; costo: number; esatto: boolean }
 
 const UNITA = ['Numero', 'Metri', 'Litri', 'Chili', 'Paia', 'Conf.', 'Dozz.'];
-const PROVENIENZE = ['Magazzino Centrale', 'Fornitori', 'Laboratorio'];
 const VUOTO: Modulo = {
-  codice: '', descrizione: '', barcode: '', attivo: true, provenienza: 'Fornitori', unita: 'Numero', iva: '22', scorta: 0,
+  codice: '', descrizione: '', barcode: '', attivo: true, unita: 'Numero', iva: '22', scorta: 0,
   annoListino: String(new Date().getFullYear()), scaffale: '', annotazioni: '', fornitore: null, fornitoreDedotto: false,
   costoLordo: 0, sconto: 0, ricarico: 100, arrotondamento: 0, confezione: 0, imballaggio: 0, accessorie: 0, materiali: [], componenti: []
 };
@@ -82,7 +80,6 @@ export class SchedaArticolo implements OnDestroy {
   protected readonly sede = inject(SedeService);
 
   protected readonly UNITA = UNITA;
-  protected readonly PROVENIENZE = PROVENIENZE;
   protected readonly ALIQUOTE = ALIQUOTE_ARTICOLO;
   protected readonly numero = numero;
   protected readonly euro = euro;
@@ -162,7 +159,7 @@ export class SchedaArticolo implements OnDestroy {
       this.articolo.set(a);
       this.modulo.set(this.daArticolo(a));
       await this.leggiPezzi(a);
-      this.fornitori.set(await this.fornitoriSede.elenco(sede, [a.fornitore_id, a.fornitore2_id]));
+      this.fornitori.set(await this.fornitoriSede.elenco(sede, [a.fornitore_id]));
       void this.caricaGiacenze(a.id);
     } catch (e) {
       this.errore.set(e instanceof Error ? e.message : String(e));
@@ -177,7 +174,7 @@ export class SchedaArticolo implements OnDestroy {
     const codiceIva = ALIQUOTE_ARTICOLO.find(x => x.perc === perc)?.codice ?? '22';
     const m: Modulo = {
       codice: a.codice, descrizione: a.descrizione, barcode: a.barcode ?? '', attivo: a.attivo !== false,
-      provenienza: a.provenienza ?? (a.fornitore_id ? 'Fornitori' : 'Magazzino Centrale'), unita: a.unita_misura ?? 'Numero', iva: codiceIva,
+      unita: a.unita_misura ?? 'Numero', iva: codiceIva,
       scorta: a.scorta_minima ?? 0, annoListino: a.anno_listino ? String(a.anno_listino) : '', scaffale: a.scaffale ?? '',
       annotazioni: a.annotazioni ?? '', fornitore: a.fornitore_id, fornitoreDedotto: !!a.fornitore_dedotto,
       costoLordo: cent(toNumber(a.costo_lordo) || toNumber(a.costo_netto)), sconto: toNumber(a.sconto),
@@ -418,7 +415,7 @@ export class SchedaArticolo implements OnDestroy {
       codice, descrizione: m.descrizione.trim(), attivo: m.attivo, aliquota_iva: m.iva, fornitore_id: m.fornitore,
       costo_lordo: m.costoLordo, sconto: m.sconto, costo_netto: c.costoNetto, prezzo_vendita: c.prezzoVendita, prezzo_vendita_ivato: c.etichetta,
       scorta_minima: Math.max(0, Math.round(m.scorta || 0)), anno_listino: Number(m.annoListino) || null,
-      provenienza: m.provenienza, unita_misura: m.unita, scaffale: m.scaffale.trim() || null, annotazioni: m.annotazioni.trim() || null,
+      unita_misura: m.unita, scaffale: m.scaffale.trim() || null, annotazioni: m.annotazioni.trim() || null,
       ricarico: m.ricarico, spese_confezione: m.confezione, spese_imballaggio: m.imballaggio, spese_accessorie: m.accessorie,
       arrotondamento: m.arrotondamento, materiali: m.materiali.filter(x => x.materiale || x.fornitore || x.info || x.costo),
       componenti: m.componenti.map(c => ({ articolo_id: c.articolo_id, quantita: c.quantita }))

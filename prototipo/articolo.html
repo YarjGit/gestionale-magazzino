@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/elenco.css">
 <link rel="stylesheet" href="css/scheda.css">
 <style>
-  /* Scelte a pulsanti (provenienza, unità di misura) */
+  /* Scelte a pulsanti (unità di misura) */
   .scelte { display: flex; flex-wrap: wrap; gap: 4px; }
   .scelte label { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fbfcfe; font-size: 0.82rem; font-weight: 600; color: var(--muted); cursor: pointer; }
   .scelte input { display: none; }
@@ -118,7 +118,6 @@
   // IVA dell'articolo: 22%, le ostie 4%, i libri 0% (lo 0% delle sedi estere dipende dalla sede, non dall'articolo)
   const ALIQ = [["22", "22%", 22], ["04", "4% (ostie)", 4], ["0", "0% (libri)", 0]];
   const UNITA = ["Numero", "Metri", "Litri", "Chili", "Paia", "Conf.", "Dozz."];
-  const PROVENIENZE = ["Magazzino Centrale", "Fornitori", "Laboratorio"];
   let FORN = FORNITORI.map((nome, i) => ({ id: i, codice: String(600 + i * 9), nome }));
 
   // Articolo da mostrare: dai dati caricati (esempio o file locale); quello vero arriva dal database
@@ -136,8 +135,8 @@
     const ricarico = a.costo ? Math.round((pv / a.costo - 1) * 10000) / 100 : 100;
     return {
       codice: a.codice, descr: a.descr, barcode: a.barcode || "", disattivato: false,
-      provenienza: a.forn == null || a.forn === -1 ? "Magazzino Centrale" : "Fornitori", unita: "Numero",
-      forn1: a.forn, forn2: null, fornDedotto: !!a.fornDedotto, tipologia: a.forn == null || a.forn === -1 ? "Da magazzino" : "Da fornitore",
+      unita: "Numero",
+      forn1: a.forn, fornDedotto: !!a.fornDedotto, tipologia: a.forn == null || a.forn === -1 ? "Da magazzino" : "Da fornitore",
       categoria: (CATEGORIE.find(c => c.cod === a.codice[0]) || CATEGORIE[0]).cod, sottocategoria: "",
       scaffale: "", varianti: false, listinoExcel: false,
       costoLordo: cent(a.costo), sconto: 0, confezione: 0, imballaggio: 0, accessorie: 0, ricarico, iva,
@@ -211,7 +210,6 @@
           </div>
           ${campo("det-cod", "Codice", `<input class="mod" id="codice" value="${esc(art.codice)}" ${nuovo ? "" : "data-fisso"}>`)}
           ${campo("det-descr", "Descrizione", `<input class="mod" id="descr" value="${esc(art.descr)}">`)}
-          ${campo("det-scelte", "Provenienza", scelte("provenienza", PROVENIENZE, art.provenienza))}
         </div>
         <div class="det-riga">
           <div class="f det-interr">
@@ -620,7 +618,7 @@
       costo_lordo: art.costoLordo, sconto: art.sconto, costo_netto: c.costoNetto,
       prezzo_vendita: c.prezzoVendita, prezzo_vendita_ivato: c.etichetta,
       scorta_minima: Math.max(0, Math.round(+$("fScorta").value || 0)), anno_listino: +$("fAnnoListino").value || null,
-      provenienza: scelto("provenienza"), unita_misura: scelto("unita"),
+      unita_misura: scelto("unita"),
       categoria: art.categoria || null, sottocategoria: art.sottocategoria || null,
       scaffale: testo("fScaffale"), annotazioni: testo("fAnnotazioni"), ricarico: art.ricarico,
       spese_confezione: art.confezione, spese_imballaggio: art.imballaggio, spese_accessorie: art.accessorie, arrotondamento: art.arrotondamento,
@@ -704,7 +702,7 @@
     if (error) throw error;
     // solo i fornitori della sede di lavoro
     FORN = (await soloFornitoriSede(db, forn)).map(f => ({ id: f.id, codice: f.codice, nome: f.ragione_sociale }));
-    ["forn1", "forn2"].forEach(id => { const s = $(id); if (s) { const v = s.value; s.innerHTML = opzFornitori(FORN.some(f => String(f.id) === v) ? v : ""); } });
+    ["forn1"].forEach(id => { const s = $(id); if (s) { const v = s.value; s.innerHTML = opzFornitori(FORN.some(f => String(f.id) === v) ? v : ""); } });
     campiForn.forEach(c => c.aggiorna());
   }).catch(err => avviso("Errore nel leggere i fornitori: " + err.message));
 
@@ -862,7 +860,7 @@
     if (!a) return;
     const { data: giac } = await db.from("giacenze").select("sede_id, quantita").eq("articolo_id", a.id);
     // solo i fornitori della sede di lavoro, più quelli già scritti sull'articolo (anche se sono di un'altra sede)
-    FORN = (await soloFornitoriSede(db, forn, [a.fornitore_id, a.fornitore2_id])).map(f => ({ id: f.id, codice: f.codice, nome: f.ragione_sociale }));
+    FORN = (await soloFornitoriSede(db, forn, [a.fornitore_id])).map(f => ({ id: f.id, codice: f.codice, nome: f.ragione_sociale }));
     const perc = a.aliquote_iva ? +a.aliquote_iva.aliquota : 22;
     const nuovoArt = articoloDa({
       id: a.id, codice: a.codice, descr: a.descrizione, barcode: a.barcode, costo: +a.costo_netto, prezzo: +a.prezzo_vendita_ivato,
@@ -873,8 +871,6 @@
     nuovoArt.sconto = +a.sconto || 0;
     nuovoArt.disattivato = a.attivo === false;
     // campi salvati dalla scheda (se ci sono): spese e ricarico rifanno lo stesso calcolo del prezzo
-    nuovoArt.forn2 = a.fornitore2_id || null;
-    if (a.provenienza) nuovoArt.provenienza = a.provenienza;
     if (a.unita_misura) nuovoArt.unita = a.unita_misura;
     if (a.tipologia) nuovoArt.tipologia = a.tipologia;
     if (a.categoria) nuovoArt.categoria = a.categoria;
