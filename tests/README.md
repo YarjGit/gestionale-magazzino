@@ -27,6 +27,9 @@ npm test
 ```
 
 - Le stesse prove sul Supabase locale (alla fine rimette i dati finti): `$env:DB='locale'; npm test`
+  oppure doppio clic su `Verifica completa su Docker.bat` (prove del database + Playwright del prototipo).
+  `prove/verifica-completa.test.js` (09/12/2026): fornitore2/provenienza spariti, fornitori e articoli cancellati, giacenza iniziale,
+  vendite con pistola (barcode con anno o di oggi) e codice a mano, semilavorati A99/ e montaggio, inevasi mai negativi.
 - Pagine vere del prototipo nel browser (Playwright; il prototipo è servito su http://localhost:8090, che usa il Supabase locale): `npx playwright test`
 - Pagine vere della versione Angular (avvia da solo `ng serve` sulla 4200): `npx playwright test -c playwright.angular.config.mjs`
 - Una prova sola: `npx vitest run prove/inventario.test.js`
