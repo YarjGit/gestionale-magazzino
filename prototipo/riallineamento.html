@@ -85,7 +85,7 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261209"></script>
-<script src="js/movimenti-db.js?v=20261208"></script>
+<script src="js/movimenti-db.js?v=20261209"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
   // ?nuovo=1 nuovo · ?db=12 inventario salvato (in corso = Provvisorio, si continua a contare; confermato = Definitivo, solo da guardare).
@@ -441,7 +441,7 @@
     };
     const pulisci = () => { $("spara").value = ""; $("quanti").value = 1; $("suggSpara").classList.remove("show"); $("spara").focus(); };
     const prendi = a => {
-      const n = Math.max(1, num($("quanti").value) || 1);
+      const n = Math.max(1, Math.round(num($("quanti").value)) || 1);   // pezzi interi (09/12/2026)
       // etichetta con l'anno: il pezzo va subito sul suo anno, senza cartellino
       const conAnno = leggiBarcodeAnno($("spara").value);
       const anno = conAnno && conAnno.numero === a.numero && conAnno.anno <= annoOggi ? conAnno.anno : annoOggi;
@@ -476,7 +476,7 @@
     };
     $("righeContati").onchange = e => {
       if (e.target.dataset.annoK) cambiaRiga(e.target.dataset.annoK, null, +e.target.value);
-      else if (e.target.dataset.k) cambiaRiga(e.target.dataset.k, num(e.target.value));
+      else if (e.target.dataset.k) cambiaRiga(e.target.dataset.k, Math.round(num(e.target.value)));
     };
     $("tab-nonsparati").onclick = e => {
       const b = e.target.closest("button");
@@ -492,7 +492,7 @@
       const id = e.target.dataset.mod;
       if (!id) return;
       const a = ARTICOLI.find(x => x.id === id);
-      const n = num(e.target.value);
+      const n = Math.round(num(e.target.value));   // pezzi interi (09/12/2026)
       if (!n) return;
       sparaArticolo(a, n);
       avviso(`${a.codice}: ${q2(n)} contati sul ${annoOggi} (aggiunto tra i contati)`);

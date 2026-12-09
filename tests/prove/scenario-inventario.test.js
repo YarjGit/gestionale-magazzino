@@ -51,7 +51,7 @@ const righeInv = (conteggi) => conteggi.map((c) => c.azione ? { articolo_id: c.i
 const salvaInv = (sede, motivo, righe, id = null, c = u) => rpc(c, 'salva_movimento', [id, { tipo: 'riallineamento', stato: 'Provvisorio', sede_id: sede, motivo, data_movimento: OGGI,
   causale: `Inventario di prova (${motivo})`, spese: 0 }, righe], ['bigint', 'jsonb', 'jsonb']);
 
-/** Articoli finti con costo "scomodo" (decimali, centesimi), alcuni a metri (quantità con decimali). */
+/** Articoli finti con costo "scomodo" (decimali, centesimi), alcuni a metri (dal 09/12/2026 contati anche loro a numeri interi, database/51). */
 async function creaArticoli(prefisso, n) {
   const lista = [];
   const valori = [];
@@ -75,7 +75,7 @@ async function caricaAnniMisti(sede, articoli, conZero) {
       const quanti = intero(1, 4);
       for (let k = 0; k < quanti; k++) {
         const y = ANNI[intero(0, ANNI.length - 1)];
-        const q = a.metri ? cent(intero(1, 40) / 2) : intero(1, 25);
+        const q = a.metri ? intero(1, 40) : intero(1, 25);
         l[y] = cent((l[y] || 0) + q);
       }
       for (const [y, q] of Object.entries(l)) perAnno.get(Number(y)).push({ articolo_id: a.id, quantita: q, prezzo: a.costo, anno_acquisto: Number(y) });
@@ -134,7 +134,7 @@ describe('Scenario inventario: Magazzino Centrale e CAL SMM Roma', () => {
       for (const y of anni) {
         const base = Math.max(0, part[y] || 0);
         const delta = caso() < 0.6 ? 0 : intero(-3, 4);                    // 40% con differenza
-        const contati = a.metri ? cent(Math.max(0, base + delta / 2)) : Math.max(0, base + delta);
+        const contati = Math.max(0, base + delta);
         pass1.push({ id: a.id, costo: a.costo, anno: y, contati });
       }
     }
@@ -310,7 +310,7 @@ describe('Scenario inventario: Magazzino Centrale e CAL SMM Roma', () => {
     bozza = await salva(u, { tipo: 'vendite_giornaliere', stato: 'Provvisorio', sede_id: SMM, _doppia_ok: true, causale: 'Vendite del ' + OGGI }, [{ articolo_id: vend.id, quantita: 2, prezzo: 5 }]);
     nota('SMM durante', 'giornata di vendita Provvisoria (bozza) salvata durante l\'inventario', true, !!bozza);
     // diminuzione durante l'inventario: bloccata dal database (46), non solo l'avviso nella pagina
-    const dim = await errore(salva(u, { tipo: 'diminuzione_giacenza', sede_id: SMM, motivo: 'Rotta' }, [{ articolo_id: artSMM[2].id, quantita: 0.5, prezzo: 1 }]));
+    const dim = await errore(salva(u, { tipo: 'diminuzione_giacenza', sede_id: SMM, motivo: 'Rotta' }, [{ articolo_id: artSMM[2].id, quantita: 1, prezzo: 1 }]));
     R.dati.diminuzioneDuranteSMM = dim === null ? 'permessa (non bloccata dal database)' : dim;
     nota('SMM durante', 'diminuzione durante l\'inventario: bloccata dal database', true, /Inventario in corso/.test(dim || ''));
     if (dim === null) await s.query(`delete from movimenti where id = (select max(id) from movimenti where tipo = 'diminuzione_giacenza' and sede_id = $1)`, [SMM]);

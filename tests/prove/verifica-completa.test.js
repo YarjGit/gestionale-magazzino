@@ -142,13 +142,11 @@ describe('3 – Vendite CAL SMM: pistola (barcode con anno o di oggi) e codice a
     expect(await contiTornano(SMM, id)).toBe(7);
   });
 
-  test('(osservazione) quantità con decimali su un articolo a pezzi: il database le accetta', async () => {
+  test('quantità con la virgola: rifiutate (deciso il 09/12/2026, database/51), la giacenza non cambia', async () => {
     const id = await nuovoArt();
     await carico(u, SMM, id, 2);
-    const e = await errore(vendita(u, SMM, [{ articolo_id: id, quantita: 0.5 }]));
-    // oggi nessuna regola distingue articoli a pezzi da quelli a metri: la vendita di mezzo pezzo passa
-    expect(e).toBeNull();
-    expect(await contiTornano(SMM, id)).toBe(1.5);
+    expect(await errore(vendita(u, SMM, [{ articolo_id: id, quantita: 0.5 }]))).toMatch(/QUANTITA_DECIMALE/);
+    expect(await contiTornano(SMM, id)).toBe(2);
   });
 });
 
@@ -188,13 +186,7 @@ describe('5 – Magazzino Centrale: semilavorati A99/ e montaggio', () => {
     expect(await errore(rpc(u, 'annulla_movimento', [m], ['bigint']))).not.toBeNull();
   });
 
-  test('(osservazione) vendita nel Magazzino Centrale: il database la blocca?', async () => {
-    const id = await nuovoArt();
-    await carico(u, MC, id, 2);
-    const e = await errore(vendita(u, MC, [{ articolo_id: id, quantita: 1 }]));
-    // la regola "il Magazzino Centrale non fa vendite" (05/12/2026) è solo nelle pagine: il database accetta
-    expect(e).toBeNull();
-  });
+  // "Il Magazzino Centrale non fa vendite" (05/12/2026) è nelle pagine e nel menu: dal gestionale non si può fare (va bene così, 09/12/2026)
 });
 
 // ======================================================================================================

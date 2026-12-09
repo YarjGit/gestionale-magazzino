@@ -162,13 +162,14 @@ describe('Vendite giornaliere del negozio ed e-commerce', () => {
     expect(await giacenza(s, sede, a.id)).toBe(40 - ok);
   });
 
-  test('vendita con quantità decimale (metri) e prezzo con troppi decimali: arrotondati al centesimo', async () => {
+  test('prezzo con troppi decimali: arrotondato al centesimo; quantità con la virgola rifiutata (51, 09/12/2026)', async () => {
     const a = await nuovoArticolo(s);
-    await carico(admin, SEDI.smm, a.id, 10.5);
-    const id = await vendita(admin, SEDI.smm, [{ articolo_id: a.id, quantita: 2.25, prezzo: 3.333 }]);
+    await carico(admin, SEDI.smm, a.id, 10);
+    const id = await vendita(admin, SEDI.smm, [{ articolo_id: a.id, quantita: 2, prezzo: 3.333 }]);
     const r = (await s.query('select quantita, prezzo from movimenti_righe where movimento_id = $1', [id])).rows[0];
-    expect(Number(r.quantita)).toBe(2.25);
+    expect(Number(r.quantita)).toBe(2);
     expect(Number(r.prezzo)).toBe(3.33);
-    expect(await giacenza(s, SEDI.smm, a.id)).toBe(8.25);
+    expect(await errore(vendita(admin, SEDI.smm, [{ articolo_id: a.id, quantita: 2.25 }]))).toMatch(/QUANTITA_DECIMALE/);
+    expect(await giacenza(s, SEDI.smm, a.id)).toBe(8);
   });
 });

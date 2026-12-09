@@ -45,11 +45,20 @@ describe('Carico e vendita', () => {
     expect(await giacenza(s, MC, a.id)).toBe(2);
   });
 
-  test('quantità con decimali (metri) sono ammesse e sommate bene', async () => {
+  test('quantità con la virgola (anche metri): rifiutate in carico, vendita, inventario e annullo inevasi (51, 09/12/2026)', async () => {
     const a = await nuovoArticolo(s);
-    await carico(u, SMM, a.id, 2.5);
-    await vendita(u, SMM, [{ articolo_id: a.id, quantita: 0.75 }]);
-    expect(await giacenza(s, SMM, a.id)).toBe(1.75);
+    expect(await errore(carico(u, SMM, a.id, 2.5))).toMatch(/QUANTITA_DECIMALE/);
+    await carico(u, SMM, a.id, 3);
+    expect(await errore(vendita(u, SMM, [{ articolo_id: a.id, quantita: 0.75 }]))).toMatch(/QUANTITA_DECIMALE/);
+    expect(await errore(salva(u, { tipo: 'riallineamento', stato: 'Provvisorio', sede_id: SMM }, [{ articolo_id: a.id, quantita: 0, quantita_contata: 1.5 }]))).toMatch(/QUANTITA_DECIMALE/);
+    // anche scrivendo direttamente nella tabella
+    const r = (await s.query(`select r.id from movimenti_righe r join movimenti m on m.id = r.movimento_id where r.articolo_id = $1 limit 1`, [a.id])).rows[0];
+    expect(await errore(s.query('update movimenti_righe set quantita = 2.5 where id = $1', [r.id]))).toMatch(/QUANTITA_DECIMALE/);
+    // composizione di un montato con mezzo pezzo: rifiutata
+    const montato = await nuovoArticolo(s);
+    expect(await errore(s.query('update articoli set componenti = $1::jsonb where id = $2', [JSON.stringify([{ articolo_id: a.id, quantita: 0.5 }]), montato.id])))
+      .toMatch(/componenti_senza_decimali/);
+    expect(await giacenza(s, SMM, a.id)).toBe(3);
   });
 });
 

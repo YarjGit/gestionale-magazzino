@@ -77,6 +77,8 @@ function avviaRighe(cfg) {
   const estera = () => !!(cfg.sedeEstera && cfg.sedeEstera());
   const altro = art => !!(cfg.altroFornitore && cfg.altroFornitore(art));
   const num = s => +String(s).replace(/\./g, "").replace(",", ".") || 0;
+  // quantità: sempre numeri interi (09/12/2026, database/51); "2,5" o "2.5" → 3
+  const qtaIntera = s => Math.round(+String(s).replace(",", ".") || 0);
   const colonne = (cfg.spedita ? 11 : 10) - (cfg.senzaAnno ? 1 : 0) - (cfg.senzaOrdinata ? 1 : 0) - (cfg.senzaSconto ? 1 : 0);
 
   // Prezzo totale della riga, sempre al centesimo. Acquisti: IVA aggiunta (3 × 18,50 al 22% = 67,71);
@@ -203,9 +205,10 @@ function avviaRighe(cfg) {
     if (campo === "prezzo") r.prezzo = Math.round(num(e.target.value) * 100) / 100;
     else if (campo === "sconto") r.sconto = Math.min(100, Math.max(0, +e.target.value || 0));
     else if (campo === "iva") r.iva = e.target.value;
-    else if ((campo === "sped" || campo === "qta") && oltreGiacenza(r.articolo, altriPezzi(r.articolo, r) + Math.max(1, +e.target.value || 0))) { disegna(); return; }   // torna il numero di prima
-    else if (campo === "sped") { r.sped = Math.max(cfg.soloSpedita ? 1 : 0, +e.target.value || 0); if (cfg.soloSpedita) r.qta = r.sped; }
-    else { const prima = r.qta; r.qta = Math.max(1, +e.target.value || 1); if (r.sped === prima) r.sped = r.qta; }
+    // quantità sempre intere (09/12/2026): 2,5 → 3
+    else if ((campo === "sped" || campo === "qta") && oltreGiacenza(r.articolo, altriPezzi(r.articolo, r) + Math.max(1, qtaIntera(e.target.value)))) { disegna(); return; }   // torna il numero di prima
+    else if (campo === "sped") { r.sped = Math.max(cfg.soloSpedita ? 1 : 0, qtaIntera(e.target.value)); if (cfg.soloSpedita) r.qta = r.sped; }
+    else { const prima = r.qta; r.qta = Math.max(1, qtaIntera(e.target.value) || 1); if (r.sped === prima) r.sped = r.qta; }
     r.tot = totRiga(r);
     cambiato();
   };
@@ -334,7 +337,7 @@ function avviaRighe(cfg) {
   }
   const aggiungiDaCampo = art => {
     if (!puo()) return;
-    if (!aggiungi(art, Math.max(1, +$("addQta").value || 1))) { $("addArt").select(); return; }
+    if (!aggiungi(art, Math.max(1, qtaIntera($("addQta").value) || 1))) { $("addArt").select(); return; }
     $("addArt").value = ""; $("addQta").value = 1;
     $("suggArt").classList.remove("show");
   };

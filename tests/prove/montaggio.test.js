@@ -106,14 +106,16 @@ describe('Calcolo dei pezzi montabili e montaggio (codice vero del prototipo)', 
     expect(await massimo(sede, ass)).toBe(2);
   });
 
-  test('decimali (metri): 0,5 m per pezzo con 2,3 m → 4 pezzi, restano 0,3 m', async () => {
+  test('niente decimali (51, 09/12/2026): mezzo pezzo per montato e carichi con la virgola rifiutati; 2 m per pezzo con 9 m → 4, resta 1', async () => {
     const sede = await sedePulita(SEDI.se);
     const [ass, nastro] = [await prodotto(), await prodotto()];
-    await ricetta(ass, [[nastro, 0.5]]);
-    await carico(u, sede, nastro.id, 2.3);
+    expect(await errore(ricetta(ass, [[nastro, 0.5]]))).toMatch(/componenti_senza_decimali/);
+    expect(await errore(carico(u, sede, nastro.id, 2.3))).toMatch(/QUANTITA_DECIMALE/);
+    await ricetta(ass, [[nastro, 2]]);
+    await carico(u, sede, nastro.id, 9);
     expect(await massimo(sede, ass)).toBe(4);
     await monta(sede, ass, 4);
-    expect(await giacenza(s, sede, nastro.id)).toBeCloseTo(0.3, 2);
+    expect(await giacenza(s, sede, nastro.id)).toBe(1);
     await coerente([ass, nastro], [sede]);
   });
 

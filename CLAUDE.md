@@ -197,6 +197,11 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   Prototipo (09/12/2026): `leggiBarcodeAnno` / `barcodeConAnno` / `INIZIO_BARCODE_ANNO` in `js/dati-articoli.js` (ora caricato con `?v=`):
   ricerca e pistola di tutte le schede trovano l'articolo dal numero interno; inventario (`riallineamento.html`) mette il pezzo sull'anno
   dell'etichetta senza cartellino; `etichette.html` stampa il barcode con l'anno dal 2027 (`?conAnno=1` per provarlo prima). Da fare: Angular.
+- **Quantità sempre intere** (deciso dall'utente il 09/12/2026, anche le stoffe a metri): `database/51-quantita-intere.sql` (eseguito il 09/12/2026:
+  0 decimali, 0 giacenze negative) ha arrotondato le 8 giacenze di partenza con decimali (12,50 → 13 …) e rifiuta ogni quantità con la virgola
+  (`QUANTITA_DECIMALE`, vincoli su `movimenti_righe`, `inevasi_annullati` e composizione dei montati). Prototipo: caselle quantità arrotondate
+  (`qtaIntera` in `righe-movimento.js`, inventario, "Composto da") e controllo in `salvaMovimentoDb`. I prezzi restano a due decimali;
+  i "Materiali" della scheda articolo restano liberi. Da fare: Angular.
 
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una

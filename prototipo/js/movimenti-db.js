@@ -438,9 +438,14 @@ function erroreLavoroInsieme(error) {
   if (codice === "GIORNATA_ESISTE") e = Object.assign(new Error(`Un altro computer ha appena creato la giornata di questo giorno (#${a}).`), { code: "GIORNATA_ESISTE", idAltra: +a });
   if (codice === "ORDINE_GIA_CARICATO") e = Object.assign(new Error(`Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${a}.`), { code: "ORDINE_GIA_CARICATO" });
   if (codice === "ORDINE_GIA_PREPARATO") e = Object.assign(new Error(`Nel frattempo un altro computer ha già mandato questi articoli dell'ordine: ${a}. Ricarica la pagina per vedere quanto resta da mandare.`), { code: "ORDINE_GIA_PREPARATO" });
+  if (codice === "QUANTITA_DECIMALE") e = Object.assign(new Error(`Le quantità devono essere numeri interi, senza virgola (${a}).`), { code: "QUANTITA_DECIMALE" });
   return e || error;
 }
+// Quantità sempre intere (09/12/2026, database/51): anche le stoffe a metri si contano a numeri interi
+const quantitaIntera = q => q == null || Number(q) === Math.trunc(Number(q));
 async function salvaMovimentoDb(db, mov, righe, id) {
+  const conVirgola = righe.find(r => !quantitaIntera(r.quantita) || !quantitaIntera(r.quantita_contata));
+  if (conVirgola) throw Object.assign(new Error(`Le quantità devono essere numeri interi, senza virgola (${conVirgola.quantita_contata ?? conVirgola.quantita}).`), { code: "QUANTITA_DECIMALE" });
   if (!funzioniDbAssenti) {
     const conVersione = id && VERSIONI_MOV[id] ? { ...mov, _versione: VERSIONI_MOV[id] } : mov;
     const { data, error } = await db.rpc("salva_movimento", { p_id: id || null, p_mov: conVersione, p_righe: righe });

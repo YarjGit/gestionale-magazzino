@@ -103,7 +103,7 @@
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
-<script src="js/movimenti-db.js?v=20261208"></script>
+<script src="js/movimenti-db.js?v=20261209"></script>
 <script>
   // Scheda articolo (?cod=A01/P), come nel gestionale attuale: Dettagli con il calcolo del prezzo,
   // Materiali, Giacenza (per anno di acquisto, reale e virtuale), Giacenza altre sedi, Movimenti, Storico modifiche.
@@ -394,7 +394,8 @@
   $("righeComp").addEventListener("change", e => {
     const el = e.target.closest("[data-comp]");
     if (!el) return;
-    art.componenti[+el.dataset.comp].quantita = Math.max(0.01, +el.value.replace(/\./g, "").replace(",", ".") || 1);
+    // pezzi per montato: sempre interi (09/12/2026, database/51)
+    art.componenti[+el.dataset.comp].quantita = Math.max(1, Math.round(+el.value.replace(/\./g, "").replace(",", ".") || 1));
     disegnaComponenti();
   });
   $("righeComp").addEventListener("click", e => {
