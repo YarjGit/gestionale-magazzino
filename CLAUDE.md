@@ -190,6 +190,11 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   In Angular dal 30/11/2026: `shared/montaggio.ts` (MontaggioService + una sola finestra nella cornice), scheda "Composto da" con "Monta adesso",
   proposta dopo carico/aumento Definitivo e tasto "🧩 Monta" nelle schede salvate.
 
+- **Barcode con l'anno** (deciso il 09/12/2026, prova con la pistola riuscita): dal 1/1/2027 le etichette nuove hanno l'EAN-13
+  `2 + AA + numero interno (9 cifre) + controllo`; quelle di oggi restano valide. In vendita si toglie **sempre dal lotto più vecchio**
+  (anche col codice scritto a mano). Database: `database/50-barcode-con-anno.sql` (`articoli.numero_interno`, `barcode_con_anno`,
+  `leggi_barcode`; prove in `tests/prove/barcode-anno.test.js`), **da eseguire dall'utente**. Da fare: prototipo (etichette, pistola), poi Angular.
+
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`

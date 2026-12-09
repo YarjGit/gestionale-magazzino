@@ -166,6 +166,8 @@ export interface Articolo {
   descrizione: string;
   /** EAN-13 della serie interna 200… creato dal gestionale (o vecchio barcode importato). */
   barcode: string | null;
+  /** Numero fisso dell'articolo, dentro i barcode con l'anno (database/50-barcode-con-anno.sql); lo dà il database. */
+  numero_interno: number | null;
   fornitore_id: string | null;
   fornitore_dedotto: boolean;
   aliquota_iva: string | null; // codice in aliquote_iva (può mancare: allora 22%)

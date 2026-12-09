@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 08/12/2026.
+ * Ultima generazione: 09/12/2026.
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -66,6 +66,7 @@ export type Database = {
           id_vecchio: string | null
           materiali: NonNullable<Json>
           modificato_il: string
+          numero_interno: number | null
           prezzo_vendita: number
           prezzo_vendita_ivato: number
           ricarico: number | null
@@ -100,6 +101,7 @@ export type Database = {
           id_vecchio?: string | null
           materiali?: NonNullable<Json>
           modificato_il?: string
+          numero_interno?: number | null
           prezzo_vendita?: number
           prezzo_vendita_ivato?: number
           ricarico?: number | null
@@ -133,6 +135,7 @@ export type Database = {
           id_vecchio?: string | null
           materiali?: NonNullable<Json>
           modificato_il?: string
+          numero_interno?: number | null
           prezzo_vendita?: number
           prezzo_vendita_ivato?: number
           ricarico?: number | null
@@ -986,6 +989,10 @@ export type Database = {
       }
       _movimento_dopo_inventario: { Args: { p_id: number }; Returns: number }
       _ordini_di_origine: { Args: { p_id: number }; Returns: number[] }
+      _prossimo_numero_interno: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       _riapri_ordini: { Args: { p_ordini: number[] }; Returns: undefined }
       _scrivi_anagrafica: {
         Args: {
@@ -1112,6 +1119,10 @@ export type Database = {
           sede_id: string
           sede_nome: string
         }[]
+      }
+      barcode_con_anno: {
+        Args: { p_anno: number; p_articolo: string }
+        Returns: string
       }
       blocca_articoli: {
         Args: { p_articoli: string[]; p_sede: string }
@@ -1334,6 +1345,13 @@ export type Database = {
           giacenza: number
           id: string
           totale: number
+        }[]
+      }
+      leggi_barcode: {
+        Args: { p_codice: string }
+        Returns: {
+          anno: number
+          articolo_id: string
         }[]
       }
       motivo_non_eliminabile: { Args: { p_id: number }; Returns: string }
