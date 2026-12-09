@@ -82,7 +82,6 @@
 
   .codice { font-family: "JetBrains Mono", monospace; font-size: 0.82rem; color: var(--accent); font-weight: 500; }
   .descr { max-width: 250px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-  .prov { max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
   .giac {
     display: inline-block;
@@ -166,8 +165,7 @@
         <div class="f c2"><label for="fCodDa">Codice da – a</label>
           <div class="coppia"><input id="fCodDa" type="text" placeholder="da" aria-label="Da codice"><input id="fCodA" type="text" placeholder="a" aria-label="A codice"></div>
         </div>
-        <div class="f c3"><label for="fProv">Provenienza</label><select id="fProv"><option value="">Tutte</option></select></div>
-        <div class="f c3"><label for="fCod">Codice, nome o barcode</label><input id="fCod" type="text" placeholder="Anche solo una parte…"></div>
+        <div class="f c6"><label for="fCod">Codice, nome o barcode</label><input id="fCod" type="text" placeholder="Anche solo una parte…"></div>
         <div class="f c2"><label for="fImp">Importato</label><select id="fImp"><option value="">Tutti</option><option value="si">Sì</option><option value="no">No</option></select></div>
         <div class="f c2"><label for="fAnno">Anno listino</label><input id="fAnno" type="number" placeholder="es. 2026"></div>
         <div class="f c2"><label for="fPrMin">Prezzo da – a</label>
@@ -241,7 +239,6 @@
   const COLONNE = [
     { k: "codice", t: "Codice", sort: a => a.codice, html: a => `<td><span class="codice">${esc(a.codice)}</span></td>` },
     { k: "descr", t: "Descrizione", sort: a => a.descr, html: a => `<td><div class="descr" title="${esc(a.descr)}">${esc(a.descr)}</div></td>` },
-    { k: "prov", t: "Provenienza", sort: a => a.prov, html: a => `<td><div class="prov">${esc(a.prov)}</div></td>` },
     { k: "giac", t: "Giacenza", num: true, sort: a => a.giac ?? -999, html: a => `<td class="num"><span class="giac ${classeGiac(a.giac)}" title="${a.giac == null ? "Mai movimentato" : ""}">${a.giac ?? "–"}</span></td>` },
     { k: "prezzo", t: "Costo / Prezzo", num: true, sort: a => a.prezzo, html: a => `<td class="prezzi"><div class="costo">${numero(a.costo)}</div><div class="prezzo">${numero(a.prezzo)}</div></td>` },
     { k: "ricarico", t: "Ricarico", num: true, sort: a => a.costo ? a.prezzo / a.costo : -1, html: a => `<td class="num ricarico">${a.costo ? "×" + (a.prezzo / a.costo).toLocaleString("it-IT", { maximumFractionDigits: 1 }) : "–"}</td>` },
@@ -258,7 +255,6 @@
   FORNITORI.forEach((f, i) => $("fForn").insertAdjacentHTML("beforeend", `<option value="${i}">${esc(f)}</option>`));
   // Il fornitore si cerca scrivendo nome o codice (js/cerca-fornitore.js); l'elenco è quello della tendina
   const campoForn = campoCercaFornitore($("fForn"), () => [...$("fForn").options].filter(o => o.value).map(o => ({ id: o.value, codice: o.dataset.codice || "", nome: o.dataset.nome || o.text })), { vuoto: "Tutti" });
-  SEDI.forEach(s => $("fProv").insertAdjacentHTML("beforeend", `<option>${esc(s.nome)}</option>`));
 
   // Schede rapide in base alla giacenza
   const TABS = [
@@ -268,7 +264,7 @@
     { k: "neg", t: "Negativi", colore: "#c62828", f: a => a.giac < 0 }
   ];
 
-  const CAMPI = ["fForn", "fCodDa", "fCodA", "fProv", "fCod", "fImp", "fAnno", "fPrMin", "fPrMax", "fIva"];
+  const CAMPI = ["fForn", "fCodDa", "fCodA", "fCod", "fImp", "fAnno", "fPrMin", "fPrMax", "fIva"];
 
   function filtra() {
     const q = $("cerca").value;
@@ -278,7 +274,6 @@
       if (!t.f(a)) return false;
       if ($("fSolo").checked && !(a.giac > 0)) return false;
       if ($("fForn").value !== "" && String(a.forn) !== $("fForn").value) return false;
-      if ($("fProv").value && a.prov !== $("fProv").value) return false;
       if ($("fCodDa").value && a.codice.toLowerCase() < $("fCodDa").value.toLowerCase()) return false;
       if ($("fCodA").value && a.codice.toLowerCase() > $("fCodA").value.toLowerCase() + "￿") return false;
       if (!corrispondeArticolo(a, cod)) return false;
@@ -354,7 +349,7 @@
     disegna();
   };
   ["cerca", "fCodDa", "fCodA", "fCod", "fAnno", "fPrMin", "fPrMax"].forEach(id => $(id).addEventListener("input", () => { pagina = 1; disegna(); }));
-  ["fForn", "fProv", "fImp", "fIva", "fSolo", "perPagina"].forEach(id => $(id).addEventListener("change", () => { pagina = 1; disegna(); }));
+  ["fForn", "fImp", "fIva", "fSolo", "perPagina"].forEach(id => $(id).addEventListener("change", () => { pagina = 1; disegna(); }));
   $("azzera").onclick = () => { CAMPI.forEach(id => $(id).value = ""); $("fSolo").checked = false; campoForn.aggiorna(); disegna(); };
   $("filtriHead").onclick = () => $("filtri").classList.toggle("chiusi");
   $("prec").onclick = () => { pagina--; disegna(); };
@@ -384,8 +379,8 @@
   });
 
   // Esporta in Excel (.xlsx)
-  const esporta = () => esportaExcel("articoli", "Articoli", [["Codice", "Descrizione", "Provenienza", "Giacenza", "Costo", "Prezzo", "Barcode", "IVA"]]
-    .concat(filtra().map(a => [a.codice, a.descr, a.prov, a.giac ?? "", numero(a.costo), numero(a.prezzo), a.barcode, a.iva + "%"])));
+  const esporta = () => esportaExcel("articoli", "Articoli", [["Codice", "Descrizione", "Giacenza", "Costo", "Prezzo", "Barcode", "IVA"]]
+    .concat(filtra().map(a => [a.codice, a.descr, a.giac ?? "", numero(a.costo), numero(a.prezzo), a.barcode, a.iva + "%"])));
   $("esporta").onclick = esporta;
 
   // Menu Import/Export
@@ -430,7 +425,6 @@
     // Giacenza mostrata: quella della sede di lavoro scelta in alto
     const sede = trovaSede(leggiSede()).nome;
     await caricaArticoliDalDb(db, ID_SEDI_DB[sede]);
-    ARTICOLI.forEach(a => a.prov = sede);
     // Menu Fornitore: tutti i fornitori del database al posto dei 9 di esempio
     let forn;
     if (db.erpnext) forn = await fornitoriDaErp();

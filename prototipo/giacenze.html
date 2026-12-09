@@ -119,7 +119,6 @@
         <div class="f c2"><label for="fCodDa">Codice da – a</label>
           <div class="coppia"><input id="fCodDa" type="text" placeholder="da" aria-label="Da codice"><input id="fCodA" type="text" placeholder="a" aria-label="A codice"></div>
         </div>
-        <div class="f c3" hidden><label for="fProv">Provenienza</label><select id="fProv"><option value="">Tutte</option></select></div>
         <div class="f c2"><label for="fSenzaCosto">Senza costo</label><label class="switch"><input type="checkbox" id="fSenzaCosto"><span></span></label></div>
         <div class="f c2"><label for="fTutti" title="Anche gli articoli che questa sede non ha mai avuto (giacenza 0)">Anche senza giacenza</label><label class="switch"><input type="checkbox" id="fTutti"><span></span></label></div>
         <div class="f c3"><label for="fCat">Categoria</label><select id="fCat"><option value="">Tutte</option></select></div>
@@ -253,10 +252,9 @@
   let pagina = 1;
   const selezionati = new Set();
 
-  SEDI.forEach(s => $("fProv").insertAdjacentHTML("beforeend", `<option>${esc(s.nome)}</option>`));
   CATEGORIE.forEach(c => $("fCat").insertAdjacentHTML("beforeend", `<option value="${c.cod}">${c.cod} – ${c.descr}</option>`));
 
-  const CAMPI = ["fCodDa", "fCodA", "fProv", "fCat"];
+  const CAMPI = ["fCodDa", "fCodA", "fCat"];
 
   function filtra() {
     const q = $("cerca").value.trim().toLowerCase();
@@ -337,7 +335,7 @@
     disegna();
   };
   ["cerca", "fCodDa", "fCodA"].forEach(id => $(id).addEventListener("input", () => { pagina = 1; disegna(); }));
-  ["fAnno", "fProv", "fCat", "fSenzaCosto", "fTutti", "perPagina"].forEach(id => $(id).addEventListener("change", () => { pagina = 1; disegna(); }));
+  ["fAnno", "fCat", "fSenzaCosto", "fTutti", "perPagina"].forEach(id => $(id).addEventListener("change", () => { pagina = 1; disegna(); }));
   $("azzera").onclick = () => { CAMPI.forEach(id => $(id).value = ""); $("fSenzaCosto").checked = false; $("fTutti").checked = false; disegna(); };
   $("filtriHead").onclick = () => $("filtri").classList.toggle("chiusi");
   $("prec").onclick = () => { pagina--; disegna(); };
