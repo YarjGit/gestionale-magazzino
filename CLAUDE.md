@@ -211,6 +211,11 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   i "Materiali" della scheda articolo restano liberi. Angular (09/12/2026): quantità arrotondate in righe, trasferimento, inventario e "Composto da",
   messaggio `QUANTITA_DECIMALE` in `supabase.service.ts`.
 
+- **Codici doppi uniti e vecchie etichette** (09/12/2026): `database/54-unisci-codici-doppi.sql` (eseguito) ha unito i codici di CAL SMM in quelli
+  del Magazzino Centrale (17 codici tolti, disattivati). `database/55-vecchie-etichette-codici-uniti.sql` (**da eseguire dall'utente**; se si riesegue
+  il 34, 48, 50, 52 o 53, rieseguire il 55): colonna `articoli.unito_in`, `leggi_barcode` e `cerca_articoli` portano barcode e codice del codice tolto
+  al codice che resta; prototipo: `unisciVecchieEtichette` in `js/dati-articoli.js`. Prova massiva: `tests/prove/prova-massiva.test.js`
+  (giacenze per sede e anno ricontate pezzo per pezzo, inevasi, pezzi in viaggio; più grande con `$env:ARTICOLI=150; $env:GIRI=6`).
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`

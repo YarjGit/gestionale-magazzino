@@ -127,6 +127,12 @@ select setval(pg_get_serial_sequence('movimenti_righe', 'id'), 5000);
 
 alter table movimenti enable trigger user;
 alter table articoli enable trigger user;
+-- numero interno come sul database vero (file 50): serie 200 = numero del barcode, gli altri i numeri successivi
+update articoli set numero_interno = substr(barcode, 4, 9)::bigint where numero_interno is null and barcode ~ '^200\d{10}$';
+update articoli a set numero_interno = m.massimo + x.rn
+from (select id, row_number() over (order by codice, id) rn from articoli where numero_interno is null) x,
+     (select coalesce(max(numero_interno), 0) massimo from articoli) m
+where a.id = x.id;
 alter table fornitori enable trigger user;
 alter table fornitori_sedi enable trigger user;
 alter table utenti_autorizzati enable trigger user;

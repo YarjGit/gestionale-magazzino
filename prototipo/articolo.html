@@ -99,7 +99,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261209"></script>
+<script src="js/dati-articoli.js?v=20261209b"></script>
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
@@ -756,7 +756,8 @@
     const previsti = (sedeId, ev) => {
       // ordini alle sedi (es. Magazzino Centrale): quanto manca ancora lo dice la vista inevasi
       const inArrivo = ev.filter(e => e.ordinati && !e.aSede).reduce((t, e) => t + e.ordinati, 0)
-        + (inev || []).filter(x => x.sede_richiedente === sedeId).reduce((t, x) => t + +x.residuo, 0);
+        // solo i pezzi che mancano davvero: un ordine con pezzi mandati IN PIÙ (residuo sotto zero) non toglie niente agli altri (09/12/2026)
+        + (inev || []).filter(x => x.sede_richiedente === sedeId && +x.residuo > 0).reduce((t, x) => t + +x.residuo, 0);
       const prenotati = ev.reduce((t, e) => t + (e.prenotati || 0), 0);
       const giac = +(((giacSedi || []).find(x => x.sede_id === sedeId) || {}).quantita ?? 0);
       return { giac, inArrivo, prenotati, previsto: giac + inArrivo - prenotati };
