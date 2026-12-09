@@ -1031,6 +1031,16 @@ export type Database = {
       }
       annulla_movimento: { Args: { p_id: number }; Returns: undefined }
       annulla_ordine: { Args: { p_id: number }; Returns: undefined }
+      articoli_barcode_da_sistemare: {
+        Args: { p_quanti?: number }
+        Returns: {
+          barcode: string
+          codice: string
+          descrizione: string
+          id: string
+          problema: string
+        }[]
+      }
       articoli_conteggi: {
         Args: { p_sede: string }
         Returns: {
@@ -1070,16 +1080,6 @@ export type Database = {
           prezzo_vendita_ivato: number
           quantita: number
           totale: number
-        }[]
-      }
-      articoli_barcode_da_sistemare: {
-        Args: { p_quanti?: number }
-        Returns: {
-          barcode: string
-          codice: string
-          descrizione: string
-          id: string
-          problema: string
         }[]
       }
       articoli_simili: {
