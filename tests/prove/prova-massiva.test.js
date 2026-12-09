@@ -24,13 +24,11 @@ const P = (() => {
   const ctx = vm.createContext({ document: { addEventListener() {} }, requestAnimationFrame() {} });
   vm.runInContext(fs.readFileSync(path.resolve(qui, '../../prototipo/js/barcode.js'), 'utf8') + '\n' +
     fs.readFileSync(path.resolve(qui, '../../prototipo/js/dati-articoli.js'), 'utf8') +
-    '\nthis.P = { eanValido, leggiBarcodeAnno, barcodeConAnno, cercaArticoli, articoloDalDb, ARTICOLI, ' +
-    'unisciVecchieEtichette: typeof unisciVecchieEtichette === "function" ? unisciVecchieEtichette : null };', ctx);
+    '\nthis.P = { eanValido, leggiBarcodeAnno, barcodeConAnno, cercaArticoli, articoloDalDb, ARTICOLI };', ctx);
   return ctx.P;
 })();
 const FILE54 = fs.readFileSync(path.resolve(qui, '../../database/54-unisci-codici-doppi.sql'), 'utf8');
 const FUNZ_UNISCI = FILE54.slice(FILE54.indexOf('create or replace function _unisci_articolo'), FILE54.indexOf('end $$;') + 'end $$;'.length);
-const F55 = path.resolve(qui, '../../database/55-vecchie-etichette-codici-uniti.sql');
 
 let u, s, fornMC;
 const pc = [];
@@ -308,7 +306,7 @@ describe('Prova massiva', () => {
     expect(await controllaTutto('partenza')).toEqual([]);
   }, 180000);
 
-  test('5. codici doppi CAL SMM / Magazzino Centrale uniti (come il file 54): giacenze sommate e vecchie etichette di SMM ancora lette', async () => {
+  test('5. codici doppi CAL SMM / Magazzino Centrale uniti (come il file 54): giacenze sommate; le vecchie etichette di SMM NON portano al codice del Centrale (si ristampano)', async () => {
     const base = unico('UNI');
     for (let i = 0; i < 4; i++) {
       const tiene = await nuovoArt(u, { codice: `${base}-K ${i}`, descrizione: `Unito ${i} (codice del Centrale)`, fornitore_id: fornMC, tipo: 'unito' });
@@ -324,7 +322,6 @@ describe('Prova massiva', () => {
     await s.query(FUNZ_UNISCI);
     for (const x of uniti) expect(await rpc(s, '_unisci_articolo', [x.tiene.codice, x.togli.codice], ['text', 'text'])).toMatch(/righe spostate/);
     await s.query('drop function _unisci_articolo(text, text, boolean)');
-    if (fs.existsSync(F55)) await s.query(fs.readFileSync(F55, 'utf8'));   // il file che segue il 54 (vecchie etichette)
     expect(await q('select sede_id, sum(quantita)::numeric q from giacenze group by 1 order by 1')).toEqual(prima);
     // il quaderno: tutto quello del codice tolto ora è del codice che resta
     for (const x of uniti) {
@@ -333,23 +330,27 @@ describe('Prova massiva', () => {
       art.splice(art.indexOf(x.togli), 1);
     }
     expect(await controllaTutto('dopo unione')).toEqual([]);
-    // vecchie etichette di SMM (barcode e codice del codice tolto) e quelle nuove con l'anno: sempre il codice del Centrale
+    // scelta dell'utente: le vecchie etichette dei codici tolti NON si ricollegano da sole al codice del Centrale (si ristampano).
+    // Il codice del Centrale si trova col suo barcode e con quello con l'anno; quello tolto resta solo come articolo disattivato.
     const proto = art.map((a) => P.articoloDalDb({ id: a.id, codice: a.codice, descrizione: 'x', barcode: a.barcode, numero_interno: a.numero, costo_netto: 1, prezzo_vendita_ivato: 1 }, 0));
     P.ARTICOLI.length = 0; P.ARTICOLI.push(...proto);
-    if (P.unisciVecchieEtichette) P.unisciVecchieEtichette(P.ARTICOLI, uniti.map((x) => ({ codice: x.togli.codice, barcode: x.togli.barcode, unito_in: x.tiene.id })));
     const errori = [];
     for (const { tiene, togli } of uniti) {
-      expect((await q('select attivo from articoli where id = $1', [togli.id]))[0].attivo).toBe(false);
-      for (const t of [togli.barcode, togli.codice.toLowerCase(), tiene.barcode, await conAnno(tiene)]) {
-        const l = await leggi(t);
-        if (/^\d+$/.test(t) && (l.length !== 1 || l[0].articolo_id !== tiene.id)) errori.push(`leggi_barcode(${t}) → ${JSON.stringify(l)} invece di ${tiene.codice}`);
+      expect((await q('select attivo, barcode from articoli where id = $1', [togli.id]))[0]).toEqual({ attivo: false, barcode: togli.barcode });
+      for (const t of [togli.barcode, togli.codice.toLowerCase()]) {
+        if (/^d+$/.test(t) && JSON.stringify(await leggi(t)) !== JSON.stringify([{ articolo_id: togli.id, anno: null }])) errori.push(`leggi_barcode(${t}) ricollegato: ${JSON.stringify(await leggi(t))}`);
+        if ((await cerca(t)).some((r) => r.id === tiene.id && r.esatto)) errori.push(`cerca_articoli(${t}) porta da solo a ${tiene.codice}`);
+        if ((await cerca(t)).some((r) => r.id === togli.id)) errori.push(`cerca_articoli(${t}) trova il codice disattivato`);
+        if ((await cerca(t, SMM, fornMC, true, MC)).some((r) => r.id === tiene.id && r.esatto)) errori.push(`ordine al Centrale: cerca(${t}) porta da solo a ${tiene.codice}`);
+        if (P.cercaArticoli(t).some((r) => r.id === tiene.id || r.id === togli.id)) errori.push(`prototipo: cercaArticoli(${t}) trova ${P.cercaArticoli(t)[0].codice}`);
+      }
+      for (const t of [tiene.barcode, await conAnno(tiene)]) {
         const r = await cerca(t);
         if (!r.length || r[0].id !== tiene.id || !r[0].esatto) errori.push(`cerca_articoli(${t}) → ${r[0]?.codice ?? 'niente'} invece di ${tiene.codice}`);
-        const o = await cerca(t, SMM, fornMC, true, MC);
-        if (!o.length || o[0].id !== tiene.id) errori.push(`ordine al Centrale: cerca(${t}) → ${o[0]?.codice ?? 'niente'}`);
-        const p = P.cercaArticoli(t);
-        if (!p.length || p[0].id !== tiene.id) errori.push(`prototipo: cercaArticoli(${t}) → ${p[0]?.codice ?? 'niente'} invece di ${tiene.codice}`);
+        if (P.cercaArticoli(t)[0]?.id !== tiene.id) errori.push(`prototipo: cercaArticoli(${t}) → ${P.cercaArticoli(t)[0]?.codice ?? 'niente'}`);
       }
+      // sull'articolo disattivato non si crea un barcode
+      if (!/DISATTIVATO/.test(await errore(rpc(u, 'crea_barcode', [togli.id, null, null], ['uuid', 'text', 'text'])) ?? '')) errori.push(`crea_barcode su ${togli.codice} disattivato non rifiutato`);
     }
     expect(errori).toEqual([]);
   }, 180000);
@@ -458,10 +459,10 @@ describe('Prova massiva', () => {
       expect(trovato?.id, etichetta).toBe(a.id);
       giornata.push({ a, q: intero(1, disponibile(SMM, a)) });
     }
-    // le vecchie etichette dei codici tolti (ristampa non ancora fatta)
+    // codici uniti: la vecchia etichetta di SMM non vende niente (va ristampata); l'etichetta nuova con l'anno sì
     for (const { tiene, togli } of uniti) {
-      const trovato = (await cerca(togli.barcode))[0];
-      expect(trovato?.id, togli.barcode).toBe(tiene.id);
+      expect((await cerca(togli.barcode)).map((r) => r.id)).not.toContain(tiene.id);
+      expect((await cerca(await conAnno(tiene)))[0]?.id).toBe(tiene.id);
       const g = giornata.find((x) => x.a === tiene);
       if (disponibile(SMM, tiene) > (g?.q ?? 0)) { if (g) g.q++; else giornata.push({ a: tiene, q: 1 }); }
     }

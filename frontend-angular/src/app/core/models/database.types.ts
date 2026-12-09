@@ -428,6 +428,10 @@ export interface RpcFunzioni {
   /** "Usalo anche a …": aggiunge un fornitore esistente ai fornitori della sede. */
   aggiungi_fornitore_sede: { args: { p_fornitore: string; p_sede: SedeId }; ritorno: null };
   articoli_simili: { args: { p_codice: string | null; p_barcode: string | null; p_escludi: string | null }; ritorno: { codice: string; descrizione: string; motivo: 'codice' | 'barcode' }[] };
+  // barcode mancante o che non funziona (database/55-crea-barcode.sql)
+  _barcode_problema: { args: { p_barcode: string | null; p_articolo: string }; ritorno: string | null };
+  articoli_barcode_da_sistemare: { args: { p_quanti?: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; problema: string }[] };
+  crea_barcode: { args: { p_articolo: string; p_barcode?: string | null; p_motivo?: string | null }; ritorno: string };
 }
 
 /** Un articolo non arrivato alla ricezione di un trasferimento (ricevi_con_mancanti). */

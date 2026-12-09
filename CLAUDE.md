@@ -211,10 +211,13 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   i "Materiali" della scheda articolo restano liberi. Angular (09/12/2026): quantità arrotondate in righe, trasferimento, inventario e "Composto da",
   messaggio `QUANTITA_DECIMALE` in `supabase.service.ts`.
 
-- **Codici doppi uniti e vecchie etichette** (09/12/2026): `database/54-unisci-codici-doppi.sql` (eseguito) ha unito i codici di CAL SMM in quelli
-  del Magazzino Centrale (17 codici tolti, disattivati). `database/55-vecchie-etichette-codici-uniti.sql` (**da eseguire dall'utente**; se si riesegue
-  il 34, 48, 50, 52 o 53, rieseguire il 55): colonna `articoli.unito_in`, `leggi_barcode` e `cerca_articoli` portano barcode e codice del codice tolto
-  al codice che resta; prototipo: `unisciVecchieEtichette` in `js/dati-articoli.js`. Prova massiva: `tests/prove/prova-massiva.test.js`
+- **Codici doppi uniti e barcode da creare** (09/12/2026): `database/54-unisci-codici-doppi.sql` (eseguito) ha unito i codici di CAL SMM in quelli
+  del Magazzino Centrale (17 codici tolti, disattivati). Le vecchie etichette dei codici tolti **non** si ricollegano da sole (deciso dall'utente: si ristampano).
+  `database/55-crea-barcode.sql` (**da eseguire dall'utente**): `_barcode_problema` (manca, spazi, caratteri non stampabili, cifra di controllo,
+  uguale a un altro articolo attivo), `articoli_barcode_da_sistemare()`, `crea_barcode(articolo, barcode?, motivo?)` (serie 200 col numero interno
+  se libero, altrimenti `nuovo_barcode`; un barcode che funziona si cambia solo col motivo; a mano: rifiutato se con l'anno, di un articolo attivo
+  o non stampabile, tolto all'articolo disattivato che lo aveva). Tasti "Crea barcode" / "Cambia barcode…" / "Scrivi barcode…" nella scheda articolo
+  (prototipo e Angular; tipi Angular aggiunti a mano: rigenerarli dopo il 55). Prove: `tests/prove/crea-barcode.test.js`, `prova-massiva.test.js`
   (giacenze per sede e anno ricontate pezzo per pezzo, inevasi, pezzi in viaggio; più grande con `$env:ARTICOLI=150; $env:GIRI=6`).
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una

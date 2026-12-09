@@ -32,6 +32,7 @@
   .passo-prezzo input, .passo-prezzo select { width: 110px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: #f4f6f9; text-align: right; font: 500 0.88rem "JetBrains Mono", monospace; }
   .in-modifica .solo-lettura { display: none !important; }
   #riqMonta[hidden] { display: none !important; }
+  #barcodeAzioni[hidden] { display: none !important; }
   .in-modifica .passo-prezzo .mod:not(:disabled) { background: #fff; border-color: #b9cdf0; }
   .passo-prezzo.risultato input { background: #eef2f7; font-weight: 700; }
   .passo-prezzo .op { width: 16px; color: var(--muted); font-weight: 700; text-align: center; }
@@ -99,7 +100,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261209b"></script>
+<script src="js/dati-articoli.js?v=20261209c"></script>
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
@@ -237,7 +238,12 @@
             ${campo("", `Fornitore${art.fornDedotto ? '<span class="dedotto" title="Dedotto dal codice articolo: da verificare">da verificare</span>' : ""}`, `<select class="mod" id="forn1">${opzFornitori(art.forn1)}</select>`)}
             <div class="det-due">
               ${/* il barcode serve solo per le nostre etichette: lo crea sempre il gestionale, non si scrive né si spara a mano */
-                campo("", "Barcode", `<div class="barcode-box"><input class="mod" id="barcode" value="${esc(art.barcode)}" placeholder="si crea da solo al salvataggio" data-fisso disabled><span id="barcodeSvg"></span></div>`,
+                campo("", "Barcode", `<div class="barcode-box"><input class="mod" id="barcode" value="${esc(art.barcode)}" placeholder="si crea da solo al salvataggio" data-fisso disabled><span id="barcodeSvg"></span></div>
+                  <div class="solo-lettura" id="barcodeAzioni" hidden style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <span id="barcodeProblema" style="color:#b91c1c;font-weight:600"></span>
+                    <button class="btn btn-light" type="button" id="btnCreaBarcode">🏷️ Crea barcode</button>
+                    <button class="btn btn-ghost" type="button" id="btnScriviBarcode" title="Per dare a questo articolo un barcode preciso (es. quello di un codice disattivato)">✎ Scrivi barcode…</button>
+                  </div>`,
                 "creato dal gestionale, unico: è quello stampato sulle nostre etichette")}
             </div>
             <div class="det-due">
@@ -555,6 +561,46 @@
   $("barcode").oninput = disegnaBarcode;
   disegnaBarcode(); scriviPrezzi();
 
+  // ---------- Barcode mancante o che non funziona: tasti per crearlo (database/55-crea-barcode.sql, 09/12/2026) ----------
+  // Il database controlla il barcode (manca, spazi, caratteri non stampabili, cifra di controllo, uguale a un altro articolo)
+  // e ne crea uno nuovo della serie 200, mai doppio. Un barcode che funziona si cambia solo scrivendo il motivo.
+  // Le vecchie etichette dei codici uniti non si ricollegano da sole: si ristampano, o si sceglie a mano "Scrivi barcode…".
+  let barcodeBuono = true;
+  async function controllaBarcode() {
+    $("barcodeAzioni").hidden = true;
+    if (nuovo || !art.id || art.disattivato) return;
+    const db = await dbPronto;
+    if (!db) return;
+    const { data: problema, error } = await db.rpc("_barcode_problema", { p_barcode: art.barcode || null, p_articolo: art.id });
+    if (error) return;   // file 55 non ancora eseguito: niente tasti
+    barcodeBuono = !problema;
+    $("barcodeProblema").textContent = problema ? `⚠ Barcode da sistemare: ${problema}` : "";
+    $("btnCreaBarcode").textContent = problema ? "🏷️ Crea barcode" : "🔄 Cambia barcode…";
+    $("barcodeAzioni").hidden = false;
+  }
+  async function creaBarcode(scritto) {
+    let motivo = null;
+    if (barcodeBuono) {
+      motivo = prompt(`Il barcode ${art.barcode} funziona: se lo cambi, le etichette già attaccate di ${art.codice} non andranno più e vanno ristampate.
+
+Scrivi il motivo:`);
+      if (!motivo || !motivo.trim()) return;
+    } else if (!scritto && !confirm(`Creare un barcode nuovo per ${art.codice}?
+
+Poi ristampa le etichette dei pezzi che ci sono.`)) return;
+    const db = await dbPronto;
+    const { data, error } = await db.rpc("crea_barcode", { p_articolo: art.id, p_barcode: scritto || null, p_motivo: motivo });
+    if (error) { avviso(String(error.message || "").replace(/^[A-Z_]+|/, ""), true); return; }
+    avviso(`Barcode ${data} dato a ${art.codice}: ricordati di ristampare le etichette`);
+    setTimeout(() => location.reload(), 1200);
+  }
+  $("btnCreaBarcode").onclick = () => creaBarcode();
+  $("btnScriviBarcode").onclick = () => {
+    const b = prompt(`Barcode da dare a ${art.codice} (EAN-13 o lettere e numeri senza spazi):`);
+    if (b && b.trim()) creaBarcode(b.trim());
+  };
+  controllaBarcode();
+
   // ---------- Giacenza, altre sedi, movimenti: si leggono dal database (caricaGiacenzaVera, più sotto) ----------
   const anno = new Date().getFullYear();
   {
@@ -611,7 +657,12 @@
     // Articolo nuovo senza barcode: lo crea il database mentre salva (salva_articolo), così due computer non prendono lo stesso.
     // Per un articolo già salvato senza barcode lo calcola la pagina, come prima.
     const barcodeDalDb = nuovo && !$("barcode").value.trim();
-    if (!barcodeDalDb && !$("barcode").value.trim()) {
+    // articolo già salvato senza barcode: dopo il salvataggio lo crea il database (crea_barcode, database/55), mai doppio
+    let conCreaBarcode = false;
+    if (!nuovo && art.id && !$("barcode").value.trim()) {
+      conCreaBarcode = !(await (await dbPronto).rpc("_barcode_problema", { p_barcode: null, p_articolo: art.id })).error;
+    }
+    if (!barcodeDalDb && !conCreaBarcode && !$("barcode").value.trim()) {
       try { await generaBarcode(); } catch (err) { avviso("Errore nel creare il barcode: " + err.message); return; }
     }
     const dati = {
@@ -673,6 +724,8 @@
         ({ error } = await db.rpc("salva_articolo", { p_id: art.id, p_dati: dati, p_versione: art.versione || null }));
         if (error && (error.code === "PGRST202" || /salva_articolo/.test(error.message || ""))) {
           ({ error } = await db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id));
+        } else if (!error && conCreaBarcode) {
+          ({ error } = await db.rpc("crea_barcode", { p_articolo: art.id }));
         } else if (!error && dati.barcode && !art.barcode) {
           // articolo vecchio senza barcode: quello appena creato si scrive a parte (salva_articolo non tocca il barcode)
           ({ error } = await db.from("articoli").update({ barcode: dati.barcode }).eq("id", art.id).is("barcode", null));

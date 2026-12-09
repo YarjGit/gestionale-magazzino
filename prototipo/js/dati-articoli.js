@@ -32,7 +32,7 @@ function corrispondeArticolo(a, testo) {
   const parole = normalizza(testo).split(/\s+/).filter(Boolean);
   if (!parole.length) return true;
   // il testo in cui cercare si prepara una volta sola per articolo
-  if (a._ricerca === undefined) a._ricerca = normalizza(`${a.codice} ${a.descr} ${a.barcode} ${(a.altriBarcode || []).join(" ")} ${(a.vecchiCodici || []).join(" ")}`);
+  if (a._ricerca === undefined) a._ricerca = normalizza(`${a.codice} ${a.descr} ${a.barcode} ${(a.altriBarcode || []).join(" ")}`);
   return parole.every(p => a._ricerca.includes(p));
 }
 
@@ -53,7 +53,7 @@ function cercaArticoli(testo, prima = () => 0, filtro = () => true) {
   const n = normalizza(t);
   const posto = a => {
     const cod = normalizza(a.codice);
-    return haBarcode(a, t) || a.codice.toLowerCase() === t || (a.vecchiCodici || []).some(c => c.toLowerCase() === t) ? 0 : cod.startsWith(n) ? 1 : cod.includes(n) ? 2 : 3;
+    return haBarcode(a, t) || a.codice.toLowerCase() === t ? 0 : cod.startsWith(n) ? 1 : cod.includes(n) ? 2 : 3;
   };
   return ARTICOLI.filter(a => filtro(a) && corrispondeArticolo(a, t))
     .map(a => ({ a, p: posto(a) }))
@@ -106,24 +106,7 @@ async function caricaArticoliDalDb(db, sedeId) {
   // un articolo che in questa sede non ha mai avuto movimenti ha giacenza 0
   // gli articoli disattivati (es. eliminati con l'inventario) non si cercano e non si sparano più
   letti.filter(a => a.attivo !== false).forEach(a => ARTICOLI.push(articoloDalDb(a, giacenza.get(a.id) ?? 0)));
-  // codici uniti (database/54 e 55): le vecchie etichette (barcode e codice del codice tolto) trovano il codice che resta.
-  // Lettura a parte: se il file 55 non è ancora stato eseguito la colonna non c'è e si va avanti come prima.
-  try {
-    const { data: uniti, error: errUniti } = await db.from("articoli").select("codice, barcode, unito_in").not("unito_in", "is", null);
-    if (!errUniti && uniti) unisciVecchieEtichette(ARTICOLI, uniti);
-  } catch (e) { /* colonna unito_in non ancora creata */ }
   return ARTICOLI.length;
-}
-// Le vecchie etichette dei codici uniti: barcode e codice del codice tolto diventano "altri" del codice che resta (09/12/2026)
-function unisciVecchieEtichette(lista, uniti) {
-  const perId = new Map(lista.map(a => [a.id, a]));
-  for (const u of uniti) {
-    const a = perId.get(u.unito_in);
-    if (!a) continue;
-    if (u.barcode && u.barcode !== a.barcode) (a.altriBarcode = a.altriBarcode || []).push(u.barcode);
-    if (u.codice) (a.vecchiCodici = a.vecchiCodici || []).push(u.codice);
-    a._ricerca = undefined;
-  }
 }
 // Campi da leggere per un articolo, e come diventa un articolo del prototipo (stessa forma di ARTICOLI)
 const CAMPI_ARTICOLO = "id, attivo, codice, descrizione, barcode, numero_interno, fornitore_id, fornitore_dedotto, sconto, costo_netto, prezzo_vendita_ivato, anno_listino, scorta_minima, aliquote_iva(aliquota)";
