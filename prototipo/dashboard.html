@@ -314,6 +314,24 @@
       (partiti || []).filter(p => p.movimenti && p.movimenti.tipo === "trasferimento_a_filiale" && ["Definitivo", "Evaso"].includes(p.movimenti.stato) && !p.movimenti.ricevuto_il)
         .forEach(p => { const r = alleSedi.find(x => x.ordine_riga_id === p.ordine_riga_id); if (r && ordiniSedi.has(r.ordine_id)) ordiniSedi.get(r.ordine_id).tr = p.movimenti.id; });
     }
+    // Ordine mandato tutto (niente più inevasi) ma non ancora ricevuto: non è tra gli inevasi, si trova dal trasferimento in viaggio
+    // (prima spariva da qui finché non si confermava il ricevuto; 10/12/2026)
+    const { data: inViaggio } = await db.from("movimenti").select("id, sede_id, movimenti_righe(quantita, ordine_riga_id)")
+      .eq("tipo", "trasferimento_a_filiale").eq("sede_altra_id", sedeDash).in("stato", ["Definitivo", "Evaso"]).is("ricevuto_il", null);
+    const righeViaggio = (inViaggio || []).flatMap(t => (t.movimenti_righe || []).filter(r => r.ordine_riga_id).map(r => ({ ...r, tr: t.id, sede: t.sede_id })));
+    if (righeViaggio.length) {
+      const { data: rOrd } = await db.from("movimenti_righe").select("id, movimento_id, movimenti(protocollo, data_movimento, stato, sede_id)")
+        .in("id", [...new Set(righeViaggio.map(r => r.ordine_riga_id))]);
+      const ordineDi = new Map((rOrd || []).filter(r => r.movimenti && r.movimenti.sede_id === sedeDash).map(r => [r.id, r]));
+      for (const r of righeViaggio) {
+        const ro = ordineDi.get(r.ordine_riga_id);
+        if (!ro) continue;
+        let o = ordiniSedi.get(ro.movimento_id);
+        if (!o) { o = { id: ro.movimento_id, prot: ro.movimenti.protocollo, data: ro.movimenti.data_movimento, stato: ro.movimenti.stato, nome: await nomeSedeDb(db, r.sede), righe: 0, pezzi: 0, soloViaggio: true }; ordiniSedi.set(o.id, o); }
+        if (o.soloViaggio) { o.righe++; o.pezzi += +r.quantita; }
+        o.tr = o.tr || r.tr;
+      }
+    }
     // Ordine già preparato (Evaso) e niente in viaggio: resta solo qualche inevaso, che non va in Dashboard (deciso con l'utente).
     // Gli inevasi si vedono col tasto INEVASI IN ATTESA e nella scheda "Con inevasi" di Ordini a Fornitori, e in "Già in attesa" nel nuovo ordine.
     ordiniSedi.forEach((o, id) => { if (o.stato === "Evaso" && !o.tr) ordiniSedi.delete(id); });
