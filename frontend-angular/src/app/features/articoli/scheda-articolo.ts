@@ -321,7 +321,7 @@ export class SchedaArticolo implements OnDestroy {
   // ---------- Composto da: pezzi da montare (es. calice = nodo in alabastro + coppa) ----------
   protected cambiaQuantitaPezzo(i: number, e: Event): void {
     const el = e.target as HTMLInputElement;
-    const q = Math.max(0.01, leggiNumero(el.value) || 1);
+    const q = Math.max(1, Math.round(leggiNumero(el.value)) || 1);   // pezzi per montato sempre interi (database/51)
     this.imposta('componenti', this.modulo().componenti.map((c, j) => (j === i ? { ...c, quantita: q } : c)));
     el.value = this.percento(q);
   }

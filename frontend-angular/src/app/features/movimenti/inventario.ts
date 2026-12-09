@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { MovimentoDaSalvare, RigaDaSalvare } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
 import { SupabaseService } from '../../core/services/supabase.service';
+import { leggiBarcodeAnno } from '../../shared/barcode';
 import { dataIt, leggiNumero } from '../../shared/formato';
 import { tabellaExcel, type Cella } from '../../shared/excel';
 import { salvaPerStampa } from '../../shared/intestazioni';
@@ -152,12 +153,14 @@ export class Inventario extends SchedaBase {
     });
     return k;
   }
-  /** sparo di un articolo: n pezzi sull'anno in corso */
-  private sparaArticolo(a: ArticoloRiga, n: number): void {
-    const k = this.aggiungi(a, this.annoOggi, n);
+  /** sparo di un articolo: n pezzi sull'anno in corso, o sull'anno scritto nel barcode dell'etichetta (etichette dal 2027) */
+  private sparaArticolo(a: ArticoloRiga, n: number, anno = this.annoOggi): void {
+    const k = this.aggiungi(a, anno, n);
     this.scelte.update(s => { const m = new Map(s); m.delete(a.id); return m; });
     this.ultimo.set(k); this.ultimoN.set(n);
-    this.ultimoTesto.set(`Anno in corso. Se l'etichetta è di un altro anno, spara adesso il cartellino dell'anno.`);
+    this.ultimoTesto.set(anno === this.annoOggi
+      ? `Anno in corso. Se l'etichetta è di un altro anno, spara adesso il cartellino dell'anno.`
+      : `Sul ${anno}: anno scritto nel barcode dell'etichetta (niente cartellino).`);
   }
   /** cartellino dell'anno: i pezzi dell'ultimo sparo passano a quell'anno */
   private sparaCartellino(anno: number): void {
@@ -172,7 +175,7 @@ export class Inventario extends SchedaBase {
     this.avvisi.mostra(`${c.articolo.codice}: ${this.q2(n)} ${n === 1 ? 'pezzo' : 'pezzi'} sul ${anno}`);
   }
   protected passo(c: Contato, d: number): void { this.aggiungi(c.articolo, c.anno, d, true); this.ultimo.set(this.chiave(c)); this.ultimoN.set(0); }
-  protected scrivi(c: Contato, e: Event): void { this.aggiungi(c.articolo, c.anno, leggiNumero(this.testo(e)) - c.contati, true); this.ultimoN.set(0); }
+  protected scrivi(c: Contato, e: Event): void { this.aggiungi(c.articolo, c.anno, Math.round(leggiNumero(this.testo(e))) - c.contati, true); this.ultimoN.set(0); }   // pezzi interi (51)
   /** anno cambiato a mano nella riga */
   protected cambiaAnno(c: Contato, e: Event): void {
     const anno = Math.floor(+this.testo(e));
@@ -210,12 +213,14 @@ export class Inventario extends SchedaBase {
     const l = await this.leggi(t);
     const a = l[this.attivo()] ?? l[0];
     if (!a) { this.avvisi.mostra(`Nessun articolo con codice o barcode "${t}"`, true); return; }
-    this.prendi(a);
+    // etichetta con l'anno nel barcode: il pezzo va subito sul suo anno (database/50)
+    const conAnno = leggiBarcodeAnno(t);
+    this.prendi(a, conAnno && conAnno.anno <= this.annoOggi ? conAnno.anno : this.annoOggi);
     campo.value = '';
   }
-  protected prendi(a: ArticoloRiga): void {
+  protected prendi(a: ArticoloRiga, anno = this.annoOggi): void {
     if (!this.ambito()) { this.avvisi.mostra('Scegli prima cosa si conta: tutto il magazzino o solo una parte', true); return; }
-    this.sparaArticolo(a, Math.max(1, this.quanti() || 1));
+    this.sparaArticolo(a, Math.max(1, Math.round(this.quanti()) || 1), anno);
     this.quanti.set(1);
     this.trovati.set([]);
   }
@@ -233,7 +238,7 @@ export class Inventario extends SchedaBase {
   protected scelta(id: string): Scelta { return this.scelte().get(id) ?? 'azzera'; }
   protected scegli(n: NonSparato, s: Scelta): void { this.scelte.update(m => { const x = new Map(m); if (s === 'azzera') x.delete(n.id); else x.set(n.id, s); return x; }); }
   protected modificaNs(n: NonSparato, e: Event): void {
-    const pezzi = leggiNumero(this.testo(e));
+    const pezzi = Math.round(leggiNumero(this.testo(e)));   // pezzi interi (51)
     if (!pezzi) return;
     const a: ArticoloRiga = { id: n.id, codice: n.codice, descrizione: n.descrizione, barcode: n.barcode, fornitore_id: null, costo: toNumber(n.costo_netto), prezzo: 0, iva: 22,
       anno: null, unita: null, giacenza: toNumber(n.giacenza), giacenzaAltra: null, altroFornitore: false };

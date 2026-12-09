@@ -399,7 +399,7 @@ export class RigheMovimentoComponent {
     const el = e.target as HTMLInputElement;
     const v = el.value;
     if ((campo === 'qta' || campo === 'sped') && r.articolo) {
-      const n = Math.max(0, leggiNumero(v));
+      const n = Math.max(0, Math.round(leggiNumero(v)));   // quantità sempre intere (database/51)
       if (this.oltreGiacenza(r.articolo, this.altriPezzi(r.articolo, r) + n)) { el.value = String(campo === 'qta' ? r.qta : r.sped); return; }
     }
     const solo = !!this.config().soloSpedita;
@@ -408,8 +408,8 @@ export class RigheMovimentoComponent {
       else if (campo === 'sconto') x.sconto = Math.min(100, Math.max(0, leggiNumero(v)));
       else if (campo === 'iva') x.iva = v;
       else if (campo === 'etichette') { x.etichette = Math.max(0, Math.round(leggiNumero(v))); x.etichetteMan = true; }
-      else if (campo === 'sped') { x.sped = Math.max(solo ? 1 : 0, leggiNumero(v)); if (solo) x.qta = x.sped; }
-      else { const prima = x.qta; x.qta = Math.max(1, leggiNumero(v) || 1); if (x.sped === prima) x.sped = x.qta; }
+      else if (campo === 'sped') { x.sped = Math.max(solo ? 1 : 0, Math.round(leggiNumero(v))); if (solo) x.qta = x.sped; }
+      else { const prima = x.qta; x.qta = Math.max(1, Math.round(leggiNumero(v)) || 1); if (x.sped === prima) x.sped = x.qta; }
     });
   }
   protected riprezzo(r: RigaMovimento): void { if (r.articolo) { const p = cent(this.config().prezzoDi(r.articolo)); this.aggiornaRiga(r.pos, x => (x.prezzo = p)); } }

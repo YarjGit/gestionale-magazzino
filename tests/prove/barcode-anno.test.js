@@ -127,6 +127,21 @@ describe('Barcode con l\'anno', () => {
     expect(P.barcodeConAnno(a.numero, 2050)).toBeNull();
   });
 
+  test('ricerca della versione Angular (cerca_articoli, database/52): barcode con anno, barcode di oggi e codice a mano trovano lo stesso articolo', async () => {
+    const id = await nuovo();
+    const a = await art(id);
+    const cerca = async (t, solo = false) => (await u.query(`select id, esatto from cerca_articoli($1, 'cal-smm-roma', $2::uuid, $3)`, [t, solo ? '00000000-0000-0000-0000-000000000000' : null, solo])).rows;
+    for (const t of [await conAnno(id, 2027), await conAnno(id, 2031), a.barcode, a.codice.toLowerCase()]) {
+      const r = await cerca(t);
+      expect(r[0], t).toEqual({ id, esatto: true });
+    }
+    expect(await cerca(await conAnno(id, 2027))).toHaveLength(1);
+    // anche con "solo gli articoli del fornitore" la pistola trova l'articolo (come per il barcode di oggi)
+    expect((await cerca(await conAnno(id, 2027), true)).map(x => x.id)).toEqual([id]);
+    // testo normale: la ricerca a parole funziona come prima
+    expect((await cerca('barcode anno')).length).toBeGreaterThan(0);
+  });
+
   test('codice vuoto o sconosciuto: nessun articolo', async () => {
     expect(await leggi('')).toEqual([]);
     expect(await leggi('2279999999990')).toEqual([]);

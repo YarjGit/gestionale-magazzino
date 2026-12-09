@@ -14,6 +14,24 @@ export function cifraControlloEan(dodici: string): string {
 export const eanValido = (codice: string): boolean => /^\d{13}$/.test(codice) && cifraControlloEan(codice.slice(0, 12)) === codice[12];
 export const tipoBarcode = (codice: string): string => (eanValido(codice) ? 'EAN-13' : 'Code 128');
 
+// Barcode con l'anno di acquisto (etichette stampate dal 1° gennaio 2027, database/50-barcode-con-anno.sql), come prototipo/js/dati-articoli.js:
+// EAN-13 = 2 + AA (anno a due cifre, 01…49) + numero interno dell'articolo (9 cifre) + cifra di controllo.
+// Le etichette di prima (senza anno) restano valide. In vendita la giacenza esce sempre dal lotto più vecchio:
+// l'anno letto serve solo a trovare l'articolo (lo fa cerca_articoli, database/52) e, nell'inventario, a contare il pezzo sul suo anno.
+export const INIZIO_BARCODE_ANNO = '2027-01-01';
+/** { numero, anno } se il testo è un barcode con l'anno, altrimenti null (serie 200 = senza anno, 250…269 = vecchio gestionale). */
+export function leggiBarcodeAnno(testo: string): { numero: number; anno: number } | null {
+  const s = testo.trim();
+  if (!/^2\d{12}$/.test(s) || !eanValido(s)) return null;
+  const aa = Number(s.slice(1, 3));
+  return aa >= 1 && aa <= 49 ? { numero: Number(s.slice(3, 12)), anno: 2000 + aa } : null;
+}
+export function barcodeConAnno(numero: number | null | undefined, anno: number): string | null {
+  if (numero == null || !(numero > 0 && numero <= 999999999) || !(anno >= 2001 && anno <= 2049)) return null;
+  const d = '2' + String(anno % 100).padStart(2, '0') + String(numero).padStart(9, '0');
+  return d + cifraControlloEan(d);
+}
+
 function ean13Svg(codice: string, altezza: number): string {
   const parita = EAN_PARITA[Number(codice[0])];
   let bit = '101';

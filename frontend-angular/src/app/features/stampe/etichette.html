@@ -41,7 +41,8 @@
             <td><input class="anno-riga" type="number" min="2000" max="2100" [value]="r.anno" title="Anno di carico stampato sull'etichetta" (change)="cambiaRiga(i, 'anno', $event)"></td>
             <td><span class="codice">{{ r.art.codice }}</span></td>
             <td><div class="testo-lungo" style="max-width:360px">{{ r.art.descr }}</div></td>
-            <td><span class="bc">{{ r.art.barcode }}<span class="tipo" [class.c128]="!eanValido(r.art.barcode)" [title]="eanValido(r.art.barcode) ? '' : 'La cifra di controllo non è da EAN-13: stampato come Code 128'">{{ tipoBarcode(r.art.barcode) }}</span></span></td>
+            @let bc = codiceBarre(r.art, r.anno);
+            <td><span class="bc">{{ bc }}<span class="tipo" [class.c128]="!eanValido(bc)" [title]="eanValido(bc) ? '' : 'La cifra di controllo non è da EAN-13: stampato come Code 128'">{{ tipoBarcode(bc) }}</span></span></td>
             <td class="num">{{ numero(r.art.costo) }}</td>
             <td class="num"><b>{{ numero(prezzoDieci(r.art.prezzo)) }}</b></td>
             <td><div class="n-et"><input type="number" min="0" [value]="r.n" (input)="cambiaRiga(i, 'n', $event)"></div>
@@ -81,7 +82,7 @@
     @if (opz().descr) { <div class="d">{{ a.art.descr }}</div> }
     <div class="riga-prezzo"><span><span class="anno" [title]="'Anno di carico ' + a.anno">{{ ('' + a.anno).slice(-2) }}</span>@if (opz().cifrato) { <span class="cifrato" title="Costo d'acquisto cifrato">{{ costoCifrato(a.art.costo) }}</span> }</span>
       @if (!nascondiPrezzo()) { <span class="p">{{ numero(prezzoDieci(a.art.prezzo)) }}</span> }</div>
-    <div class="barre"><span [innerHTML]="a.svg" style="display:contents"></span>@if (opz().numero) { <span class="n">{{ a.art.barcode }}</span> }</div>
+    <div class="barre"><span [innerHTML]="a.svg" style="display:contents"></span>@if (opz().numero) { <span class="n">{{ a.codice }}</span> }</div>
   </div>
 </ng-template>
 

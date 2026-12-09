@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,7 +7,7 @@ import { RegistroService } from '../../core/services/registro.service';
 import { SedeService } from '../../core/services/sede.service';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { AvvisiService } from '../../shared/avvisi.service';
-import { barcodeSvg, eanValido, tipoBarcode } from '../../shared/barcode';
+import { barcodeConAnno, barcodeSvg, eanValido, INIZIO_BARCODE_ANNO, tipoBarcode } from '../../shared/barcode';
 import { numero } from '../../shared/formato';
 import type { EtichetteDaStampare } from '../../shared/intestazioni';
 import { aiDieciCentesimi, costoInLettere } from '../../shared/prezzi';
@@ -17,7 +17,7 @@ type ArtEt = EtichetteDaStampare['righe'][number]['art'];
 interface RigaEt { art: ArtEt; n: number; anno: number; scatola: boolean }
 interface Misure { c: number; r: number; w: number; h: number; mt: number; ml: number; gx: number; gy: number }
 type Formato = 'f4x12' | 'f4x14' | 'f4x10' | 'f3x8' | 'pers' | 'rotolo';
-interface Copia { art: ArtEt; anno: number; perScatola: boolean; svg: SafeHtml }
+interface Copia { art: ArtEt; anno: number; perScatola: boolean; svg: SafeHtml; codice: string }
 
 const FORMATI: Record<Exclude<Formato, 'pers' | 'rotolo'>, Misure> = {
   // etichetta larga 4,1 cm, centrata nella sua colonna (passo 52,5 mm: 5,75 mm di margine, 11,5 mm tra le colonne)
@@ -88,8 +88,9 @@ export class Etichette implements OnDestroy {
   protected readonly stileFoglio = computed(() => { const m = this.misure(); return `--c:${m.c};--r:${m.r};--w:${m.w};--h:${m.h};--mt:${m.mt};--ml:${m.ml};--gx:${m.gx};--gy:${m.gy}`; });
   /** una copia per etichetta; con la doppia etichetta, per ogni pezzo anche la seconda subito dopo */
   protected readonly copie = computed<Copia[]>(() => this.righe().flatMap(r => {
-    const svg = this.sanitizer.bypassSecurityTrustHtml(barcodeSvg(r.art.barcode || r.art.codice));
-    const una: Copia = { art: r.art, anno: r.anno, perScatola: false, svg };
+    const codice = this.codiceBarre(r.art, r.anno);
+    const svg = this.sanitizer.bypassSecurityTrustHtml(barcodeSvg(codice));
+    const una: Copia = { art: r.art, anno: r.anno, perScatola: false, svg, codice };
     return Array.from({ length: r.n }, () => (r.scatola && this.doppia() ? [una, { ...una, perScatola: true }] : [una])).flat();
   }));
   protected readonly fogli = computed<(Copia | null)[][]>(() => {
@@ -107,9 +108,31 @@ export class Etichette implements OnDestroy {
     return n ? `${n} fogl${n === 1 ? 'io' : 'i'} A4${s ? ` · ${s} posizioni saltate sul primo` : ''}` : '';
   });
 
+  // Dal 1° gennaio 2027 il barcode porta dentro l'anno di carico (database/50); prima resta quello dell'articolo.
+  // ?conAnno=1 nell'indirizzo: anteprima delle etichette con l'anno anche prima del 2027 (per le prove)
+  private readonly barcodeAnnoAttivo = new Date().toLocaleDateString('sv-SE') >= INIZIO_BARCODE_ANNO || this.route.snapshot.queryParamMap.get('conAnno') === '1';
+  /** numero interno di ogni articolo (codice → numero), letto dal database per gli articoli delle righe */
+  private readonly numeri = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly chiesti = new Set<string>();
+  /** cifre del barcode da stampare: con l'anno (dal 2027) se il numero interno c'è, altrimenti quello dell'articolo */
+  protected codiceBarre(a: ArtEt, anno: number): string {
+    const conAnno = this.barcodeAnnoAttivo ? barcodeConAnno(this.numeri().get(a.codice), anno) : null;
+    return conAnno ?? (a.barcode || a.codice);
+  }
+
   constructor() {
     document.body.classList.add('stampa-etichette');
     void this.avvia();
+    if (this.barcodeAnnoAttivo) effect(() => {
+      const mancano = [...new Set(this.righe().map(r => r.art.codice))].filter(c => !this.chiesti.has(c));
+      if (mancano.length) untracked(() => void this.leggiNumeri(mancano));
+    });
+  }
+  private async leggiNumeri(codici: string[]): Promise<void> {
+    codici.forEach(c => this.chiesti.add(c));
+    const { data, error } = await this.supabase.client.from('articoli').select('codice, numero_interno').in('codice', codici);
+    if (error) { this.avvisi.errore(new ErroreDatabase(error)); return; }
+    this.numeri.update(m => { const n = new Map(m); (data ?? []).forEach(a => { if (a.numero_interno != null) n.set(a.codice, a.numero_interno); }); return n; });
   }
   ngOnDestroy(): void { document.body.classList.remove('stampa-etichette'); }
 

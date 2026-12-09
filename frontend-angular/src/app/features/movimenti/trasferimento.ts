@@ -205,7 +205,8 @@ export class Trasferimento extends SchedaBase {
   // ---------- Righe ----------
   private aggiorna(pos: number, f: (r: RigaTrasf) => void): void { this.righe.update(l => l.map(r => { if (r.pos !== pos) return r; const c = { ...r }; f(c); return c; })); }
   protected passo(r: RigaTrasf, d: number): void { this.aggiorna(r.pos, x => (x.manda = Math.max(0, cent(x.manda + d)))); }
-  protected cambiaManda(r: RigaTrasf, e: Event): void { const v = Math.max(0, cent(leggiNumero(this.testo(e)))); this.aggiorna(r.pos, x => (x.manda = v)); }
+  /** pezzi da mandare: sempre interi (database/51) */
+  protected cambiaManda(r: RigaTrasf, e: Event): void { const v = Math.max(0, Math.round(leggiNumero(this.testo(e)))); this.aggiorna(r.pos, x => (x.manda = v)); }
   protected togli(r: RigaTrasf): void { this.righe.update(l => l.filter(x => x.pos !== r.pos)); }
   /** Inevaso spuntato: si propone quello che c'è in giacenza (se non risulta niente, tutto l'inevaso: si può correggere). */
   protected scegli(r: RigaTrasf, e: Event): void {
@@ -322,7 +323,7 @@ export class Trasferimento extends SchedaBase {
   // Chi riceve segna i pezzi non arrivati e per ognuno sceglie: negli inevasi (li manderanno dopo) o "non arriverà più" (con motivo).
   // Alla conferma la riga del trasferimento si riduce: quei pezzi restano nella giacenza di chi manda.
   protected cambiaNonArr(r: RigaTrasf, e: Event): void {
-    const v = Math.min(r.manda, Math.max(0, cent(leggiNumero(this.testo(e)))));
+    const v = Math.min(r.manda, Math.max(0, Math.round(leggiNumero(this.testo(e)))));
     this.aggiorna(r.pos, x => (x.nonArr = v));
   }
   protected cambiaSceltaRic(r: RigaTrasf, e: Event): void { const v = this.testo(e) === 'cancella' ? 'cancella' : 'inevaso'; this.aggiorna(r.pos, x => (x.sceltaRic = v)); }

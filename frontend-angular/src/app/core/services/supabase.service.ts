@@ -31,6 +31,9 @@ export function messaggioPerUtente(testo: string): string {
   if (testo.startsWith('ORDINE_GIA_CARICATO|')) return `Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('ORDINE_GIA_PREPARATO|')) return `Questo ordine è già stato preparato: ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('Giacenza insufficiente')) return testo;
+  // quantità sempre intere (database/51)
+  if (testo.startsWith('QUANTITA_DECIMALE|') || /quantita_senza_decimali|componenti_senza_decimali/.test(testo))
+    return 'Le quantità devono essere numeri interi, senza virgola: correggi e riprova.';
   if (/non autorizzato/i.test(testo)) return 'Questo utente non è autorizzato: chiedi all\'amministratore.';
   if (/Failed to fetch|NetworkError/i.test(testo)) return 'Connessione assente: controlla internet e riprova.';
   if (/JWT expired|invalid JWT|refresh token/i.test(testo)) return "La sessione è scaduta: entra di nuovo (in un'altra scheda, se stai modificando qualcosa) e riprova.";
