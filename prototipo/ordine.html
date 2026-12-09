@@ -353,7 +353,9 @@
     giacenzaAltra: art => giacFornitore && art.id ? { sigla: siglaSede(nomeSedeFornitore()), q: giacFornitore.get(art.id) ?? 0 } : null,
     sedeEstera: () => trovaSede(leggiSede()).estera,
     puoAggiungere: serveFornitore,
-    altroFornitore: art => !!fornitore && art.forn !== fornitore.id,
+    // ordinando a una sede (es. Magazzino Centrale) sono "suoi" anche gli articoli che ha o ha avuto in magazzino,
+    // pur con un fornitore esterno in anagrafica: si vedono subito, senza "anche articoli di altri fornitori" (09/12/2026, database/53)
+    altroFornitore: art => !!fornitore && art.forn !== fornitore.id && !(fornitore.sede && giacFornitore && giacFornitore.has(art.id)),
     notaArticolo: art => inAttesa.get(art.id) ? `già in attesa: ${inAttesa.get(art.id)}` : "",
     fermaArticolo: (art, n, procedi) => {
       if (!inAttesa.get(art.id)) return false;

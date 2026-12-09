@@ -15,7 +15,7 @@ export const SCRIPT = ['01-tabelle', '14-inevasi', '15-ricezione-trasferimenti',
   '27-funzioni-movimenti', '28-lavoro-in-contemporanea', '29-prezzi-ai-10-centesimi', '30-materiali-articoli', '31-inventario', '33-funzioni-sicure',
   '35-indici-e-controlli', '38-inventario-per-anno', '39-inevasi-fornitori', '34-funzioni-angular', '40-montaggio',
   '41-elimina-annulla', '42-tutte-le-sedi-attive', '43-correzioni-collaudo', '44-correzioni-stress', '45-ora-italiana',
-  '46-correzioni-inventario', '47-totale-elenco-inventari', '48-togli-fornitore2-provenienza', '50-barcode-con-anno', '51-quantita-intere', '52-cerca-articoli-barcode-anno'];
+  '46-correzioni-inventario', '47-totale-elenco-inventari', '48-togli-fornitore2-provenienza', '50-barcode-con-anno', '51-quantita-intere', '52-cerca-articoli-barcode-anno', '53-ordini-a-sede-tutti-gli-articoli'];
 
 export async function avviaDatabaseDiProva(porta = 54330) {
   const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'gestionale-prova-'));
@@ -30,7 +30,8 @@ export async function avviaDatabaseDiProva(porta = 54330) {
   await admin.query(fs.readFileSync(path.join(qui, 'supabase-finto.sql'), 'utf8'));
   const errori = [];
   // SENZA_CORREZIONI=1: prova com'era prima del file 43 (serve a vedere che le prove trovano davvero i difetti)
-  for (const nome of SCRIPT.filter(n => !(process.env.SENZA_CORREZIONI && (n.startsWith('43-') || n.startsWith('44-'))))) {
+  // SENZA=53-: prova com'era prima di un file (serve a vedere il difetto che il file corregge)
+  for (const nome of SCRIPT.filter(n => !(process.env.SENZA_CORREZIONI && (n.startsWith('43-') || n.startsWith('44-'))) && !(process.env.SENZA && n.startsWith(process.env.SENZA)))) {
     if (nome === '14-inevasi') await admin.query(fs.readFileSync(path.join(qui, 'schema-come-in-produzione.sql'), 'utf8'));
     try { await admin.query(fs.readFileSync(path.join(cartellaSql, nome + '.sql'), 'utf8')); }
     catch (e) { errori.push(`${nome}: ${e.message}`); }

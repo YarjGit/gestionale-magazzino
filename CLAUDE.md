@@ -97,6 +97,10 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
 - **Niente doppi ordini**: una filiale non deve riordinare quello che è già in attesa (inevasi o ordini non ancora preparati).
   In `ordine.html` verso un fornitore-sede: riquadro "Già in attesa" e l'articolo in attesa non entra (finestra "Va bene / Ne servono di più";
   i pezzi aggiunti lo stesso hanno l'etichetta IN PIÙ, anche nel trasferimento del Magazzino Centrale). Tasto "INEVASI IN ATTESA" in Ordini a Fornitori.
+- **Ordini a una sede (09/12/2026)**: ordinando al Magazzino Centrale (o a qualsiasi fornitore-sede), da qualsiasi sede, si vedono subito tutti i suoi
+  articoli: fornitore MAGAZZINO CENTRALE + quelli che il Centrale ha o ha avuto in giacenza anche se con fornitore esterno (602 al 09/12), senza
+  "anche articoli di altri fornitori". `database/53-ordini-a-sede-tutti-gli-articoli.sql` (eseguito; `cerca_articoli`, usata da Angular: se si
+  riesegue il 34, 48 o 52, rieseguire il 53) e `altroFornitore` in `ordine.html`. Solo la ricerca: fornitore dell'articolo, giacenze e inevasi invariati.
 - **Ricezione dei trasferimenti** (`database/15-ricezione-trasferimenti.sql`): il trasferimento Definitivo toglie subito la merce a chi manda;
   chi riceve lo trova "Da ricevere" in Trasferimenti da Filiali e in Dashboard, lo apre (`trasferimento.html?db=N`), stampa le etichette e preme
   "Conferma ricevuto" (`ricevuto_il`, `ricevuto_da`): solo allora la merce entra nella sua giacenza. Dopo la ricezione chi manda non può più annullare.
