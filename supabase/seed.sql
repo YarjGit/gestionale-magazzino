@@ -137,3 +137,14 @@ alter table fornitori enable trigger user;
 alter table fornitori_sedi enable trigger user;
 alter table utenti_autorizzati enable trigger user;
 alter table clienti enable trigger user;
+
+-- ---------- Articoli per sede (database/56): elenco di partenza come nel file 56 (i trigger erano spenti durante il seed) ----------
+insert into articoli_sedi (articolo_id, sede_id)
+select distinct r.articolo_id, m.sede_id from movimenti_righe r join movimenti m on m.id = r.movimento_id left join fornitori f on f.id = m.fornitore_id
+where not (m.tipo = 'ordine_fornitore' and f.sede_collegata is not null) on conflict do nothing;
+insert into articoli_sedi (articolo_id, sede_id)
+select distinct r.articolo_id, m.sede_altra_id from movimenti_righe r join movimenti m on m.id = r.movimento_id
+where m.tipo = 'trasferimento_a_filiale' and m.ricevuto_il is not null and m.sede_altra_id is not null on conflict do nothing;
+insert into articoli_sedi (articolo_id, sede_id) select a.id, fs.sede_id from articoli a join fornitori_sedi fs on fs.fornitore_id = a.fornitore_id on conflict do nothing;
+insert into articoli_sedi (articolo_id, sede_id) select a.id, f.sede_collegata from articoli a join fornitori f on f.id = a.fornitore_id
+where f.sede_collegata is not null on conflict do nothing;

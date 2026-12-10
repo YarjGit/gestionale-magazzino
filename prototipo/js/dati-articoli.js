@@ -80,6 +80,19 @@ async function giacenzeSedeDb(db, sedeId) {
   }
   return giacenza;
 }
+// Elenco degli articoli di una sede (database/56, tabella articoli_sedi): Set di id articolo.
+// null se la tabella non c'è ancora (prima del 56): allora le pagine fanno come prima (tutti gli articoli).
+async function articoliSedeDb(db, sedeId) {
+  if (db.erpnext || !sedeId) return null;
+  const ids = new Set();
+  for (let da = 0; ; da += 1000) {
+    const { data, error } = await db.from("articoli_sedi").select("articolo_id").eq("sede_id", sedeId).order("articolo_id").range(da, da + 999);
+    if (error) return null;
+    data.forEach(r => ids.add(r.articolo_id));
+    if (data.length < 1000) break;
+  }
+  return ids;
+}
 // Nome breve di una sede per le etichette di giacenza: "CAL SMM Roma" → "SMM", "Magazzino Centrale" → "MAG. CENTRALE"
 const siglaSede = nome => /magazzino centrale/i.test(nome) ? "MAG. CENTRALE" : String(nome).replace(/^CAL\s+/i, "").split(" ")[0].toUpperCase();
 

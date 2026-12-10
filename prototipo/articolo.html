@@ -100,7 +100,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261209c"></script>
+<script src="js/dati-articoli.js?v=20261210"></script>
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
@@ -733,6 +733,11 @@ Poi ristampa le etichette dei pezzi che ci sono.`)) return;
         if (error) throw erroreLavoroInsieme(error);
       }
       if (error) throw error;
+      // articolo nuovo: entra nell'elenco della sede che lo crea (database/56; prima del 56 la funzione non c'è e non succede niente)
+      if (nuovo || barcodeDalDb) {
+        const { data: nuovoArt } = await db.from("articoli").select("id").eq("codice", dati.codice).maybeSingle();
+        if (nuovoArt) await db.rpc("articolo_in_sede", { p_articolo: nuovoArt.id, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] });
+      }
       avviso(`Articolo ${dati.codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
       setTimeout(() => location.replace(chiudi ? "articoli.html" : `articolo.html?cod=${encodeURIComponent(dati.codice)}`), 900);
     } catch (err) {

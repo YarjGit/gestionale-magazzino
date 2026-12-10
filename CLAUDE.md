@@ -219,6 +219,17 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   o non stampabile, tolto all'articolo disattivato che lo aveva). Tasti "Crea barcode" / "Cambia barcode…" / "Scrivi barcode…" nella scheda articolo
   (prototipo e Angular; tipi Angular aggiunti a mano: rigenerarli dopo il 55). Prove: `tests/prove/crea-barcode.test.js`, `prova-massiva.test.js`
   (giacenze per sede e anno ricontate pezzo per pezzo, inevasi, pezzi in viaggio; più grande con `$env:ARTICOLI=150; $env:GIRI=6`).
+- **Articoli per sede** (deciso dall'utente il 10/12/2026): come nel vecchio gestionale ogni sede ha il suo elenco di articoli (anagrafica
+  unica, stesso codice ovunque). `database/56-articoli-per-sede.sql` (**da eseguire dall'utente**; se si riesegue il 34, 48, 52 o 53, rieseguire il 56):
+  tabella `articoli_sedi`, elenco di partenza (movimentati/ricevuti dalla sede, fornitori della sede, fornitore-sede), aggiunta automatica
+  (righe di movimenti della sede tranne l'ordine a un'altra sede; trasferimento alla conferma del ricevuto; `articolo_in_sede` per l'articolo nuovo),
+  `cerca_articoli`: ordinando a una sede si vedono tutti gli articoli del suo elenco, qualunque fornitore (il fornitore serve al Centrale per i suoi
+  ordini/carichi). Prototipo: pagina Articoli solo con l'elenco della sede (anche Tutti/Disponibili/Esauriti/Negativi), interruttore
+  "Anche articoli di altre sedi"; `articoliSedeDb` in `dati-articoli.js`; `ordine.html` usa l'elenco della sede-fornitore. Ricerca e pistola nelle
+  altre schede: ancora tutti gli articoli (avviso o blocco da decidere). Da fare: Angular. **Prossimi passi**: lista aggiornata degli articoli del
+  Magazzino Centrale dall'utente → confronto (uguali aggiornati, nuovi aggiunti, in più eliminati se nessun'altra sede li usa) → confronto con CAL SMM →
+  **giacenze e movimenti di prova a zero in tutte le sedi** (deciso: "il programma deve partire da zero") → inventario.
+  "Centrale" = solo la sede Magazzino Centrale, mai i fornitori con "sede centrale" nel nome. Prove: `tests/prove/articoli-per-sede.test.js`, `e2e/articoli-per-sede.spec.mjs`.
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`

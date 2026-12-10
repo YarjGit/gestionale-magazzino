@@ -173,6 +173,7 @@
         </div>
         <div class="f c2"><label for="fIva">Aliquota IVA</label><select id="fIva"><option value="">Tutte</option><option>22</option><option>10</option><option>4</option></select></div>
         <div class="f c2"><label for="fSolo">Solo con giacenza</label><label class="switch"><input type="checkbox" id="fSolo"><span></span></label></div>
+        <div class="f c2" id="boxAltre" hidden><label for="fAltre" title="Di solito si vedono solo gli articoli dell'elenco della sede di lavoro">Anche articoli di altre sedi</label><label class="switch"><input type="checkbox" id="fAltre"><span></span></label></div>
       </div>
       <div class="filtri-azioni"><button class="btn btn-ghost" id="azzera">Azzera filtri</button></div>
     </div>
@@ -227,7 +228,7 @@
 <script src="js/layout.js?v=20261205b"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261209c"></script>
+<script src="js/dati-articoli.js?v=20261210"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script>
   const $ = id => document.getElementById(id);
@@ -266,11 +267,16 @@
 
   const CAMPI = ["fForn", "fCodDa", "fCodA", "fCod", "fImp", "fAnno", "fPrMin", "fPrMax", "fIva"];
 
+  // Ogni sede vede solo il SUO elenco di articoli (database/56, deciso con l'utente il 10/12/2026):
+  // anche Tutti / Disponibili / Esauriti / Negativi contano solo quelli. "Anche articoli di altre sedi" li mostra tutti.
+  let ELENCO_SEDE = null;
+  const vista = () => ELENCO_SEDE && !$("fAltre").checked ? ARTICOLI.filter(a => ELENCO_SEDE.has(a.id)) : ARTICOLI;
+
   function filtra() {
     const q = $("cerca").value;
     const cod = $("fCod").value;
     const t = TABS.find(x => x.k === tab);
-    return ARTICOLI.filter(a => {
+    return vista().filter(a => {
       if (!t.f(a)) return false;
       if ($("fSolo").checked && !(a.giac > 0)) return false;
       if ($("fForn").value !== "" && String(a.forn) !== $("fForn").value) return false;
@@ -288,11 +294,11 @@
   }
 
   function disegna() {
-    const nf = CAMPI.filter(id => $(id).value).length + ($("fSolo").checked ? 1 : 0);
+    const nf = CAMPI.filter(id => $(id).value).length + ($("fSolo").checked ? 1 : 0) + ($("fAltre").checked ? 1 : 0);
     $("filtriAttivi").hidden = !nf;
     $("filtriAttivi").textContent = nf === 1 ? "1 attivo" : `${nf} attivi`;
 
-    $("tabs").innerHTML = TABS.map(t => `<button class="tab${t.k === tab ? " active" : ""}" data-k="${t.k}">${t.colore ? `<span class="dot" style="background:${t.colore}"></span>` : ""}${t.t}<span class="n">${ARTICOLI.filter(t.f).length}</span></button>`).join("");
+    $("tabs").innerHTML = TABS.map(t => `<button class="tab${t.k === tab ? " active" : ""}" data-k="${t.k}">${t.colore ? `<span class="dot" style="background:${t.colore}"></span>` : ""}${t.t}<span class="n">${vista().filter(t.f).length}</span></button>`).join("");
 
     const col = COLONNE.find(c => c.k === ordine.k);
     const righe = filtra().sort((a, b) => {
@@ -349,8 +355,8 @@
     disegna();
   };
   ["cerca", "fCodDa", "fCodA", "fCod", "fAnno", "fPrMin", "fPrMax"].forEach(id => $(id).addEventListener("input", () => { pagina = 1; disegna(); }));
-  ["fForn", "fImp", "fIva", "fSolo", "perPagina"].forEach(id => $(id).addEventListener("change", () => { pagina = 1; disegna(); }));
-  $("azzera").onclick = () => { CAMPI.forEach(id => $(id).value = ""); $("fSolo").checked = false; campoForn.aggiorna(); disegna(); };
+  ["fForn", "fImp", "fIva", "fSolo", "fAltre", "perPagina"].forEach(id => $(id).addEventListener("change", () => { pagina = 1; disegna(); }));
+  $("azzera").onclick = () => { CAMPI.forEach(id => $(id).value = ""); $("fSolo").checked = false; $("fAltre").checked = false; campoForn.aggiorna(); disegna(); };
   $("filtriHead").onclick = () => $("filtri").classList.toggle("chiusi");
   $("prec").onclick = () => { pagina--; disegna(); };
   $("succ").onclick = () => { pagina++; disegna(); };
@@ -425,6 +431,8 @@
     // Giacenza mostrata: quella della sede di lavoro scelta in alto
     const sede = trovaSede(leggiSede()).nome;
     await caricaArticoliDalDb(db, ID_SEDI_DB[sede]);
+    ELENCO_SEDE = await articoliSedeDb(db, ID_SEDI_DB[sede]);
+    $("boxAltre").hidden = !ELENCO_SEDE;
     // Menu Fornitore: tutti i fornitori del database al posto dei 9 di esempio
     let forn;
     if (db.erpnext) forn = await fornitoriDaErp();
@@ -437,7 +445,7 @@
     campoForn.aggiorna();
     pagina = 1;
     disegna();
-    avviso(`${ARTICOLI.length.toLocaleString("it-IT")} articoli caricati dal database`);
+    avviso(ELENCO_SEDE ? `${vista().length.toLocaleString("it-IT")} articoli nell'elenco di ${sede}` : `${ARTICOLI.length.toLocaleString("it-IT")} articoli caricati dal database`);
   }).catch(err => avviso("Errore nel leggere gli articoli: " + err.message));
 </script>
 </body>

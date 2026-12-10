@@ -58,7 +58,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261209c"></script>
+<script src="js/dati-articoli.js?v=20261210"></script>
 <script src="js/dati-carichi.js"></script>
 <script src="js/dati-ordini.js"></script>
 <script src="js/righe-movimento.js?v=20261209"></script>
@@ -286,14 +286,18 @@
   let dbConn = null, attesaAperta = false, inAttesaRighe = [];
   // Giacenza del fornitore quando è una sede (es. Magazzino Centrale), per vederla accanto alla nostra
   let giacFornitore = null;
+  // Elenco degli articoli della sede a cui si ordina (database/56): si vedono tutti, qualunque sia il loro fornitore.
+  // null prima del 56: allora valgono quelli che la sede ha o ha avuto in giacenza (come prima)
+  let elencoFornitore = null;
   const nomeSedeFornitore = () => (SEDI.find(s => ID_SEDI_DB[s.nome] === fornitore.sede) || { nome: fornitore.nome }).nome;
   async function aggiornaInAttesa() {
     inAttesa = new Map();
-    giacFornitore = null;
+    giacFornitore = null; elencoFornitore = null;
     $("notaInevasi").hidden = true;
     if (!dbConn || !fornitore || !fornitore.sede) { righe.disegna(); return; }
     try {
       giacFornitore = await giacenzeSedeDb(dbConn, fornitore.sede);
+      elencoFornitore = await articoliSedeDb(dbConn, fornitore.sede);
       const lista = await inevasiDb(dbConn, { sede_richiedente: ID_SEDI_DB[sedeLavoro], sede_fornitrice: fornitore.sede });
       // le righe di questo stesso ordine non contano
       const altri = lista.filter(r => r.ordine_id !== (ord && ord.dbId));
@@ -355,7 +359,7 @@
     puoAggiungere: serveFornitore,
     // ordinando a una sede (es. Magazzino Centrale) sono "suoi" anche gli articoli che ha o ha avuto in magazzino,
     // pur con un fornitore esterno in anagrafica: si vedono subito, senza "anche articoli di altri fornitori" (09/12/2026, database/53)
-    altroFornitore: art => !!fornitore && art.forn !== fornitore.id && !(fornitore.sede && giacFornitore && giacFornitore.has(art.id)),
+    altroFornitore: art => !!fornitore && art.forn !== fornitore.id && !(fornitore.sede && (elencoFornitore ? elencoFornitore.has(art.id) : giacFornitore && giacFornitore.has(art.id))),
     notaArticolo: art => inAttesa.get(art.id) ? `già in attesa: ${inAttesa.get(art.id)}` : "",
     fermaArticolo: (art, n, procedi) => {
       if (!inAttesa.get(art.id)) return false;
