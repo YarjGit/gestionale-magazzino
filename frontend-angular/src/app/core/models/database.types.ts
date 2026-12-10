@@ -388,7 +388,7 @@ export interface RpcFunzioni {
   giacenze_riepilogo: { args: GiacenzeArgs; ritorno: { tutti: number; disp: number; scorta: number; zero: number; neg: number; pezzi: Numerico; valore: Numerico }[] };
   /** Elenco Articoli: una pagina con filtri, ricerca, schede e giacenza della sede. */
   articoli_elenco: { args: ArticoliElencoArgs; ritorno: ArticoloElencoRiga[] };
-  articoli_conteggi: { args: { p_sede: SedeId }; ritorno: { tutti: number; disponibili: number; esauriti: number; negativi: number }[] };
+  articoli_conteggi: { args: { p_sede: SedeId; p_anche_altre?: boolean }; ritorno: { tutti: number; disponibili: number; esauriti: number; negativi: number }[] };
   /** Scheda articolo: lotti per anno di acquisto nella sede (uscite dal lotto più vecchio). */
   articolo_lotti: { args: { p_articolo: string; p_sede: SedeId }; ritorno: LottoArticolo[] };
   /** Scheda articolo: movimenti nella sede dal più recente, una pagina alla volta. */
@@ -616,6 +616,8 @@ export interface ArticoliElencoArgs {
   p_crescente: boolean;
   p_da: number;
   p_quanti: number;
+  /** false = solo l'elenco della sede di lavoro (database/62); true = "Anche articoli di altre sedi". */
+  p_anche_altre: boolean;
 }
 
 export interface ArticoloElencoRiga {

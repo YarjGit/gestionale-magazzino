@@ -47,6 +47,9 @@
       <div class="f c2"><label>Solo con giacenza</label>
         <label class="interr"><span class="switch"><input type="checkbox" [checked]="filtri().soloGiacenza" (change)="cambiaFiltro('soloGiacenza', spuntato($event))"><span></span></span></label>
       </div>
+      <div class="f c2" title="Senza: solo gli articoli dell'elenco di questa sede"><label>Anche articoli di altre sedi</label>
+        <label class="interr"><span class="switch"><input type="checkbox" id="fAltre" [checked]="filtri().ancheAltre" (change)="cambiaFiltro('ancheAltre', spuntato($event))"><span></span></span></label>
+      </div>
     </div>
     <div class="filtri-azioni"><button class="btn btn-ghost" (click)="azzera()">Azzera filtri</button></div>
   </div>

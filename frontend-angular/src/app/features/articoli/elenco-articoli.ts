@@ -22,8 +22,10 @@ interface Filtri {
   prezzoMax: string;
   iva: string;
   soloGiacenza: boolean;
+  /** "Anche articoli di altre sedi": senza, solo l'elenco della sede di lavoro (database/56 e 62) */
+  ancheAltre: boolean;
 }
-const FILTRI_VUOTI: Filtri = { fornitore: null, codDa: '', codA: '', cod: '', anno: '', prezzoMin: '', prezzoMax: '', iva: '', soloGiacenza: false };
+const FILTRI_VUOTI: Filtri = { fornitore: null, codDa: '', codA: '', cod: '', anno: '', prezzoMin: '', prezzoMax: '', iva: '', soloGiacenza: false, ancheAltre: false };
 
 /**
  * Elenco Articoli (prototipo/articoli.html): filtri, schede per giacenza, ricerca, ordinamento, selezione per le etichette.
@@ -74,7 +76,7 @@ export class ElencoArticoli {
   protected readonly toNumber = toNumber;
   protected readonly nFiltri = computed(() => {
     const f = this.filtri();
-    return [f.fornitore, f.codDa, f.codA, f.cod, f.anno, f.prezzoMin, f.prezzoMax, f.iva].filter(Boolean).length + (f.soloGiacenza ? 1 : 0);
+    return [f.fornitore, f.codDa, f.codA, f.cod, f.anno, f.prezzoMin, f.prezzoMax, f.iva].filter(Boolean).length + (f.soloGiacenza ? 1 : 0) + (f.ancheAltre ? 1 : 0);
   });
   protected readonly schede: { k: SchedaArticoli; t: string; colore?: string; n: () => number }[] = [
     { k: '', t: 'Tutti', n: () => this.conteggi().tutti },
@@ -95,8 +97,13 @@ export class ElencoArticoli {
     const sede = this.sede.sedeId();
     if (sede) {
       this.fornitoriSede.elenco(sede).then(f => this.fornitori.set(f)).catch(e => this.avvisi.errore(e));
-      this.servizio.conteggi(sede).then(c => this.conteggi.set(c)).catch(() => { /* i conteggi non bloccano l'elenco */ });
     }
+    // conteggi delle schede (Tutti, Disponibili, …): solo l'elenco della sede, o tutti con "Anche articoli di altre sedi"
+    effect(() => {
+      const ancheAltre = this.filtri().ancheAltre;
+      if (!sede) return;
+      untracked(() => this.servizio.conteggi(sede, ancheAltre).then(c => this.conteggi.set(c)).catch(() => { /* i conteggi non bloccano l'elenco */ }));
+    });
     // ogni cambio di filtri, ricerca, scheda, ordine o pagina → nuova pagina dal database (con una piccola attesa mentre si scrive)
     effect(() => {
       const args = this.argomenti();
@@ -116,7 +123,7 @@ export class ElencoArticoli {
       p_sede: this.sede.sedeId() ?? '', p_cerca: cerca || null, p_fornitore: f.fornitore, p_cod_da: f.codDa || null, p_cod_a: f.codA || null,
       p_anno: n(f.anno), p_prezzo_min: n(f.prezzoMin), p_prezzo_max: n(f.prezzoMax), p_iva: n(f.iva), p_scheda: this.scheda(),
       p_solo_giacenza: f.soloGiacenza, p_ordina: this.ordina().k, p_crescente: this.ordina().crescente,
-      p_da: this.pagina() * this.perPagina(), p_quanti: this.perPagina()
+      p_da: this.pagina() * this.perPagina(), p_quanti: this.perPagina(), p_anche_altre: f.ancheAltre
     };
   }
 

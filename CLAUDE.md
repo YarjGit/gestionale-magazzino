@@ -226,7 +226,9 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   `cerca_articoli`: ordinando a una sede si vedono tutti gli articoli del suo elenco, qualunque fornitore (il fornitore serve al Centrale per i suoi
   ordini/carichi). Prototipo: pagina Articoli solo con l'elenco della sede (anche Tutti/Disponibili/Esauriti/Negativi), interruttore
   "Anche articoli di altre sedi"; `articoliSedeDb` in `dati-articoli.js`; `ordine.html` usa l'elenco della sede-fornitore. Ricerca e pistola nelle
-  altre schede: ancora tutti gli articoli (avviso o blocco da decidere). Da fare: Angular. **Lista del Magazzino Centrale caricata il 10/12/2026** (2.622 articoli; `riferimenti/import/57-…` e `58-…`, solo PC di lavoro):
+  altre schede: ancora tutti gli articoli (deciso: chi spara un articolo non suo ristampa l'etichetta). Angular (10/12/2026): pagina Articoli
+  solo con l'elenco della sede e interruttore "Anche articoli di altre sedi" (`database/62-articoli-elenco-per-sede.sql`, eseguito: `articoli_elenco` /
+  `articoli_conteggi` con `p_anche_altre`; **se si riesegue il 33 o il 43, rieseguire il 62**). Collaudo: `tests/prove/collaudo-sedi.test.js`, `tests/VERIFICA-A-MANO.md`. **Lista del Magazzino Centrale caricata il 10/12/2026** (2.622 articoli; `riferimenti/import/57-…` e `58-…`, solo PC di lavoro):
   dati e fornitori come nella lista (nomi dei fornitori della lista, tranne 900009 MAGAZZINO CENTRALE), elenco del Centrale = la lista; gli articoli tolti
   dall'elenco non sono ancora cancellati. **Prossimi passi**: confronto con CAL SMM → cancellare gli articoli che non sono in nessun elenco →
   **giacenze e movimenti di prova a zero in tutte le sedi** (deciso: "il programma deve partire da zero") → inventario.

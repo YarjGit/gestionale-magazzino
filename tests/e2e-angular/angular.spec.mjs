@@ -121,3 +121,32 @@ test('scheda articolo (Angular): "❌ Elimina da <sede>" toglie solo dalla sede;
   await p2.close();
   await db.end();
 });
+
+test('pagina Articoli (Angular): ogni sede vede solo il suo elenco; "Anche articoli di altre sedi" li mostra tutti', async ({ page, browser }) => {
+  const db = await dbLocale();
+  const id = (await db.query(`insert into articoli (codice, descrizione, costo_netto, prezzo_vendita_ivato) values ('SOLO-MC-NG', 'Solo del centrale (Angular)', 4, 10)
+    on conflict (codice) do update set attivo = true returning id`)).rows[0].id;
+  await db.query('delete from articoli_sedi where articolo_id = $1', [id]);
+  await db.query(`insert into articoli_sedi (articolo_id, sede_id) values ($1, 'magazzino-centrale')`, [id]);
+  const quanti = async (sede) => (await db.query(`select count(*)::int n from articoli_sedi s join articoli a on a.id = s.articolo_id where s.sede_id = $1 and a.attivo`, [sede])).rows[0].n;
+  const tutti = (await db.query('select count(*)::int n from articoli where attivo')).rows[0].n;
+  const nTutti = (p) => p.locator('.tabs .tab').first().locator('.n');
+
+  await entra(page, 'admin@prova.test', 'cal-smm-roma');
+  await page.goto('/articoli');
+  await expect(nTutti(page)).toHaveText(String(await quanti('cal-smm-roma')), { timeout: 20000 });
+  await page.getByPlaceholder('Anche solo una parte…').fill('SOLO-MC-NG');
+  await expect(page.locator('tbody')).not.toContainText('SOLO-MC-NG');
+  await page.locator('label:has(#fAltre)').click();
+  await expect(page.locator('tbody')).toContainText('SOLO-MC-NG');
+  await expect(nTutti(page)).toHaveText(String(tutti));
+
+  const p2 = await browser.newPage();
+  await entra(p2, 'admin@prova.test', 'magazzino-centrale');
+  await p2.goto('/articoli');
+  await expect(nTutti(p2)).toHaveText(String(await quanti('magazzino-centrale')), { timeout: 20000 });
+  await p2.getByPlaceholder('Anche solo una parte…').fill('SOLO-MC-NG');
+  await expect(p2.locator('tbody')).toContainText('SOLO-MC-NG');
+  await p2.close();
+  await db.end();
+});

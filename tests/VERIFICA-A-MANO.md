@@ -36,3 +36,18 @@ finché non decidi di eseguire il 43.** Passi minimi, con articoli inventati:
 ## 3. Solo grafica, senza database
 `npm start` in `frontend-angular`, poi `http://localhost:4200/?anteprima=1`: dati inventati, ma **senza** inventario aperto e senza le regole del
 database, quindi non mostra il blocco delle vendite.
+
+## Articoli per sede e fornitori per sede (collaudo del 10/12/2026)
+Solo sul **Supabase locale** (Docker): prototipo da `http://localhost:8090`, Angular da `Avvia versione Angular.bat` con `?anteprima=0`.
+Prima: in `tests` `node support/prepara-locale.mjs` (schema con 56, 61, 62 e dati finti). Utente `admin@prova.test`.
+
+1. **Elenco per sede** – Sede CAL SMM Roma → Articoli: "Tutti" = solo gli articoli di SMM. Cerca un articolo che è solo del Magazzino
+   Centrale: non c'è. Accendi "Anche articoli di altre sedi": compare e "Tutti" sale. Ripeti in Angular (interruttore nei Filtri).
+2. **Ordine al Centrale** – SMM → Ordini a Fornitori → nuovo, fornitore MAGAZZINO CENTRALE: si trovano gli articoli del Centrale anche
+   con fornitore esterno; non quelli che sono solo di un'altra sede.
+3. **Ricezione** – Centrale: trasferimento a SMM di un articolo che SMM non ha. Prima di "Conferma ricevuto" SMM non lo vede in Articoli;
+   dopo sì, con la giacenza.
+4. **❌ Elimina da <sede>** – SMM: apri un articolo con giacenza → Elimina: messaggio "ne ha ancora … in giacenza". Un articolo a zero e
+   anche del Centrale → Elimina: sparisce da SMM, resta al Centrale. Dal Centrale → Elimina: se non è di nessuno e senza movimenti, cancellato.
+5. **Fornitori per sede** – SMM → Carico / Ordine: nella scelta del fornitore solo quelli di SMM (più quello già scelto). Fornitori →
+   "Anche delle altre sedi": compaiono gli altri, colonna "Usato da" con le sedi.

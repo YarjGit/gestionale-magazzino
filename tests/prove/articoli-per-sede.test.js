@@ -77,3 +77,25 @@ describe('Elenco di articoli per sede', () => {
     expect((await s.query('select count(*)::int n from articoli_sedi where articolo_id = $1', [a.id])).rows[0].n).toBe(0);
   });
 });
+
+describe('Pagina Articoli di Angular solo con l\'elenco della sede (database/62)', () => {
+  const elenco = async (sede, testo, altre = false) =>
+    (await u.query(`select codice, totale from articoli_elenco(p_sede => $1, p_cerca => $2, p_quanti => 500, p_anche_altre => $3)`, [sede, testo, altre])).rows;
+  const conta = async (sede, altre = false) => (await u.query('select * from articoli_conteggi($1, $2)', [sede, altre])).rows[0];
+
+  test('un articolo solo del Centrale non si vede a SMM, si vede con "anche altre sedi"; i conteggi seguono l\'elenco', async () => {
+    const a = await nuovoArticolo(s, { descrizione: 'Pianeta solo centrale 62' });
+    await carico(u, MC, a.id, 4);
+    expect((await elenco(MC, a.codice)).map((r) => r.codice)).toEqual([a.codice]);
+    expect(await elenco(SMM, a.codice)).toEqual([]);
+    expect((await elenco(SMM, a.codice, true)).map((r) => r.codice)).toEqual([a.codice]);
+    const nSmm = Number((await s.query('select count(*) n from articoli_sedi s join articoli a on a.id = s.articolo_id where s.sede_id = $1 and a.attivo', [SMM])).rows[0].n);
+    const nTutti = Number((await s.query('select count(*) n from articoli where attivo')).rows[0].n);
+    expect(Number((await conta(SMM)).tutti)).toBe(nSmm);
+    expect(Number((await conta(SMM, true)).tutti)).toBe(nTutti);
+    // Disponibili del Centrale conta il pezzo caricato; a SMM non c'è
+    const disp = async (sede) => (await u.query(`select codice from articoli_elenco(p_sede => $1, p_cerca => $2, p_scheda => 'disp')`, [sede, a.codice])).rows;
+    expect((await disp(MC)).length).toBe(1);
+    expect((await disp(SMM)).length).toBe(0);
+  });
+});

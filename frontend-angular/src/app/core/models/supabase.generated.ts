@@ -1076,7 +1076,7 @@ export type Database = {
         }[]
       }
       articoli_conteggi: {
-        Args: { p_sede: string }
+        Args: { p_anche_altre?: boolean; p_sede: string }
         Returns: {
           disponibili: number
           esauriti: number
@@ -1086,6 +1086,7 @@ export type Database = {
       }
       articoli_elenco: {
         Args: {
+          p_anche_altre?: boolean
           p_anno?: number
           p_cerca?: string
           p_cod_a?: string

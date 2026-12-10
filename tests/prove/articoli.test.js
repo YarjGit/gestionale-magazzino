@@ -154,8 +154,9 @@ describe('Ricerca articoli', () => {
   test('l\'elenco è paginato nel database e il totale resta quello giusto', async () => {
     const pref = unico('PAG');
     for (let i = 0; i < 7; i++) await nuovoArticolo(s, { codice: `${pref}-${i}`, descrizione: 'Pagina' });
-    const p1 = (await s.query('select * from articoli_elenco($1, $2, null, null, null, null, null, null, null, $3, false, $4, true, 0, 3)', ['cal-smm-roma', pref, '', 'codice'])).rows;
-    const p3 = (await s.query('select * from articoli_elenco($1, $2, null, null, null, null, null, null, null, $3, false, $4, true, 6, 3)', ['cal-smm-roma', pref, '', 'codice'])).rows;
+    // articoli nuovi, in nessun elenco di sede: con "anche articoli di altre sedi" (p_anche_altre, database/62)
+    const p1 = (await s.query('select * from articoli_elenco($1, $2, null, null, null, null, null, null, null, $3, false, $4, true, 0, 3, true)', ['cal-smm-roma', pref, '', 'codice'])).rows;
+    const p3 = (await s.query('select * from articoli_elenco($1, $2, null, null, null, null, null, null, null, $3, false, $4, true, 6, 3, true)', ['cal-smm-roma', pref, '', 'codice'])).rows;
     expect(p1).toHaveLength(3);
     expect(Number(p1[0].totale)).toBe(7);
     expect(p3).toHaveLength(1);
