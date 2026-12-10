@@ -1175,16 +1175,16 @@ export type Database = {
           sede_nome: string
         }[]
       }
+      barcode_con_anno: {
+        Args: { p_anno: number; p_articolo: string }
+        Returns: string
+      }
       barcode_problemi: {
         Args: { p_articoli: string[] }
         Returns: {
           articolo_id: string
           problema: string
         }[]
-      }
-      barcode_con_anno: {
-        Args: { p_anno: number; p_articolo: string }
-        Returns: string
       }
       blocca_articoli: {
         Args: { p_articoli: string[]; p_sede: string }

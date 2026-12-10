@@ -171,8 +171,8 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   un altro cartellino) e pagina per stamparli; in futuro anno dentro il barcode delle etichette nuove. Nel vecchio si sparava articolo + barcode
   dell'anno per ogni pezzo (default anno corrente). Prove con dati veri consentite fino al primo inventario. Prototipo consigliato per l'inventario.
   Gli articoli disattivati non compaiono nella ricerca né con la pistola.
-  **Collaudo e correzioni del 10/12/2026** (`database/64-inventario-etichette-e-un-solo-inventario.sql`, **da eseguire dall'utente dopo il 63**;
-  se si riesegue il 34, 38 o 46, rieseguire il 64; tipi Angular aggiunti a mano: rigenerarli dopo il 64): **un solo inventario in corso per sede**
+  **Collaudo e correzioni del 10/12/2026** (`database/64-inventario-etichette-e-un-solo-inventario.sql`, eseguito il 10/12/2026;
+  se si riesegue il 34, 38 o 46, rieseguire il 64; tipi Angular rigenerati dal database): **un solo inventario in corso per sede**
   (trigger `INVENTARIO_GIA_APERTO|n|sede` + indice unico; le pagine "nuovo" mandano a quello in corso); **barcode doppio con la pistola**: al primo
   Invio non si conta, si sceglie dalla lista (come nelle altre schede); **disattivati con giacenza** nei "Non sparati" (segnati "disattivato",
   Lascia/Modifica) e contati nella finestra di conferma (`inventario_non_sparati` con `attivo`/`totale_disattivati`, esito `disattivati_azzerati`);
