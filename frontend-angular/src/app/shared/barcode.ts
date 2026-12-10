@@ -41,7 +41,7 @@ function ean13Svg(codice: string, altezza: number): string {
   bit += '101';
   let barre = '';
   for (let i = 0; i < bit.length; i++) if (bit[i] === '1') barre += `M${i} 0h1v${altezza}h-1z`;
-  return `<svg style="--m:113" viewBox="-9 0 113 ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
+  return `<svg style="--m:113;--b:95" viewBox="-9 0 113 ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
 }
 
 const C128 = ('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 ' +
@@ -65,7 +65,7 @@ function code128Svg(testo: string, altezza: number): string {
     if (i % 2 === 0) barre += `M${x} 0h${w}v${altezza}h-${w}z`;
     x += Number(w);
   });
-  return `<svg style="--m:${x + 20}" viewBox="-10 0 ${x + 20} ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
+  return `<svg style="--m:${x + 20};--b:${x}" viewBox="-10 0 ${x + 20} ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
 }
 
 /** SVG delle barre (stringa sicura: solo numeri e lettere fisse). */

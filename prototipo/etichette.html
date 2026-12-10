@@ -119,10 +119,9 @@
   .foglio .cella { padding-top: calc(3.5 * var(--s)); }
   .foglio .cella .riga-prezzo { margin-top: 0.7em; }
   /* Barcode dei fogli (10/12/2026): la pistola non leggeva le etichette (barre troppo fini e attaccate).
-     Ogni "modulo" (barra più sottile) è largo 0,3387 mm = 4 punti a 300 dpi o 8 a 600 dpi: la stampante li disegna interi, senza sfumare.
-     Il barcode può uscire un po' dal margine interno (l'etichetta è larga 41 mm, l'EAN-13 con i margini bianchi 38,3 mm) e va più alto. */
+     Le barre vanno da dove inizia il codice articolo (a sinistra) a dove finisce il prezzo (a destra); i margini bianchi del barcode escono dal bordo interno. */
   .foglio .cella .barre { flex: 0 0 calc(var(--h) * var(--s) * 0.33); margin: calc(0.4 * var(--s)) 0 0; width: 100%; display: flex; justify-content: center; overflow: visible; }
-  .foglio .cella .barre svg { flex: none; width: min(calc(var(--m) * 0.3387 * var(--s)), calc(var(--w) * var(--s))); height: 100%; }
+  .foglio .cella .barre svg { flex: none; width: calc(100% * var(--m) / var(--b)); height: 100%; }
   .cella .barre .n { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 0.1em 0.5em 0; background: #fff; line-height: 1; white-space: nowrap; font-size: 1em; color: #000; letter-spacing: 0.04em; }
 
   /* ---------- Stampa: solo i fogli, alle misure vere ---------- */
@@ -253,7 +252,7 @@
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261210"></script>
 <script src="js/dati-carichi.js"></script>
-<script src="js/barcode.js?v=20261210"></script>
+<script src="js/barcode.js?v=20261210b"></script>
 <script>
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

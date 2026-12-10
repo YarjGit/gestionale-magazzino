@@ -32,7 +32,7 @@ function ean13Svg(codice, altezza = 40) {
   let barre = "";
   for (let i = 0; i < bit.length; i++) if (bit[i] === "1") barre += `M${i} 0h1v${altezza}h-1z`;
   // margini bianchi di 9 moduli per lato: servono alla pistola per leggere
-  return `<svg style="--m:113" viewBox="-9 0 113 ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
+  return `<svg style="--m:113;--b:95" viewBox="-9 0 113 ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
 }
 
 // Code 128: larghezze barra/spazio dei simboli 0–105, poi lo stop
@@ -59,7 +59,7 @@ function code128Svg(testo, altezza = 40) {
     x += +w;
   });
   // margini bianchi di 10 moduli per lato
-  return `<svg style="--m:${x + 20}" viewBox="-10 0 ${x + 20} ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
+  return `<svg style="--m:${x + 20};--b:${x}" viewBox="-10 0 ${x + 20} ${altezza}" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="${barre}" fill="#000"/></svg>`;
 }
 
 function barcodeSvg(codice, altezza = 40) {
