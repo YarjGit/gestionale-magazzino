@@ -231,7 +231,7 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   dall'elenco non sono ancora cancellati. **Prossimi passi**: confronto con CAL SMM → cancellare gli articoli che non sono in nessun elenco →
   **giacenze e movimenti di prova a zero in tutte le sedi** (deciso: "il programma deve partire da zero") → inventario.
   **Togli dalla sede** (10/12/2026): tasto "🗑️ Togli da <sede>" nella scheda articolo del prototipo → `togli_articolo_da_sede`
-  (`database/61-togli-articolo-da-sede.sql`, da eseguire): esce solo dall'elenco della sede di lavoro; se non è di nessun'altra sede, senza
+  (`database/61-togli-articolo-da-sede.sql`, eseguito il 10/12/2026): esce solo dall'elenco della sede di lavoro; se non è di nessun'altra sede, senza
   movimenti e non pezzo di un montato sparisce del tutto; bloccato con giacenza nella sede o trasferimento in arrivo. Da fare: Angular.
   "Centrale" = solo la sede Magazzino Centrale, mai i fornitori con "sede centrale" nel nome. Prove: `tests/prove/articoli-per-sede.test.js`, `e2e/articoli-per-sede.spec.mjs`.
 ## Idee in prova (si possono togliere)
