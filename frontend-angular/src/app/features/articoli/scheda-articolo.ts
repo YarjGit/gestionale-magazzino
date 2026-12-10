@@ -494,6 +494,23 @@ Poi ristampa le etichette dei pezzi che ci sono.`)) return;
     }
   }
 
+  /** "❌ Elimina da <sede>" (database/61, 10/12/2026): l'articolo esce solo dall'elenco della sede di lavoro; se non è di nessun'altra
+   *  sede, senza movimenti e non pezzo di un montato sparisce del tutto. Il database blocca con giacenza o trasferimento in arrivo. */
+  protected async eliminaDaSede(): Promise<void> {
+    const a = this.articolo(), s = this.sede.sede();
+    if (!a || !s) return;
+    if (!confirm(`Eliminare ${a.codice} dall'elenco di ${s.nome}?
+
+Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha movimenti, viene cancellato del tutto.`)) return;
+    try {
+      const esito = await this.dati.eliminaDaSede(a.id, s.id);
+      this.avvisi.mostra(esito === 'cancellato' ? `${a.codice} cancellato: non era di nessun'altra sede` : `${a.codice} eliminato dall'elenco di ${s.nome}`);
+      void this.router.navigate(['/articoli']);
+    } catch (e) {
+      this.avvisi.mostra(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+
   protected scriviBarcode(): void {
     const b = prompt(`Barcode da dare a ${this.articolo()?.codice ?? ''} (EAN-13 o lettere e numeri senza spazi):`);
     if (b?.trim()) void this.creaBarcode(b.trim());

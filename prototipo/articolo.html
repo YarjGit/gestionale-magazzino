@@ -86,7 +86,7 @@
 <template id="top-actions">
   <span class="spacer"></span>
   <button class="btn btn-light" id="btnEtichetta">🏷️ Stampa etichetta</button>
-  <button class="btn btn-light" id="btnTogliSede" hidden title="L'articolo esce dall'elenco di questa sede (le altre sedi lo tengono)">🗑️ Togli dalla sede</button>
+  <button class="btn" id="btnTogliSede" hidden style="background:#fff;color:#c62828;border:1px solid #e53935" title="L'articolo esce dall'elenco di questa sede (le altre sedi lo tengono)">❌ Elimina dalla sede</button>
   <button class="btn btn-light" id="btnChiudi">✕ Chiudi</button>
   <button class="btn btn-verde" id="btnModifica">✎ Modifica</button>
   <button class="btn btn-light" id="btnAnnulla" hidden>✕ Annulla</button>
@@ -602,15 +602,15 @@ Poi ristampa le etichette dei pezzi che ci sono.`)) return;
   };
   controllaBarcode();
 
-  // ---------- Togli dalla sede (database/61-togli-articolo-da-sede.sql, 10/12/2026) ----------
+  // ---------- "❌ Elimina da <sede>" (database/61-togli-articolo-da-sede.sql, 10/12/2026) ----------
   // L'articolo esce SOLO dall'elenco della sede di lavoro; se non è più di nessuna sede e non ha movimenti sparisce del tutto.
   // Il database blocca se la sede ne ha ancora in giacenza o se ne sta arrivando un trasferimento.
   const sedeLavoro = trovaSede(leggiSede()).nome;
   let puoTogliere = !nuovo && !!art.id && !art.disattivato && !!ID_SEDI_DB[sedeLavoro];
-  $("btnTogliSede").textContent = `🗑️ Togli da ${sedeLavoro}`;
+  $("btnTogliSede").textContent = `❌ Elimina da ${sedeLavoro}`;
   $("btnTogliSede").hidden = !puoTogliere;
   $("btnTogliSede").onclick = async () => {
-    if (!confirm(`Togliere ${art.codice} dall'elenco di ${sedeLavoro}?
+    if (!confirm(`Eliminare ${art.codice} dall'elenco di ${sedeLavoro}?
 
 Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha movimenti, viene cancellato del tutto.`)) return;
     const db = await dbPronto;
@@ -621,7 +621,7 @@ Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha m
       avviso(m.includes("|") ? m.split("|").slice(1).join("|") : /togli_articolo_da_sede/.test(m) ? "Manca database/61-togli-articolo-da-sede.sql" : m, true);
       return;
     }
-    avviso(data === "cancellato" ? `${art.codice} cancellato: non era di nessun'altra sede` : `${art.codice} tolto dall'elenco di ${sedeLavoro}`);
+    avviso(data === "cancellato" ? `${art.codice} cancellato: non era di nessun'altra sede` : `${art.codice} eliminato dall'elenco di ${sedeLavoro}`);
     setTimeout(() => location.href = "articoli.html", 1200);
   };
 

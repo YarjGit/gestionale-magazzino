@@ -31,6 +31,8 @@ export function messaggioPerUtente(testo: string): string {
   if (testo.startsWith('ORDINE_GIA_CARICATO|')) return `Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('ORDINE_GIA_PREPARATO|')) return `Questo ordine è già stato preparato: ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('Giacenza insufficiente')) return testo;
+  // eliminare un articolo da una sede (database/61)
+  if (testo.startsWith('GIACENZA_PRESENTE|') || testo.startsWith('IN_ARRIVO|')) return testo.split('|').slice(1).join('|');
   // quantità sempre intere (database/51)
   if (testo.startsWith('QUANTITA_DECIMALE|') || /quantita_senza_decimali|componenti_senza_decimali/.test(testo))
     return 'Le quantità devono essere numeri interi, senza virgola: correggi e riprova.';

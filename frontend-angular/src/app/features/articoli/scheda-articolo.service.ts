@@ -70,6 +70,11 @@ export class SchedaArticoloService {
   }
 
   /** Crea (barcode null) o assegna un barcode all'articolo; per cambiare un barcode che funziona serve il motivo. */
+  /** Elimina l'articolo dall'elenco della sede (database/61): 'tolto' o 'cancellato' (non era di nessun'altra sede). */
+  eliminaDaSede(articolo: string, sede: string): Promise<string> {
+    return this.supabase.rpc('togli_articolo_da_sede', { p_articolo: articolo, p_sede: sede });
+  }
+
   creaBarcode(articolo: string, barcode: string | null, motivo: string | null): Promise<string> {
     return this.supabase.rpc('crea_barcode', { p_articolo: articolo, p_barcode: barcode, p_motivo: motivo });
   }

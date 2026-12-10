@@ -432,6 +432,8 @@ export interface RpcFunzioni {
   _barcode_problema: { args: { p_barcode: string | null; p_articolo: string }; ritorno: string | null };
   articoli_barcode_da_sistemare: { args: { p_quanti?: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; problema: string }[] };
   crea_barcode: { args: { p_articolo: string; p_barcode?: string | null; p_motivo?: string | null }; ritorno: string };
+  /** database/61: esce dall'elenco della sede; 'cancellato' se non era di nessun'altra sede e senza movimenti. */
+  togli_articolo_da_sede: { args: { p_articolo: string; p_sede: string }; ritorno: string };
 }
 
 /** Un articolo non arrivato alla ricezione di un trasferimento (ricevi_con_mancanti). */

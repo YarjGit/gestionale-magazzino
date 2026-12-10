@@ -102,3 +102,22 @@ test('scheda articolo senza barcode (Angular): avviso, "Crea barcode", barcode d
   expect((await db.query('select count(*)::int n from articoli where barcode = $1', [b])).rows[0].n).toBe(1);
   await db.end();
 });
+
+test('scheda articolo (Angular): "❌ Elimina da <sede>" toglie solo dalla sede; dall\'ultima sede lo cancella', async ({ page, browser }) => {
+  const db = await dbLocale();
+  const id = (await db.query(`insert into articoli (codice, descrizione, costo_netto, prezzo_vendita_ivato) values ('ELIMINA-NG', 'Da eliminare (Angular)', 4, 10)
+    on conflict (codice) do update set descrizione = excluded.descrizione returning id`)).rows[0].id;
+  await db.query(`insert into articoli_sedi (articolo_id, sede_id) values ($1, 'cal-smm-roma'), ($1, 'magazzino-centrale') on conflict do nothing`, [id]);
+  const sedi = async () => (await db.query('select sede_id from articoli_sedi where articolo_id = $1 order by 1', [id])).rows.map((r) => r.sede_id);
+  await entra(page, 'admin@prova.test', 'cal-smm-roma');
+  await page.goto('/articoli/ELIMINA-NG');
+  await page.getByRole('button', { name: /Elimina da CAL SMM Roma/ }).click();
+  await expect.poll(sedi).toEqual(['magazzino-centrale']);
+  const p2 = await browser.newPage();
+  await entra(p2, 'admin@prova.test', 'magazzino-centrale');
+  await p2.goto('/articoli/ELIMINA-NG');
+  await p2.getByRole('button', { name: /Elimina da Magazzino Centrale/ }).click();
+  await expect.poll(async () => (await db.query('select count(*)::int n from articoli where id = $1', [id])).rows[0].n).toBe(0);
+  await p2.close();
+  await db.end();
+});

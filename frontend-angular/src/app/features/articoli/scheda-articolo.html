@@ -24,6 +24,9 @@
       <button class="btn btn-verde" (click)="salva(true)" [disabled]="salvataggio()">✔ Salva e chiudi</button>
     } @else {
       <button class="btn btn-light" (click)="etichetta()" [disabled]="!articolo()">🏷️ Stampa etichetta</button>
+      @if (articolo() && articolo()!.attivo !== false && sede.sede()) {
+        <button class="btn btn-elimina" title="L'articolo esce dall'elenco di questa sede (le altre sedi lo tengono)" (click)="eliminaDaSede()">❌ Elimina da {{ sede.sede()!.nome }}</button>
+      }
       <button class="btn btn-light" (click)="chiudi()">✕ Chiudi</button>
       <button class="btn btn-verde" (click)="modifica()" [disabled]="!articolo()">✎ Modifica</button>
     }
