@@ -331,7 +331,9 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   quando cambia), `38-inventario-per-anno.sql` (eseguito il 27/11/2026, dopo il 33), `35-indici-e-controlli.sql` (eseguito il 26/11/2026), `36-permessi-per-sede.sql` (dopo aver spuntato la sede di ogni
   persona in Utenti Sito), `37-solo-funzioni.sql` (**solo** quando il prototipo non si usa più).
 - Provarla: `Avvia versione Angular.bat` (serve Node.js); dati inventati con `http://localhost:4200/?anteprima=1`; con `?anteprima=0` dal 06/12/2026 usa il **Supabase locale** su Docker (REGOLA ZERO: in sviluppo mai il database vero; utenti `@prova.test` di `supabase/seed.sql`).
-- Pubblicazione **preparata ma non attiva** (Cloudflare Pages o GitHub Pages: `frontend-angular/README.md`): la decide l'utente.
+- **Pubblicata dal 10/12/2026** come Worker di Cloudflare: https://gestionale-magazzino.info-online.workers.dev (usa il database VERO; si aggiorna da sola
+  a ogni push su `main`; impostazioni: `frontend-angular/wrangler.jsonc` e `frontend-angular/README.md`). Niente `_redirects` (il Worker lo rifiuta) e
+  `inlineCritical` spento in `angular.json` (l'`onload` degli stili era bloccato dalle protezioni di `_headers`).
 - E-commerce (Joomla 3 + VirtueMart): solo il piano in `frontend-angular/ECOMMERCE.md`, da non realizzare finché l'utente non lo chiede.
 - **Portati in Angular il 26/11/2026** (34 rieseguito, "dà 24"; funzioni nuove: ordini_alle_sedi_in_attesa, annulla_ordine,
   evadi_ordini_senza_trasferimento, _giacenze_filtrate / giacenze_elenco / giacenze_riepilogo; provate sui dati veri solo in lettura):
