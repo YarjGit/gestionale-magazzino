@@ -34,7 +34,8 @@ La versione da pubblicare si crea con `npm run build:cloudflare` (o `npm run bui
    *Build output directory* `dist/frontend-angular/browser`, variabile `NODE_VERSION` = `22`.
 3. Su Supabase → Authentication → URL Configuration: aggiungere l'indirizzo dato da Cloudflare (es. `https://gestionale-magazzino.pages.dev/**`)
    ai Redirect URLs (per il link di accesso via email).
-   I file `public/_redirects` (tutte le pagine aprono l'app) e `public/_headers` (protezioni del browser) sono già pronti.
+   Il file `public/_headers` (protezioni del browser) è già pronto. Niente `_redirects`: Cloudflare apre da solo l'app su ogni indirizzo
+   interno (Pages senza 404.html, Worker con `not_found_handling`); la regola `/* /index.html 200` il Worker la rifiuta ("Infinite loop").
 
 **Cloudflare Worker** (10/12/2026: l'account ha creato un Worker `gestionale-magazzino`, indirizzo `…workers.dev`)
 - Il file `wrangler.jsonc` di questa cartella dice al Worker di pubblicare `dist/frontend-angular/browser` come app a pagina unica.
