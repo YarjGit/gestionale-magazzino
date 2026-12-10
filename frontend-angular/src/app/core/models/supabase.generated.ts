@@ -1586,6 +1586,10 @@ export type Database = {
           tabella: string
         }[]
       }
+      togli_articolo_da_sede: {
+        Args: { p_articolo: string; p_sede: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
