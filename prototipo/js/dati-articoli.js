@@ -1,7 +1,7 @@
 // Ricerca articoli comune a tutte le pagine: il testo scritto si divide in parole e
 // ogni parola deve comparire (anche a metà, in qualsiasi ordine) nel codice, nel nome o nel barcode.
 // Es. "calice avorio" trova "CALICE CERAMICA AVORIO"; "a0110" trova tutti i codici che lo contengono.
-// Barcode letto dalla pistola: quello principale o uno degli altri dell'articolo (con ERPNext un articolo può averne più d'uno)
+// Barcode letto dalla pistola: quello principale o uno degli altri dell'articolo (se un articolo ne ha più d'uno)
 // o un barcode con l'anno (dal 2027) che porta il suo numero interno
 const haBarcode = (a, t) => !!t && (a.barcode === t || (a.altriBarcode || []).includes(t) ||
   (a.numero != null && (leggiBarcodeAnno(t) || {}).numero === a.numero));
@@ -69,7 +69,6 @@ document.addEventListener("keydown", e => {
 // Giacenze di una sede: Map articolo_id → pezzi. A pagine da 1000 (il database non ne dà di più per volta:
 // leggendo tutto insieme per molti articoli la giacenza non arrivava e compariva "—")
 async function giacenzeSedeDb(db, sedeId) {
-  if (db.erpnext) return giacenzeDaErp(sedeId);
   const giacenza = new Map();
   for (let da = 0; ; da += 1000) {
     const { data, error } = await db.from("giacenze").select("articolo_id, quantita")
@@ -83,7 +82,7 @@ async function giacenzeSedeDb(db, sedeId) {
 // Elenco degli articoli di una sede (database/56, tabella articoli_sedi): Set di id articolo.
 // null se la tabella non c'è ancora (prima del 56): allora le pagine fanno come prima (tutti gli articoli).
 async function articoliSedeDb(db, sedeId) {
-  if (db.erpnext || !sedeId) return null;
+  if (!sedeId) return null;
   const ids = new Set();
   for (let da = 0; ; da += 1000) {
     const { data, error } = await db.from("articoli_sedi").select("articolo_id").eq("sede_id", sedeId).order("articolo_id").range(da, da + 999);
@@ -99,12 +98,6 @@ const siglaSede = nome => /magazzino centrale/i.test(nome) ? "MAG. CENTRALE" : S
 // Legge tutti gli articoli dal database e li mette in ARTICOLI al posto di quelli di esempio.
 // sedeId: sede di cui mostrare la giacenza (es. "cal-smm-roma"). Restituisce quanti articoli ha letto.
 async function caricaArticoliDalDb(db, sedeId) {
-  if (db.erpnext) {   // articoli e giacenze da ERPNext (js/erpnext.js), stessa forma di sotto
-    const lista = await articoliDaErp(sedeId);
-    ARTICOLI.length = 0;
-    lista.forEach(a => ARTICOLI.push(a));
-    return ARTICOLI.length;
-  }
   const letti = [];
   for (let da = 0; ; da += 1000) {   // il database ne restituisce al massimo 1000 per volta
     const { data, error } = await db.from("articoli")
@@ -131,7 +124,7 @@ const articoloDalDb = (a, giac) => ({
 });
 
 // Id della sede di lavoro scelta in alto, come scritto nel database
-// Codice di ogni sede nel database (tabella "sedi" di Supabase, "cal_sede_id" dei magazzini di ERPNext)
+// Codice di ogni sede nel database (tabella "sedi" di Supabase)
 const ID_SEDI_DB = {
   "CAL Bari": "cal-bari", "CAL Cagliari": "cal-cagliari", "CAL Centrale di Zugliano": "cal-zugliano",
   "CAL Cinisello Balsamo": "cal-cinisello", "CAL Firenze": "cal-firenze", "CAL Milano": "cal-milano", "CAL Palermo": "cal-palermo",

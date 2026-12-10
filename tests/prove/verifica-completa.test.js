@@ -45,8 +45,8 @@ describe('1 – Anagrafiche: fornitore2 e provenienza tolti senza lasciare rifer
       // "Sede di provenienza" dei trasferimenti è un'altra cosa (da dove arriva la merce): si cercano solo campo e costanti dell'articolo
       else if (filtro(f.name) && /fornitore2|[."'`]provenienza\b|PROVENIENZE/.test(fs.readFileSync(p, 'utf8'))) trovati.push(path.relative(radice, p));
     } };
-    // esclusi: articoli veri di questo PC, prova ERPNext (sospesa), tipi generati (contengono la tabella di backup bak_…)
-    scorri(path.join(radice, 'prototipo'), n => /\.(html|js)$/.test(n) && !/^dati-articoli-reali|^erpnext/.test(n));
+    // esclusi: articoli veri di questo PC, tipi generati (contengono la tabella di backup bak_…)
+    scorri(path.join(radice, 'prototipo'), n => /\.(html|js)$/.test(n) && !/^dati-articoli-reali/.test(n));
     scorri(path.join(radice, 'frontend-angular', 'src'), n => /\.(ts|html)$/.test(n) && n !== 'supabase.generated.ts');
     expect(trovati).toEqual([]);
   });

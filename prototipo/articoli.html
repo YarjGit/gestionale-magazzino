@@ -225,10 +225,10 @@
 </div>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261205b"></script>
+<script src="js/layout.js?v=20261210b"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261210"></script>
+<script src="js/dati-articoli.js?v=20261210b"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script>
   const $ = id => document.getElementById(id);
@@ -434,13 +434,8 @@
     ELENCO_SEDE = await articoliSedeDb(db, ID_SEDI_DB[sede]);
     $("boxAltre").hidden = !ELENCO_SEDE;
     // Menu Fornitore: tutti i fornitori del database al posto dei 9 di esempio
-    let forn;
-    if (db.erpnext) forn = await fornitoriDaErp();
-    else {
-      const { data, error } = await db.from("fornitori").select("id, codice, ragione_sociale").order("ragione_sociale");
-      if (error) throw error;
-      forn = data;
-    }
+    const { data: forn, error: errForn } = await db.from("fornitori").select("id, codice, ragione_sociale").order("ragione_sociale");
+    if (errForn) throw errForn;
     $("fForn").innerHTML = `<option value="">Tutti</option>` + forn.map(f => `<option value="${f.id}" data-codice="${esc(f.codice)}" data-nome="${esc(f.ragione_sociale)}">${esc(f.ragione_sociale)} (${esc(f.codice)})</option>`).join("");
     campoForn.aggiorna();
     pagina = 1;

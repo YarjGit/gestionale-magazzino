@@ -388,13 +388,10 @@
   // ---------- Accesso con link via email (Supabase) ----------
   const esito = document.getElementById("esito");
   const mostra = (testo, errore) => { esito.hidden = false; esito.className = "esito" + (errore ? " errore" : ""); esito.innerHTML = testo; };
-  // Prototipo collegato a ERPNext (pagine aperte da http://localhost:8081, strumenti/erpnext/server-erpnext.py)
-  const ERPNEXT_ATTIVO = location.port === "8081";
-  if (ERPNEXT_ATTIVO) avviaAccessoErpnext();
-  const db = ERPNEXT_ATTIVO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   // Già dentro? Si va direttamente alla dashboard
-  if (db) db.auth.getSession().then(({ data: { session } }) => { if (session) location.replace("dashboard.html"); });
+  db.auth.getSession().then(({ data: { session } }) => { if (session) location.replace("dashboard.html"); });
 
   // Link scaduto o già usato: Supabase torna qui con l'errore nell'indirizzo
   const errUrl = new URLSearchParams(location.hash.slice(1)).get("error_description");
@@ -405,7 +402,6 @@
   // Accesso normale: email + password
   document.getElementById("formEmail").addEventListener("submit", async e => {
     e.preventDefault();
-    if (ERPNEXT_ATTIVO) return;   // con ERPNext entra avviaAccessoErpnext()
     const password = document.getElementById("password").value;
     if (!password) { mostra("Scrivi la password. Se è la prima volta o non la ricordi, usa il link qui sotto.", true); return; }
     const btn = document.getElementById("btnEntra");
@@ -424,7 +420,6 @@
 
   // Prima volta o password dimenticata: link via email (poi "Imposta password" dal menu in alto a destra)
   document.getElementById("btnInvia").addEventListener("click", async () => {
-    if (ERPNEXT_ATTIVO) return;
     const email = leggiEmail();
     if (!document.getElementById("email").checkValidity() || !email) { mostra("Scrivi prima la tua email.", true); document.getElementById("email").focus(); return; }
     const btn = document.getElementById("btnInvia");
@@ -445,38 +440,6 @@
       Poi, dal menu con il tuo nome in alto a destra, scegli <b>Imposta password</b>: dalla volta dopo entri con email e password.`);
   });
 
-  // ---------- Accesso con l'utente di ERPNext ----------
-  function avviaAccessoErpnext() {
-    const invia = document.getElementById("btnInvia");
-    invia.textContent = "Password dimenticata? Chiedi all'amministratore di ERPNext";
-    invia.disabled = true;
-    const s = document.createElement("script");
-    s.src = "js/erpnext.js?v=20261129c";
-    const pronto = new Promise((ok, ko) => { s.onload = ok; s.onerror = () => ko(new Error("js/erpnext.js non trovato")); });
-    document.head.appendChild(s);
-    pronto.then(async () => { if (await ERP.utente()) location.replace("dashboard.html"); })
-      .catch(err => mostra("ERPNext non risponde (" + err.message + "). È acceso su http://localhost:8080?", true));
-    document.getElementById("formEmail").addEventListener("submit", async e => {
-      e.preventDefault();
-      const email = leggiEmail(), password = document.getElementById("password").value;
-      if (!password) { mostra("Scrivi la password del tuo utente ERPNext.", true); return; }
-      const btn = document.getElementById("btnEntra");
-      btn.disabled = true;
-      try { sessionStorage.removeItem("sede"); } catch (err) {}
-      try {
-        await pronto;
-        await ERP.login(email, password);
-        const u = navigator.userAgent;
-        const disp = (/Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : "Browser") +
-          (/Windows/.test(u) ? " · Windows" : /Android/.test(u) ? " · Android" : /Mac OS/.test(u) ? " · Mac" : "");
-        await registraErp(email, null, "Accesso", "con ERPNext", disp).catch(() => {});
-        location.replace("dashboard.html");
-      } catch (err) {
-        btn.disabled = false;
-        mostra(err.stato === 401 ? "Email o password non corrette." : "Accesso non riuscito: " + err.message, true);
-      }
-    });
-  }
 </script>
 </body>
 </html>
