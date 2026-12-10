@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import type { MovimentoDaSalvare, RigaDaSalvare } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
-import { SupabaseService } from '../../core/services/supabase.service';
+import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { leggiBarcodeAnno } from '../../shared/barcode';
 import { dataIt, leggiNumero } from '../../shared/formato';
 import { tabellaExcel, type Cella } from '../../shared/excel';
@@ -13,7 +13,7 @@ import { MovimentiService } from './movimenti.service';
 
 /** Pezzi contati di un articolo in un anno di acquisto. */
 interface Contato { articolo: ArticoloRiga; anno: number; contati: number; pos: number }
-type NonSparato = { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: number | string; giacenza: number | string };
+type NonSparato = { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: number | string; giacenza: number | string; attivo: boolean };
 /** Non sparati (tutto il magazzino): a zero (predefinito), lasciati come sono, o "modifica" = si scrivono i pezzi. */
 type Scelta = 'azzera' | 'lascia' | 'modifica';
 /** Barcode dei cartellini degli anni (pagina /inventario/cartellini-anni): "ANNO" + quattro cifre. */
@@ -63,6 +63,18 @@ export class Inventario extends SchedaBase {
   protected readonly ns = signal<NonSparato[]>([]);
   protected readonly nsTotale = signal(0);
   protected readonly nsPagina = signal(0);
+  /** (10/12/2026) non sparati disattivati con giacenza (alla conferma vanno a zero come gli altri: si devono vedere) */
+  protected readonly nsDisattivati = signal(0);
+  /** (10/12/2026) etichette da ristampare: articolo id → motivo. Salvate nella colonna "etichette" delle righe contate,
+   *  restano anche dopo la conferma (database/64): si ristampano durante il conteggio o a fine inventario. */
+  protected readonly ristampa = signal<Map<string, string>>(new Map());
+  /** cosa non va nel barcode degli articoli contati (barcode_problemi, database/64) */
+  protected readonly problemi = signal<Map<string, string>>(new Map());
+  /** nuovo inventario con un altro già in corso nella sede: si continua quello (database/64, un solo inventario per sede) */
+  protected readonly giaAperto = signal<{ id: number; data: string; motivo: string } | null>(null);
+  protected readonly daRistampare = computed(() => [...new Set(this.contati().map(c => c.articolo.id))].filter(id => this.ristampa().has(id)));
+  /** barcode letto dalla pistola che è su più articoli: al primo Invio non si conta, si sceglie dalla lista */
+  private sceltaDoppio = '';
   private pos = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -96,7 +108,18 @@ export class Inventario extends SchedaBase {
 
   private async avvia(): Promise<void> {
     try {
-      if (this.nuovo) { this.statoSalvato.set(null); this.modifiche.imposta(true); return; }
+      if (this.nuovo) {
+        this.statoSalvato.set(null);
+        this.caricamento.set(true);   // finché non si sa se c'è già un inventario in corso
+        // un solo inventario in corso per sede (database/64): se c'è già si continua quello
+        const { data, error } = await this.supabase.client.from('movimenti').select('id, data_movimento, motivo')
+          .eq('tipo', 'riallineamento').eq('stato', 'Provvisorio').eq('sede_id', this.sedeId).order('id').limit(1);
+        if (error) throw new ErroreDatabase(error);
+        const x = data?.[0];
+        if (x) { this.giaAperto.set({ id: x.id, data: x.data_movimento, motivo: x.motivo ?? 'Tutto il magazzino' }); return; }
+        this.modifiche.imposta(true);
+        return;
+      }
       const letto = await this.mov.leggi(this.id()!, this.sedeId);
       if (!letto || letto.mov.tipo !== 'riallineamento') { this.errore.set(`Inventario #${this.id()} non trovato`); return; }
       const m = letto.mov;
@@ -107,7 +130,7 @@ export class Inventario extends SchedaBase {
       this.note.set(m.causale ?? '');
       const annoMov = m.anno_acquisto ?? +m.data_movimento.slice(0, 4);
       const confermato = m.stato === 'Definitivo';
-      const lista: Contato[] = [], scelte = new Map<string, Scelta>(), fatti: { codice: string; descrizione: string; azione: string; prima: number }[] = [];
+      const lista: Contato[] = [], scelte = new Map<string, Scelta>(), ristampa = new Map<string, string>(), fatti: { codice: string; descrizione: string; azione: string; prima: number }[] = [];
       const aggiungi = (a: ArticoloRiga, anno: number, n: number): void => {
         const c = lista.find(x => x.articolo.id === a.id && x.anno === anno);
         if (c) c.contati = Math.round((c.contati + n) * 100) / 100; else lista.push({ articolo: a, anno, contati: n, pos: ++this.pos });
@@ -118,6 +141,7 @@ export class Inventario extends SchedaBase {
         // confermato: le righe senza "contati" tolgono la giacenza di prima (dal 08/12/2026 una per anno, anche positive per
         // riportare a zero un anno negativo); le righe con i contati li mettono con il loro anno
         if (confermato && r.quantitaContata == null) this.prime.set(a.id, (this.prime.get(a.id) ?? 0) - r.sped);
+        if (r.quantitaContata != null && r.etichette > 0) ristampa.set(a.id, 'segnato durante il conteggio');
         if (r.azione) {
           if (r.azione === 'lascia') scelte.set(a.id, 'lascia');
           if (confermato && !fatti.some(f => f.codice === a.codice)) fatti.push({ codice: a.codice, descrizione: a.descrizione, azione: r.azione, prima: 0 });
@@ -130,7 +154,9 @@ export class Inventario extends SchedaBase {
       fatti.forEach(f => { const id = letto.righe.find(r => r.articolo?.codice === f.codice)?.articolo?.id; f.prima = id ? this.prime.get(id) ?? 0 : 0; });
       this.contati.set(lista);
       this.scelte.set(scelte);
+      this.ristampa.set(ristampa);
       this.fatti.set(fatti);
+      void this.leggiProblemi([...new Set(lista.map(c => c.articolo.id))]);
       if (this.inCorso()) this.modifiche.imposta(true);   // il menu chiede prima di lasciare un inventario in corso
     } catch (e) {
       this.errore.set(e instanceof Error ? e.message : String(e));
@@ -139,6 +165,10 @@ export class Inventario extends SchedaBase {
     }
   }
 
+  /** apre l'inventario già in corso (passando dalla pagina di caricamento: la scheda si rilegge da capo, come dopo il salvataggio) */
+  protected apriInCorso(id: number): void {
+    void this.router.navigateByUrl('/caricamento', { skipLocationChange: true }).then(() => this.router.navigate(['/inventario', id]));
+  }
   protected scegliAmbito(a: 'tutto' | 'parte'): void { if (this.inCorso() && !this.salvataggio()) this.ambito.set(a); }
 
   // ---------- Conteggio per articolo e anno ----------
@@ -189,6 +219,7 @@ export class Inventario extends SchedaBase {
   protected cerca(e: Event): void {
     const t = this.testo(e).trim();
     this.attivo.set(0);
+    this.sceltaDoppio = '';
     clearTimeout(this.timer);
     if (t.length < 2 || CARTELLINO.test(t)) { this.trovati.set([]); return; }
     this.timer = setTimeout(() => void this.leggi(t), 200);
@@ -211,18 +242,102 @@ export class Inventario extends SchedaBase {
     const m = t.match(CARTELLINO);
     if (m) { this.sparaCartellino(+m[1]); campo.value = ''; this.trovati.set([]); return; }
     const l = await this.leggi(t);
+    // (10/12/2026) barcode stampato su più articoli: la pistola preme Invio da sola, ma il pezzo NON va al primo della lista:
+    // si sceglie quello giusto (frecce + Invio, o clic)
+    const stesso = l.filter(x => x.barcode === t);
+    if (stesso.length > 1 && this.sceltaDoppio !== t) {
+      this.sceltaDoppio = t;
+      this.avvisi.mostra(`Il barcode ${t} è su ${stesso.length} articoli (${stesso.map(x => x.codice).join(', ')}): scegli quello giusto con le frecce e Invio, o con un clic`, true);
+      return;
+    }
+    this.sceltaDoppio = '';
     const a = l[this.attivo()] ?? l[0];
-    if (!a) { this.avvisi.mostra(`Nessun articolo con codice o barcode "${t}"`, true); return; }
+    if (!a) { this.avvisi.mostra(await this.nessunArticolo(t), true); return; }
     // etichetta con l'anno nel barcode: il pezzo va subito sul suo anno (database/50)
     const conAnno = leggiBarcodeAnno(t);
-    this.prendi(a, conAnno && conAnno.anno <= this.annoOggi ? conAnno.anno : this.annoOggi);
+    const doppio = stesso.length > 1 ? `barcode doppio (anche ${stesso.filter(x => x.id !== a.id).map(x => x.codice).join(', ')})` : '';
+    this.prendi(a, conAnno && conAnno.anno <= this.annoOggi ? conAnno.anno : this.annoOggi, t, doppio);
     campo.value = '';
   }
-  protected prendi(a: ArticoloRiga, anno = this.annoOggi): void {
+  /** Niente trovato: se è un articolo disattivato lo si dice (si conta dalla scheda Non sparati), altrimenti si spiega come cercarlo. */
+  private async nessunArticolo(t: string): Promise<string> {
+    try {
+      const [b, c] = await Promise.all([
+        this.supabase.client.from('articoli').select('codice').eq('attivo', false).eq('barcode', t).limit(1),
+        this.supabase.client.from('articoli').select('codice').eq('attivo', false).eq('codice', t).limit(1)]);
+      const dis = b.data?.[0] ?? c.data?.[0];
+      if (dis) return `${dis.codice} è DISATTIVATO: se ha giacenza lo trovi nella scheda "Non sparati", con Modifica scrivi i pezzi contati`;
+    } catch { /* si dà il messaggio normale */ }
+    return `Nessun articolo con barcode o codice "${t}": cercalo scrivendo codice o descrizione; trovato l'articolo, la spunta 🏷️ ristampa l'etichetta`;
+  }
+  /** clic su un articolo della lista (dopo un barcode doppio il motivo resta "barcode doppio") */
+  protected scegliDaLista(a: ArticoloRiga): void {
+    const t = this.sceltaDoppio;
+    this.sceltaDoppio = '';
+    this.prendi(a, this.annoOggi, '', t ? `barcode doppio (${t})` : '');
+  }
+  /** letto = testo sparato o scritto (vuoto = scelto col clic); motivo = perché ristampare l'etichetta (es. barcode doppio) */
+  protected prendi(a: ArticoloRiga, anno = this.annoOggi, letto = '', motivo = ''): void {
     if (!this.ambito()) { this.avvisi.mostra('Scegli prima cosa si conta: tutto il magazzino o solo una parte', true); return; }
+    // etichetta da ristampare (si può togliere la spunta): barcode che non va, o articolo trovato scrivendo codice/descrizione
+    const conPistola = !!letto && (a.barcode === letto || leggiBarcodeAnno(letto) !== null);
+    if (motivo || !conPistola) this.segnaRistampa(a.id, motivo || 'cercato a mano (etichetta illeggibile?)', false);
     this.sparaArticolo(a, Math.max(1, Math.round(this.quanti()) || 1), anno);
     this.quanti.set(1);
     this.trovati.set([]);
+    void this.leggiProblemi([a.id]).then(() => { const p = this.problemi().get(a.id); if (p) this.segnaRistampa(a.id, p, false); });
+  }
+
+  // ---------- Barcode da sistemare ed etichette da ristampare (10/12/2026) ----------
+  /** Rilegge dal database cosa non va nel barcode di questi articoli (quelli senza problemi escono dalla lista). */
+  private async leggiProblemi(ids: string[]): Promise<void> {
+    try {
+      for (let i = 0; i < ids.length; i += 500) {
+        const parte = ids.slice(i, i + 500);
+        const r = await this.supabase.rpc('barcode_problemi', { p_articoli: parte });
+        this.problemi.update(m => { const n = new Map(m); parte.forEach(id => n.delete(id)); r.forEach(x => n.set(x.articolo_id, x.problema)); return n; });
+      }
+    } catch (e) { this.avvisi.errore(e); }
+  }
+  protected problema(a: ArticoloRiga): string | null { return this.problemi().get(a.id) ?? (a.barcode ? null : 'manca'); }
+  /** barcode che non si stampa o che la pistola confonde: prima di ristampare va creato quello nuovo (la cifra sbagliata si stampa in Code 128) */
+  private daCreare(a: ArticoloRiga): boolean { const p = this.problema(a); return !!p && !p.startsWith('cifra'); }
+  /** spunta 🏷️ (sovrascrivi = false: non cambia il motivo se l'articolo è già spuntato) */
+  private segnaRistampa(id: string, motivo: string, sovrascrivi = true): void {
+    this.ristampa.update(m => { if (!sovrascrivi && m.has(id)) return m; const n = new Map(m); n.set(id, motivo); return n; });
+  }
+  protected spuntaRistampa(id: string, e: Event): void {
+    if ((e.target as HTMLInputElement).checked) this.segnaRistampa(id, 'scelto a mano');
+    else this.ristampa.update(m => { const n = new Map(m); n.delete(id); return n; });
+  }
+  /** 🔧 Crea / Cambia barcode (crea_barcode, database/55: serie 200, mai doppio), poi l'etichetta va ristampata */
+  protected async creaBarcode(c: Contato): Promise<void> {
+    const a = c.articolo, prob = this.problema(a) ?? 'barcode da sistemare', vecchio = a.barcode;
+    if (!confirm(`${a.codice}: ${prob === 'manca' ? 'barcode mancante' : prob}.\n\nCreo un barcode nuovo (serie 200)?${vecchio ? `\nLe etichette con il vecchio barcode ${vecchio} non andranno più: vanno ristampate.` : ''}`)) return;
+    try {
+      const nuovo = await this.supabase.rpc('crea_barcode', { p_articolo: a.id, p_barcode: null, p_motivo: `Inventario${this.id() ? ' #' + this.id() : ''} di ${this.nomeSede}: ${prob}` });
+      this.contati.update(l => l.map(x => (x.articolo.id === a.id ? { ...x, articolo: { ...x.articolo, barcode: nuovo } } : x)));
+      this.segnaRistampa(a.id, `barcode nuovo ${nuovo}`);
+      // anche gli altri articoli contati che avevano lo stesso vecchio barcode possono essere a posto adesso
+      await this.leggiProblemi(this.contati().filter(x => x.articolo.id === a.id || (!!vecchio && x.articolo.barcode === vecchio)).map(x => x.articolo.id));
+      this.avvisi.mostra(`${a.codice}: barcode nuovo ${nuovo}. Spuntato 🏷️ per ristampare l'etichetta.`);
+    } catch (e) { this.avvisi.errore(e); }
+  }
+  /** 🏷️ Ristampa etichette degli articoli spuntati: una per pezzo contato, con l'anno della riga. In un'altra scheda del browser,
+   *  così l'inventario resta aperto (le spunte si salvano con "Salva" o "Conferma"; dopo la conferma restano nel database). */
+  protected ristampaEtichette(): void {
+    const ids = new Set(this.daRistampare());
+    const righe = this.contati().filter(c => ids.has(c.articolo.id) && c.contati > 0)
+      .sort((x, y) => x.articolo.codice.localeCompare(y.articolo.codice) || y.anno - x.anno);
+    if (!righe.length) { this.avvisi.mostra('Spunta 🏷️ accanto agli articoli contati di cui vuoi ristampare le etichette (una per pezzo contato)'); return; }
+    const senza = [...new Map(righe.filter(c => this.daCreare(c.articolo)).map(c => [c.articolo.id, c.articolo])).values()];
+    if (senza.length) { this.avvisi.mostra(`Prima crea il barcode nuovo (🔧) di: ${senza.map(a => `${a.codice} – ${this.problema(a)}`).join('; ')}`, true); return; }
+    salvaPerStampa('etichette', {
+      titolo: this.id() ? `Inventario #${this.id()}` : 'Nuovo inventario', ritorno: this.router.url,
+      righe: righe.map(c => ({ art: { codice: c.articolo.codice, descr: c.articolo.descrizione, barcode: c.articolo.barcode ?? '', costo: c.articolo.costo, prezzo: c.articolo.prezzo },
+        n: Math.max(1, Math.round(c.contati)), anno: c.anno }))
+    });
+    window.open(this.router.serializeUrl(this.router.createUrlTree(['/etichette'], { queryParams: { da: 'sessione' } })), '_blank');
   }
 
   // ---------- Non sparati (solo tutto il magazzino) ----------
@@ -232,6 +347,7 @@ export class Inventario extends SchedaBase {
       const r = await this.supabase.rpc('inventario_non_sparati', { p_sede: this.sedeId, p_contati: [...new Set(this.contati().map(c => c.articolo.id))], p_da: pagina * 50, p_quanti: 50 });
       this.ns.set(r);
       this.nsTotale.set(r.length ? toNumber(r[0].totale) : 0);
+      this.nsDisattivati.set(r.length ? toNumber(r[0].totale_disattivati) : 0);
     } catch (e) { this.avvisi.errore(e); }
   }
   protected apriTab(t: string): void { this.tab.set(t); if (t === 'nonsparati' && this.inCorso()) void this.caricaNonSparati(0); }
@@ -262,7 +378,8 @@ export class Inventario extends SchedaBase {
   /** righe in corso: pezzi contati per articolo e anno (la giacenza non cambia) e i non sparati da lasciare */
   private righeInCorso(): RigaDaSalvare[] {
     const contatiId = new Set(this.contati().map(c => c.articolo.id));
-    return this.contati().map((c): RigaDaSalvare => ({ articolo_id: c.articolo.id, quantita: 0, quantita_contata: c.contati, anno_acquisto: c.anno, prezzo: c.articolo.costo || 0, etichette: 0 }))
+    return this.contati().map((c): RigaDaSalvare => ({ articolo_id: c.articolo.id, quantita: 0, quantita_contata: c.contati, anno_acquisto: c.anno, prezzo: c.articolo.costo || 0,
+      etichette: this.ristampa().has(c.articolo.id) ? Math.max(1, Math.round(c.contati)) : 0 }))   // etichette da ristampare (database/64)
       .concat(this.lasciati().filter(id => !contatiId.has(id)).map(id => ({ articolo_id: id, quantita: 0, azione: 'lascia' as const, prezzo: 0, etichette: 0 })));
   }
   private controlla(): boolean {
@@ -279,16 +396,30 @@ export class Inventario extends SchedaBase {
     });
   }
   /** Conferma: prima si salvano i conteggi, poi il database sostituisce la giacenza con i contati anno per anno. */
-  protected conferma(): void {
+  protected async conferma(): Promise<void> {
     if (!this.controlla()) return;
-    const lasc = this.lasciati().length;
+    // quanti non sparati e quanti disattivati (database/64): la finestra dice esattamente cosa va a zero
+    let ns = '';
+    if (this.ambito() === 'tutto') {
+      try {
+        const contatiId = new Set(this.contati().map(c => c.articolo.id));
+        const r = await this.supabase.rpc('inventario_non_sparati', { p_sede: this.sedeId, p_contati: [...contatiId], p_da: 0, p_quanti: 1 });
+        const tot = r.length ? toNumber(r[0].totale) : 0, dis = r.length ? toNumber(r[0].totale_disattivati) : 0;
+        const lasc = this.lasciati().filter(id => !contatiId.has(id)).length;
+        ns = `\n• ${Math.max(0, tot - lasc)} articoli non sparati vanno A ZERO` + (dis ? ` (tra i non sparati ${dis} sono DISATTIVATI: guardali nella scheda "Non sparati")` : '') +
+          `\n• ${lasc} ${lasc === 1 ? "non sparato resta com'è" : 'non sparati restano come sono'}`;
+      } catch (e) { this.avvisi.errore(e); return; }
+    }
+    const nRist = this.daRistampare().length;
     if (!confirm(`Confermare l'inventario di ${this.nomeSede}?\n\n• ${this.nArticoli()} articoli contati (${this.q2(this.pezzi())} pezzi): la giacenza diventa esattamente quella contata, anno per anno` +
-      (this.ambito() === 'tutto' ? `\n• gli articoli con giacenza NON sparati vanno A ZERO (${lasc} restano come sono perché segnati "Lascia")` : '\n• gli articoli non sparati restano come sono') +
+      (this.ambito() === 'tutto' ? ns : '\n• gli articoli non sparati restano come sono') +
+      (nRist ? `\n• ${nRist} articoli con le etichette da ristampare (🏷️ Ristampa etichette, anche dopo la conferma)` : '') +
       '\n\nDopo la conferma la giacenza cambia davvero.')) return;
     void this.conSalvataggio(async () => {
       const id = await this.mov.salva(this.id(), this.datiMov(), this.righeInCorso(), this.versione);
       const r = await this.mov.confermaInventario(id);
-      this.avvisi.mostra(`Inventario confermato: ${r.contati} articoli contati${r.azzerati ? `, ${r.azzerati} non sparati a zero` : ''}${r.lasciati ? `, ${r.lasciati} lasciati` : ''}`);
+      const dis = r.disattivati_azzerati ?? [];
+      this.avvisi.mostra(`Inventario confermato: ${r.contati} articoli contati${r.azzerati ? `, ${r.azzerati} non sparati a zero` : ''}${dis.length ? ` (di cui ${dis.length} disattivati: ${dis.slice(0, 5).join(', ')}${dis.length > 5 ? '…' : ''})` : ''}${r.lasciati ? `, ${r.lasciati} lasciati` : ''}`);
       this.dopoSalvataggio('/inventario', id, false, '/inventario');
     });
   }

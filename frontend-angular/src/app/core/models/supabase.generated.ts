@@ -1175,6 +1175,13 @@ export type Database = {
           sede_nome: string
         }[]
       }
+      barcode_problemi: {
+        Args: { p_articoli: string[] }
+        Returns: {
+          articolo_id: string
+          problema: string
+        }[]
+      }
       barcode_con_anno: {
         Args: { p_anno: number; p_articolo: string }
         Returns: string
@@ -1397,6 +1404,7 @@ export type Database = {
           p_sede: string
         }
         Returns: {
+          attivo: boolean
           barcode: string
           codice: string
           costo_netto: number
@@ -1404,6 +1412,7 @@ export type Database = {
           giacenza: number
           id: string
           totale: number
+          totale_disattivati: number
         }[]
       }
       leggi_barcode: {

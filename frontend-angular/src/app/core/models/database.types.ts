@@ -240,7 +240,8 @@ export interface Movimento {
 }
 
 /** Esito della conferma di un inventario (conferma_inventario, database/38). */
-export interface EsitoInventario { contati: number; azzerati: number; lasciati: number; eliminati: number; non_disattivati: string[] }
+/** Esito di conferma_inventario; dal database/64 anche i disattivati azzerati e quanti articoli hanno etichette da ristampare. */
+export interface EsitoInventario { contati: number; azzerati: number; lasciati: number; eliminati: number; non_disattivati: string[]; disattivati_azzerati?: string[]; etichette?: number }
 
 export interface MovimentoRiga {
   id: number;
@@ -420,7 +421,9 @@ export interface RpcFunzioni {
   scarico_di_ordine: { args: { p_ordine: number }; ritorno: number | null };
   /** Inventario di tutto il magazzino: articoli con giacenza non ancora sparati, una pagina alla volta. */
   giacenza_per_anno: { args: { p_sede: SedeId }; ritorno: { articolo_id: string; codice: string; descrizione: string; costo: Numerico; anno: number; quantita: Numerico }[] };
-  inventario_non_sparati: { args: { p_sede: SedeId; p_contati: string[]; p_da: number; p_quanti: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: Numerico; giacenza: Numerico; totale: number }[] };
+  inventario_non_sparati: { args: { p_sede: SedeId; p_contati: string[]; p_da: number; p_quanti: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: Numerico; giacenza: Numerico; attivo: boolean; totale: number; totale_disattivati: number }[] };
+  /** database/64: cosa non va nel barcode di alcuni articoli (solo quelli con un problema). */
+  barcode_problemi: { args: { p_articoli: string[] }; ritorno: { articolo_id: string; problema: string }[] };
   /** Dashboard della sede, tutta calcolata dal database (database/34). */
   dashboard_sede: { args: { p_sede: SedeId }; ritorno: DashboardSede };
   /** Scheda fornitore: fornitori con lo stesso nome o la stessa partita IVA. */

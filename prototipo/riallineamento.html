@@ -56,6 +56,13 @@
   .ultimo-sparo { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; border-radius: 12px;
     border: 2px solid #9fd8b9; background: #effaf3; font-size: 1.05rem; }
   .ultimo-sparo.vecchio { border-color: #f3c46a; background: #fff6e5; }
+  /* (10/12/2026) barcode da sistemare, etichette da ristampare, articoli disattivati con giacenza */
+  .bc-problema { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 0.78rem; color: #a15c00; }
+  .bc-problema button { border: 1px solid #f3c46a; background: #fff6e5; color: #a15c00; border-radius: 6px; padding: 1px 8px; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+  .motivo-et { display: block; font-size: 0.72rem; color: var(--muted); }
+  .col-et { text-align: center; width: 92px; }
+  .col-et input { width: 18px; height: 18px; cursor: pointer; }
+  .chip-dis { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 6px; background: #fde4e4; color: var(--ko); font-size: 0.72rem; font-weight: 700; }
   .ultimo-sparo .anno-grande { font-size: 2rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1; }
   .ultimo-sparo .aiuto-anno { color: var(--muted); font-size: 0.85rem; flex-basis: 100%; }
   .anno-cella { width: 70px; text-align: center; font-weight: 700; }
@@ -68,6 +75,7 @@
 <template id="top-actions">
   <span class="spacer"></span>
   <button class="btn btn-light" id="btnStampa">🖨️ Stampa differenze</button>
+  <button class="btn btn-light" id="btnRistampa" hidden title="Etichette degli articoli spuntati con 🏷️ (barcode mancante, doppio, illeggibile o appena creato)">🏷️ Ristampa etichette <span class="n" id="nRistampa"></span></button>
   <button class="btn btn-light" id="btnExcelGiac" title="Giacenza di questa sede com'è adesso nel gestionale">📊 Excel giacenza attuale</button>
   <button class="btn btn-light" id="btnExcelInv" title="Articoli contati in questo inventario, con le differenze">📊 Excel inventario</button>
   <button class="btn btn-light" id="btnChiudi">✕ Chiudi</button>
@@ -85,7 +93,8 @@
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261210"></script>
-<script src="js/movimenti-db.js?v=20261210"></script>
+<script src="js/movimenti-db.js?v=20261210b"></script>
+<script src="js/barcode.js"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
   // ?nuovo=1 nuovo · ?db=12 inventario salvato (in corso = Provvisorio, si continua a contare; confermato = Definitivo, solo da guardare).
@@ -120,9 +129,23 @@
   const CONTATI = new Map();   // "articolo|anno" → { articolo, anno, contati, pos }
   const SCELTE = new Map();    // non sparati: articolo id → "azzera" (predefinito) | "lascia" | "elimina"
   const PRIMA = new Map();     // inventario confermato: articolo id → giacenza che c'era prima
+  // (10/12/2026) etichette da ristampare: articolo id → motivo (salvate nella colonna "etichette" delle righe contate, anche dopo la conferma)
+  const RISTAMPA = new Map();
+  const ART_RIGHE = new Map(); // articoli delle righe salvate (anche disattivati o eliminati con l'inventario)
   const chiave = (id, anno) => `${id}|${anno}`;
+  // (10/12/2026) un solo inventario in corso per sede (database/64): se ce n'è già uno si continua quello
+  if (!dbId) {
+    const { data: aperti } = await db.from("movimenti").select("id, data_movimento, motivo").eq("tipo", "riallineamento").eq("stato", "Provvisorio").eq("sede_id", sedeId).order("id").limit(1);
+    if (aperti && aperti.length) {
+      const x = aperti[0];
+      $("contenuto").innerHTML = `<div class="panel"><div class="vuoto"><b>In ${esc(sedeLavoro)} c'è già un inventario in corso: #${x.id} del ${dataIt(x.data_movimento)} (${esc(x.motivo || "Tutto il magazzino")})</b>
+        <span>Non se ne può aprire un secondo nella stessa sede: continua a contare in quello, oppure annullalo e poi aprine uno nuovo.</span>
+        <span style="margin-top:10px"><a class="btn btn-primary" id="apriInCorso" href="riallineamento.html?db=${x.id}">Apri l'inventario #${x.id}</a></span></div></div>`;
+      throw new Error("inventario già in corso");
+    }
+  }
   if (dbId) {
-    const campiRiga = `id, quantita, quantita_contata, azione, prezzo${con38 ? ", anno_acquisto" : ""}, articoli(${CAMPI_ARTICOLO})`;
+    const campiRiga = `id, quantita, quantita_contata, azione, prezzo, etichette${con38 ? ", anno_acquisto" : ""}, articoli(${CAMPI_ARTICOLO})`;
     const { data, error } = await db.from("movimenti").select(`*, movimenti_righe(${campiRiga})`).eq("id", dbId).maybeSingle();
     if (error) { avviso("Errore nel leggere l'inventario: " + error.message); throw error; }
     if (!data || data.tipo !== "riallineamento") {
@@ -140,11 +163,42 @@
 
   // Articoli con la giacenza di questa sede (ricerca e pistola) e righe dell'inventario
   await caricaArticoliDalDb(db, sedeId).catch(err => avviso("Errore nel leggere gli articoli: " + err.message));
+  // (10/12/2026) articoli DISATTIVATI che hanno ancora giacenza nella sede: non si trovano con la pistola, ma alla conferma di
+  // "Tutto il magazzino" vanno a zero come gli altri non sparati: devono comparire nella lista (si possono lasciare o contare)
+  const DISATTIVATI = [];
+  if (inCorso) {
+    try {
+      const giac = await giacenzeSedeDb(db, sedeId), attivi = new Set(ARTICOLI.map(a => a.id));
+      const ids = [...giac].filter(([id, q]) => q && !attivi.has(id)).map(([id]) => id);
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data, error } = await db.from("articoli").select(CAMPI_ARTICOLO).in("id", ids.slice(i, i + 200));
+        if (error) throw error;
+        (data || []).forEach(a => DISATTIVATI.push(Object.assign(articoloDalDb(a, giac.get(a.id)), { disattivato: true })));
+      }
+    } catch (err) { avviso("Errore nel leggere gli articoli disattivati: " + err.message, true); }
+  }
+  // quanti articoli attivi hanno lo stesso barcode (per "barcode doppio")
+  const CONTA_BC = new Map();
+  const contaBarcode = () => { CONTA_BC.clear(); ARTICOLI.forEach(a => { if (a.barcode) CONTA_BC.set(a.barcode, (CONTA_BC.get(a.barcode) || 0) + 1); }); };
+  contaBarcode();
+  // Cosa non va nel barcode di un articolo (null = va bene): come _barcode_problema del database (database/55)
+  const problemaBarcode = a => {
+    const b = a.barcode || "";
+    if (!b.trim()) return "barcode mancante";
+    if (/\s/.test(b) || !/^[!-~]+$/.test(b)) return "barcode non stampabile";
+    if ((CONTA_BC.get(b) || 0) > 1) return `barcode doppio (anche ${ARTICOLI.filter(x => x.id !== a.id && x.barcode === b).map(x => x.codice).join(", ")})`;
+    if (/^\d{13}$/.test(b) && !eanValido(b)) return "cifra di controllo sbagliata";
+    return null;
+  };
+  // barcode che non si può stampare o che la pistola confonde: prima di ristampare va creato quello nuovo
+  const daCreare = a => { const p = problemaBarcode(a); return p && !p.startsWith("cifra"); };
   let pos = 0;
   if (mov) {
     const annoMov = mov.anno_acquisto || +mov.data_movimento.slice(0, 4);
     mov.movimenti_righe.sort((a, b) => a.id - b.id).forEach(r => {
       const a = ARTICOLI.find(x => x.id === r.articoli.id) || articoloDalDb(r.articoli, 0);
+      ART_RIGHE.set(a.id, a);
+      if (+r.etichette > 0 && r.quantita_contata != null) RISTAMPA.set(a.id, "segnato durante il conteggio");
       if (r.azione) { SCELTE.set(a.id, r.azione); if (confermato) PRIMA.set(a.id, (PRIMA.get(a.id) || 0) - +r.quantita); return; }
       if (confermato) {
         // confermato: le righe senza "contati" tolgono la giacenza di prima (dal 08/12/2026 una per anno: anche positive, per
@@ -248,7 +302,7 @@
       </div>
       <div class="pannello-tab" id="tab-contati">
         <div class="table-wrap"><table>
-          <thead><tr><th>Articolo</th><th style="text-align:center">Anno</th><th class="num">Contati</th>${inCorso ? '<th style="width:40px"></th>' : ""}</tr></thead>
+          <thead><tr><th>Articolo</th><th style="text-align:center">Anno</th><th class="num">Contati</th>${annullato ? "" : '<th class="col-et" title="Spunta per ristampare le etichette di questo articolo (una per pezzo contato)">🏷️ Ristampa</th>'}${inCorso ? '<th style="width:40px"></th>' : ""}</tr></thead>
           <tbody id="righeContati"></tbody>
         </table></div>
         <div class="riepilogo-inv" id="riepilogo"></div>
@@ -285,35 +339,46 @@
   const nonSparati = () => {
     if (ambito !== "tutto" || !inCorso) return [];
     const contati = articoliContati();
-    return ARTICOLI.filter(a => a.giac && !contati.has(a.id)).sort((x, y) => x.codice.localeCompare(y.codice));
+    // anche i disattivati con giacenza (10/12/2026): alla conferma vanno a zero come gli altri, quindi si devono vedere
+    return ARTICOLI.filter(a => a.giac && !contati.has(a.id)).concat(DISATTIVATI.filter(a => !contati.has(a.id)))
+      .sort((x, y) => x.codice.localeCompare(y.codice));
   };
+  // articoli contati spuntati per la ristampa delle etichette
+  const articoliDaRistampare = () => [...articoliContati()].filter(id => RISTAMPA.has(id));
   const scelta = id => SCELTE.get(id) || "azzera";
   let ultimo = null, ultimoN = 0;   // chiave e pezzi dell'ultimo sparo (il cartellino dell'anno vale per questi)
   function disegna() {
     const lista = [...CONTATI.values()].sort((a, b) => b.pos - a.pos);
     $("righeContati").innerHTML = lista.length ? lista.map(c => {
       const a = c.articolo, k = chiave(a.id, c.anno);
+      const prob = problemaBarcode(a);
       return `<tr class="${k === ultimo ? "ultimo" : ""}">
-        <td class="art-cella"><span class="codice">${esc(a.codice)}</span><b>${esc(a.descr)}</b></td>
+        <td class="art-cella"><span class="codice">${esc(a.codice)}</span><b>${esc(a.descr)}</b>${a.attivo === false || a.disattivato ? '<span class="chip-dis">disattivato</span>' : ""}
+          ${prob ? `<span class="bc-problema">⚠ ${esc(prob)}${a.disattivato || a.attivo === false ? "" : ` <button type="button" data-crea-bc="${a.id}">🔧 ${a.barcode ? "Cambia barcode" : "Crea barcode"}</button>`}</span>` : ""}</td>
         <td style="text-align:center">${inCorso ? `<input class="anno-cella" type="number" min="2000" max="${annoOggi}" data-anno-k="${esc(k)}" value="${c.anno}" title="Anno scritto sull'etichetta">` : chipAnno(c.anno)}</td>
         <td class="num">${inCorso ? `<span class="passo"><button class="btn-riga" data-passo="-1" data-k="${esc(k)}">−</button><input class="num-mod" data-k="${esc(k)}" value="${q2(c.contati)}"><button class="btn-riga" data-passo="1" data-k="${esc(k)}">+</button></span>` : `<b>${q2(c.contati)}</b>`}</td>
+        ${annullato ? "" : `<td class="col-et"><input type="checkbox" data-ristampa="${a.id}" ${RISTAMPA.has(a.id) ? "checked" : ""} title="Ristampa le etichette di ${esc(a.codice)}">${RISTAMPA.has(a.id) ? `<span class="motivo-et">${esc(RISTAMPA.get(a.id))}</span>` : ""}</td>`}
         ${inCorso ? `<td><button class="btn-riga cestino" data-togli="${esc(k)}" title="Togli dal conteggio">🗑</button></td>` : ""}
       </tr>`;
-    }).join("") : `<tr><td colspan="4"><div class="vuoto"><b>Nessun articolo contato</b><span>${inCorso ? "Spara il primo barcode qui sopra." : ""}</span></div></td></tr>`;
+    }).join("") : `<tr><td colspan="5"><div class="vuoto"><b>Nessun articolo contato</b><span>${inCorso ? "Spara il primo barcode qui sopra." : ""}</span></div></td></tr>`;
     const pezzi = lista.reduce((t, c) => t + c.contati, 0);
     const nArt = articoliContati().size;
     const perAnno = new Map(); lista.forEach(c => perAnno.set(c.anno, (perAnno.get(c.anno) || 0) + c.contati));
     $("nContati").textContent = lista.length;
     $("topPezzi").textContent = `${nArt} articoli · ${q2(pezzi)} pezzi contati`;
     $("riepilogo").innerHTML = `<span>Articoli contati: <b>${nArt}</b></span><span>Pezzi contati: <b>${q2(pezzi)}</b></span>` +
-      [...perAnno].sort((x, y) => y[0] - x[0]).map(([anno, n]) => `<span>${chipAnno(anno)} <b>${q2(n)}</b></span>`).join("");
+      [...perAnno].sort((x, y) => y[0] - x[0]).map(([anno, n]) => `<span>${chipAnno(anno)} <b>${q2(n)}</b></span>`).join("") +
+      (articoliDaRistampare().length ? `<span>🏷️ Etichette da ristampare: <b>${articoliDaRistampare().length}</b> articoli</span>` : "");
+    $("btnRistampa").hidden = annullato;
+    $("nRistampa").textContent = articoliDaRistampare().length || "";
     disegnaNonSparati();
   }
   function disegnaNonSparati() {
     const ns = nonSparati();
     if (!inCorso) {
       // confermato o annullato: cosa è successo ai non sparati
-      const fatti = [...SCELTE.entries()].map(([id, az]) => ({ a: ARTICOLI.find(x => x.id === id), az })).filter(x => x.a);
+      // (10/12/2026) anche gli articoli disattivati o eliminati con l'inventario (prima sparivano da questa lista)
+      const fatti = [...SCELTE.entries()].map(([id, az]) => ({ a: ART_RIGHE.get(id) || ARTICOLI.find(x => x.id === id), az })).filter(x => x.a);
       $("tabNs").hidden = ambito !== "tutto";
       $("nNs").textContent = fatti.length;
       const nome = { azzera: "a zero", lascia: "lasciato com'era", elimina: "a zero e disattivato" };
@@ -325,15 +390,18 @@
     $("tabNs").hidden = ambito !== "tutto";
     $("nNs").textContent = ns.length;
     const conta = az => ns.filter(a => scelta(a.id) === az).length;
+    const nDis = ns.filter(a => a.disattivato).length;
     $("tab-nonsparati").innerHTML = ns.length ? `
       <div class="nota-viola" style="margin-bottom:10px">❔ Questi articoli hanno giacenza in ${esc(sedeLavoro)} ma <b>non sono stati sparati</b>: alla conferma vanno <b>a zero</b>.
         Se non è così scegli <b>Lascia</b> (resta con la sua giacenza) o <b>Modifica</b> (te lo eri dimenticato: scrivi i pezzi, anno ${annoOggi}).</div>
+      ${nDis ? `<div class="nota-viola" style="margin-bottom:10px;background:#fde4e4;border-color:#f3a5a5;color:#8b1c1c">⚠ <b>${nDis} ${nDis === 1 ? "articolo disattivato ha" : "articoli disattivati hanno"} ancora giacenza</b>
+        (segnati <span class="chip-dis">disattivato</span>): la pistola non li trova. Se i pezzi ci sono davvero scegli <b>Modifica</b> e scrivi quanti sono, altrimenti lasciali <b>A zero</b>.</div>` : ""}
       <div class="barra-ns"><button class="btn btn-light" data-tutti="azzera">Tutti a zero</button><button class="btn btn-light" data-tutti="lascia">Tutti: lascia</button>
         <span class="spazio"></span><span style="color:var(--muted)">A zero <b style="color:var(--ko)">${conta("azzera")}</b> · Lascia <b>${conta("lascia")}</b></span></div>
       <div class="table-wrap"><table>
         <thead><tr><th>Articolo</th><th class="num">Giacenza nel gestionale</th><th>Cosa fare</th><th class="num">Pezzi (se modifichi)</th></tr></thead>
         <tbody>${ns.map(a => { const s = scelta(a.id); return `<tr>
-          <td class="art-cella"><span class="codice">${esc(a.codice)}</span><b>${esc(a.descr)}</b></td>
+          <td class="art-cella"><span class="codice">${esc(a.codice)}</span><b>${esc(a.descr)}</b>${a.disattivato ? '<span class="chip-dis">disattivato</span>' : ""}</td>
           <td class="num">${q2(a.giac)}</td>
           <td><span class="scelte-ns">${["azzera", "lascia", "modifica"].map(az => `<button type="button" data-az="${az}" data-id="${a.id}" class="${s === az ? "on" : ""}">${{ azzera: "A zero", lascia: "Lascia", modifica: "Modifica" }[az]}</button>`).join("")}</span></td>
           <td class="num">${s === "modifica" ? `<input class="num-mod" data-mod="${a.id}" placeholder="pezzi" autofocus>` : ""}</td>
@@ -445,11 +513,17 @@
       // etichetta con l'anno: il pezzo va subito sul suo anno, senza cartellino
       const conAnno = leggiBarcodeAnno($("spara").value);
       const anno = conAnno && conAnno.numero === a.numero && conAnno.anno <= annoOggi ? conAnno.anno : annoOggi;
+      // (10/12/2026) etichetta da ristampare (si può togliere la spunta): barcode che non va, o articolo trovato scrivendo
+      // codice/descrizione invece che con la pistola (l'etichetta non si legge o manca)
+      const letto = $("spara").value.trim();
+      const conPistola = haBarcode(a, letto) || (conAnno && conAnno.numero === a.numero);
+      const prob = problemaBarcode(a);
+      if (!RISTAMPA.has(a.id) && (prob || !conPistola)) RISTAMPA.set(a.id, prob || "cercato a mano (etichetta illeggibile?)");
       sparaArticolo(a, n, anno);
       if (anno !== annoOggi) avviso(`${a.codice}: ${q2(n)} ${n === 1 ? "pezzo" : "pezzi"} sul ${anno} (anno scritto sull'etichetta)`);
       pulisci();
     };
-    $("spara").oninput = () => { attivo = 0; sugg(); };
+    $("spara").oninput = () => { attivo = 0; delete $("spara").dataset.sceltoBarcode; sugg(); };
     $("spara").onkeydown = e => {
       const v = $("spara").value.trim();
       const lista = trova(v);
@@ -460,8 +534,25 @@
         e.preventDefault();
         const m = v.match(CARTELLINO);
         if (m) { suono(sparaCartellino(+m[1])); pulisci(); return; }
+        // (10/12/2026) barcode stampato su più articoli: la pistola preme Invio da sola, ma il pezzo NON va al primo della lista:
+        // si sceglie quello giusto (frecce + Invio, o clic); dopo si può creare il barcode nuovo e ristampare l'etichetta
+        const stessoBarcode = v ? lista.filter(a => haBarcode(a, v)) : [];
+        if (stessoBarcode.length > 1 && !$("spara").dataset.sceltoBarcode) {
+          $("spara").dataset.sceltoBarcode = "1";
+          sugg();
+          avviso(`Il barcode ${v} è su ${stessoBarcode.length} articoli (${stessoBarcode.map(a => a.codice).join(", ")}): scegli quello giusto con le frecce e Invio, o con un clic`, true);
+          suono(false);
+          return;
+        }
+        delete $("spara").dataset.sceltoBarcode;
         if (lista[attivo]) { prendi(lista[attivo]); suono(true); }
-        else if (v) { avviso(testoNessunArticolo(), true); suono(false); $("spara").select(); }
+        else if (v) {
+          // articolo disattivato (es. codice unito o eliminato): non si conta con la pistola, ma si vede nei Non sparati
+          const dis = DISATTIVATI.find(a => haBarcode(a, v) || a.codice.toLowerCase() === v.toLowerCase());
+          avviso(dis ? `${dis.codice} è DISATTIVATO (${q2(dis.giac)} in giacenza): lo trovi nella scheda "Non sparati", con Modifica scrivi i pezzi contati`
+            : ricercaCorta ? testoNessunArticolo() : `Nessun articolo con barcode o codice "${v}": cercalo scrivendo codice o descrizione; trovato l'articolo, la spunta 🏷️ ristampa l'etichetta`, true);
+          suono(false); $("spara").select();
+        }
       }
     };
     $("suggSpara").onclick = e => { const s = e.target.closest(".sugg[data-cod]"); if (s) prendi(ARTICOLI.find(a => a.codice === s.dataset.cod)); };
@@ -491,7 +582,7 @@
     $("tab-nonsparati").onchange = e => {
       const id = e.target.dataset.mod;
       if (!id) return;
-      const a = ARTICOLI.find(x => x.id === id);
+      const a = ARTICOLI.find(x => x.id === id) || DISATTIVATI.find(x => x.id === id);
       const n = Math.round(num(e.target.value));   // pezzi interi (09/12/2026)
       if (!n) return;
       sparaArticolo(a, n);
@@ -502,6 +593,50 @@
   // ---------- Salvataggio ----------
   document.body.classList.toggle("in-modifica", inCorso);   // il menu chiede prima di lasciare un inventario in corso
   $("btnSalva").hidden = $("btnConferma").hidden = !inCorso;
+  // ---------- Etichette da ristampare (10/12/2026): durante il conteggio o dopo la conferma ----------
+  // spunta 🏷️ nella riga (in corso si salva con l'inventario; dopo la conferma vale per questa stampa)
+  $("righeContati").addEventListener("change", e => {
+    const id = e.target.dataset.ristampa;
+    if (!id) return;
+    if (e.target.checked) RISTAMPA.set(id, "scelto a mano"); else RISTAMPA.delete(id);
+    disegna();
+  });
+  // 🔧 Crea / Cambia barcode (crea_barcode del database/55: serie 200, mai doppio); poi l'etichetta va ristampata
+  $("righeContati").addEventListener("click", async e => {
+    const b = e.target.closest("[data-crea-bc]");
+    if (!b) return;
+    const a = [...CONTATI.values()].map(c => c.articolo).find(x => x.id === b.dataset.creaBc);
+    if (!a) return;
+    const prob = problemaBarcode(a);
+    if (!confirm(`${a.codice}: ${prob}.\n\nCreo un barcode nuovo (serie 200)?${a.barcode ? `\nLe etichette con il vecchio barcode ${a.barcode} non andranno più: vanno ristampate.` : ""}`)) return;
+    b.disabled = true;
+    const { data, error } = await db.rpc("crea_barcode", { p_articolo: a.id, p_barcode: null, p_motivo: `Inventario${mov ? " #" + mov.id : ""} di ${sedeLavoro}: ${prob}` });
+    if (error) { avviso("Barcode non creato: " + String(error.message).replace(/^[A-Z_]+\|/, ""), true); b.disabled = false; return; }
+    a.barcode = data; a._ricerca = undefined;
+    contaBarcode();
+    RISTAMPA.set(a.id, "barcode nuovo " + data);
+    disegna();
+    avviso(`${a.codice}: barcode nuovo ${data}. Spuntato 🏷️ per ristampare l'etichetta.`);
+  });
+  $("btnRistampa").onclick = () => {
+    const ids = new Set(articoliDaRistampare());
+    const righe = [...CONTATI.values()].filter(c => ids.has(c.articolo.id) && c.contati > 0)
+      .sort((x, y) => x.articolo.codice.localeCompare(y.articolo.codice) || y.anno - x.anno);
+    if (!righe.length) { avviso("Spunta 🏷️ accanto agli articoli contati di cui vuoi ristampare le etichette (una per pezzo contato)"); return; }
+    const senza = [...new Set(righe.map(c => c.articolo).filter(daCreare))];
+    if (senza.length) {
+      avviso(`Prima crea il barcode nuovo (🔧) di: ${senza.map(a => `${a.codice} – ${problemaBarcode(a)}`).join("; ")}`, true);
+      return;
+    }
+    sessionStorage.setItem("etichette", JSON.stringify({
+      titolo: mov ? `Inventario #${mov.id}` : "Nuovo inventario", ritorno: location.pathname.split("/").pop() + location.search,
+      righe: righe.map(c => ({ art: { codice: c.articolo.codice, descr: c.articolo.descr, barcode: c.articolo.barcode, numero: c.articolo.numero, costo: c.articolo.costo, prezzo: c.articolo.prezzo },
+        n: Math.max(1, Math.round(c.contati)), anno: c.anno }))
+    }));
+    // in un'altra scheda: l'inventario resta aperto e si continua a contare (le spunte si salvano con "Salva" o "Conferma")
+    window.open("etichette.html?da=sessione", "_blank");
+  };
+
   $("btnAnnullaInv").hidden = !(mov && inCorso);
   $("btnChiudi").onclick = () => location.href = ELENCO;
   const datiMov = stato => ({
@@ -516,7 +651,9 @@
     return true;
   };
   // righe salvate mentre si conta: pezzi contati per articolo e anno (quantita = 0: la giacenza non cambia) e i non sparati da lasciare
-  const righeInCorso = () => [...CONTATI.values()].map(c => ({ articolo_id: c.articolo.id, quantita: 0, quantita_contata: c.contati, anno_acquisto: c.anno, prezzo: c.articolo.costo || 0, etichette: 0 }))
+  // etichette = pezzi da ristampare se l'articolo è spuntato 🏷️ (restano salvate anche dopo la conferma, database/64)
+  const righeInCorso = () => [...CONTATI.values()].map(c => ({ articolo_id: c.articolo.id, quantita: 0, quantita_contata: c.contati, anno_acquisto: c.anno, prezzo: c.articolo.costo || 0,
+      etichette: RISTAMPA.has(c.articolo.id) ? Math.max(1, Math.round(c.contati)) : 0 }))
     .concat(nonSparati().filter(a => scelta(a.id) === "lascia").map(a => ({ articolo_id: a.id, quantita: 0, azione: "lascia", prezzo: a.costo || 0, etichette: 0 })));
   async function salvaInCorso(dopo) {
     if (!controlla()) return null;
@@ -547,8 +684,13 @@
     if (!await puoConfermare()) { avviso("Solo l'amministratore o il responsabile magazzino possono confermare l'inventario. Salvalo e chiedi a loro.", true); return; }
     const ns = nonSparati(), azzerati = ns.filter(a => scelta(a.id) === "azzera"), lasciati = ns.filter(a => scelta(a.id) === "lascia");
     const pezzi = [...CONTATI.values()].reduce((t, c) => t + c.contati, 0);
+    const disAZero = azzerati.filter(a => a.disattivato);
+    const nRist = articoliDaRistampare().length;
     if (!confirm(`Confermare l'inventario di ${sedeLavoro}?\n\n• ${articoliContati().size} articoli contati (${q2(pezzi)} pezzi): la giacenza diventa esattamente quella contata, anno per anno` +
-      (ambito === "tutto" ? `\n• ${azzerati.length} articoli non sparati vanno A ZERO\n• ${lasciati.length} non sparati restano come sono` : "\n• gli articoli non sparati restano come sono") +
+      (ambito === "tutto" ? `\n• ${azzerati.length} articoli non sparati vanno A ZERO` +
+        (disAZero.length ? ` (di cui ${disAZero.length} DISATTIVATI: ${disAZero.slice(0, 8).map(a => a.codice).join(", ")}${disAZero.length > 8 ? "…" : ""})` : "") +
+        `\n• ${lasciati.length} ${lasciati.length === 1 ? "non sparato resta com'è" : "non sparati restano come sono"}` : "\n• gli articoli non sparati restano come sono") +
+      (nRist ? `\n• ${nRist} articoli con le etichette da ristampare (🏷️ Ristampa etichette, anche dopo la conferma)` : "") +
       "\n\nDopo la conferma la giacenza cambia davvero.")) return;
     $("btnConferma").disabled = true;
     const id = await salvaInCorso("resta");

@@ -2,6 +2,11 @@
   <div class="panel"><div class="vuoto"><b>{{ errore() }}</b><span><a routerLink="/inventario" style="color:var(--accent)">Torna all'elenco</a></span></div></div>
 } @else if (caricamento()) {
   <section class="panel"><div class="vuoto"><b>Lettura dell'inventario…</b></div></section>
+} @else if (giaAperto(); as g) {
+  <!-- un solo inventario in corso per sede (database/64) -->
+  <div class="panel"><div class="vuoto"><b>In {{ sede.sede()?.nome }} c'è già un inventario in corso: #{{ g.id }} del {{ dataIt(g.data) }} ({{ g.motivo }})</b>
+    <span>Non se ne può aprire un secondo nella stessa sede: continua a contare in quello, oppure annullalo e poi aprine uno nuovo.</span>
+    <span style="margin-top:10px"><button type="button" class="btn btn-primary" (click)="apriInCorso(g.id)">Apri l'inventario #{{ g.id }}</button></span></div></div>
 } @else {
   <div class="scheda-head">
     <div>
@@ -13,6 +18,7 @@
   </div>
   <div class="azioni-scheda" style="display:flex;justify-content:flex-end;gap:8px;margin:10px 0 12px;flex-wrap:wrap">
     <button class="btn btn-light" (click)="stampa()">🖨️ Stampa differenze</button>
+    @if (!annullato()) { <button class="btn btn-light" id="btnRistampa" (click)="ristampaEtichette()" title="Etichette degli articoli spuntati con 🏷️ (barcode mancante, doppio, illeggibile o appena creato)">🏷️ Ristampa etichette @if (daRistampare().length) { <span class="n">{{ daRistampare().length }}</span> }</button> }
     <button class="btn btn-light" (click)="excelGiacenza()" title="Giacenza di questa sede com'è adesso nel gestionale, per anno di acquisto">📊 Excel giacenza attuale</button>
     <button class="btn btn-light" (click)="excelInventario()" title="Il nuovo inventario: articoli contati (e, per tutto il magazzino, i non sparati lasciati)">📊 Excel inventario</button>
     <button class="btn btn-light" (click)="chiudi()">✕ Chiudi</button>
@@ -90,7 +96,7 @@
             @if (trovati().length) {
               <div class="suggerimenti show">
                 @for (a of trovati(); track a.id; let i = $index) {
-                  <div class="sugg" [class.attivo]="i === attivo()" (mousedown)="prendi(a)"><span class="codice">{{ a.codice }}</span>{{ a.descrizione }}<small>giac. {{ q2(a.giacenza ?? 0) }}</small></div>
+                  <div class="sugg" [class.attivo]="i === attivo()" (mousedown)="scegliDaLista(a)"><span class="codice">{{ a.codice }}</span>{{ a.descrizione }}<small>giac. {{ q2(a.giacenza ?? 0) }}</small></div>
                 }
               </div>
             }
@@ -108,23 +114,29 @@
         }
       }
       <div class="table-wrap"><table>
-        <thead><tr>@if (inCorso()) { <th style="width:40px"></th> }<th>Articolo</th><th style="text-align:center">Anno</th><th class="num">Contati</th></tr></thead>
+        <thead><tr>@if (inCorso()) { <th style="width:40px"></th> }<th>Articolo</th><th style="text-align:center">Anno</th><th class="num">Contati</th>
+          @if (!annullato()) { <th class="col-et" title="Spunta per ristampare le etichette di questo articolo (una per pezzo contato)">🏷️ Ristampa</th> }</tr></thead>
         <tbody>
           @for (c of ordinati(); track chiave(c)) {
             <tr [class.ultimo]="chiave(c) === ultimo()">
               @if (inCorso()) { <td><button class="btn-riga cestino" title="Togli dal conteggio" (click)="togli(c)">🗑</button></td> }
-              <td class="art-cella"><span class="codice">{{ c.articolo.codice }}</span><b>{{ c.articolo.descrizione }}</b></td>
+              <td class="art-cella"><span class="codice">{{ c.articolo.codice }}</span><b>{{ c.articolo.descrizione }}</b>
+                @if (problema(c.articolo); as p) { <span class="bc-problema">⚠ {{ p === 'manca' ? 'barcode mancante' : p }}
+                  <button type="button" (click)="creaBarcode(c)">🔧 {{ c.articolo.barcode ? 'Cambia barcode' : 'Crea barcode' }}</button></span> }</td>
               <td style="text-align:center">@if (inCorso()) { <input class="anno-cella" type="number" min="2000" [max]="annoOggi" [value]="c.anno" title="Anno scritto sull'etichetta" (change)="cambiaAnno(c, $event)"> }
                 @else { <span class="chip-anno" [class.vecchio]="c.anno !== annoOggi">{{ c.anno }}</span> }</td>
               <td class="num">@if (inCorso()) { <span class="passo"><button class="btn-riga" (click)="passo(c, -1)">−</button><input class="num-mod" [value]="c.contati" (change)="scrivi(c, $event)"><button class="btn-riga" (click)="passo(c, 1)">+</button></span> } @else { {{ q2(c.contati) }} }</td>
+              @if (!annullato()) { <td class="col-et"><input type="checkbox" [checked]="ristampa().has(c.articolo.id)" [title]="'Ristampa le etichette di ' + c.articolo.codice" (change)="spuntaRistampa(c.articolo.id, $event)">
+                @if (ristampa().get(c.articolo.id); as m) { <span class="motivo-et">{{ m }}</span> }</td> }
             </tr>
           } @empty {
-            <tr><td colspan="4"><div class="vuoto"><b>Nessun articolo contato</b><span>{{ inCorso() ? 'Spara il primo barcode qui sopra.' : '' }}</span></div></td></tr>
+            <tr><td colspan="5"><div class="vuoto"><b>Nessun articolo contato</b><span>{{ inCorso() ? 'Spara il primo barcode qui sopra.' : '' }}</span></div></td></tr>
           }
         </tbody>
       </table></div>
       <div class="riepilogo-inv"><span>Articoli contati: <b>{{ nArticoli() }}</b></span><span>Pezzi contati: <b>{{ q2(pezzi()) }}</b></span>
-        @for (x of perAnno(); track x[0]) { <span><span class="chip-anno" [class.vecchio]="x[0] !== annoOggi">{{ x[0] }}</span> <b>{{ q2(x[1]) }}</b></span> }</div>
+        @for (x of perAnno(); track x[0]) { <span><span class="chip-anno" [class.vecchio]="x[0] !== annoOggi">{{ x[0] }}</span> <b>{{ q2(x[1]) }}</b></span> }
+        @if (daRistampare().length) { <span>🏷️ Etichette da ristampare: <b>{{ daRistampare().length }}</b> articoli</span> }</div>
     </div>
     }
 
@@ -140,6 +152,10 @@
       } @else {
         <div class="nota-viola">❔ Articoli con giacenza in {{ sede.sede()?.nome }} che <b>non sono stati sparati</b>: alla conferma vanno <b>a zero</b>.
           Se non è così scegli <b>Lascia</b> (resta con la sua giacenza) o <b>Modifica</b> (te lo eri dimenticato: scrivi i pezzi, anno {{ annoOggi }}).</div>
+        @if (nsDisattivati()) {
+          <div class="nota-viola nota-dis">⚠ <b>{{ nsDisattivati() }} {{ nsDisattivati() === 1 ? 'articolo disattivato ha' : 'articoli disattivati hanno' }} ancora giacenza</b>
+            (segnati <span class="chip-dis">disattivato</span>): la pistola non li trova. Se i pezzi ci sono davvero scegli <b>Modifica</b> e scrivi quanti sono, altrimenti lasciali <b>A zero</b>.</div>
+        }
         <div class="barra-ns">
           <button class="btn btn-light" style="color:var(--ko)" (click)="tutti('azzera')">Tutti a zero</button>
           <button class="btn btn-light" (click)="tutti('lascia')">Tutti: lascia</button>
@@ -149,7 +165,7 @@
           <thead><tr><th>Articolo</th><th class="num">Giacenza</th><th>Scelta</th></tr></thead>
           <tbody>
             @for (n of ns(); track n.id) {
-              <tr><td class="art-cella"><span class="codice">{{ n.codice }}</span><b>{{ n.descrizione }}</b></td><td class="num">{{ q2(toNum(n.giacenza)) }}</td>
+              <tr><td class="art-cella"><span class="codice">{{ n.codice }}</span><b>{{ n.descrizione }}</b>@if (!n.attivo) { <span class="chip-dis">disattivato</span> }</td><td class="num">{{ q2(toNum(n.giacenza)) }}</td>
                 <td><span class="scelte-ns">
                   <button data-az="azzera" [class.on]="scelta(n.id) === 'azzera'" (click)="scegli(n, 'azzera')">A zero</button>
                   <button data-az="lascia" [class.on]="scelta(n.id) === 'lascia'" (click)="scegli(n, 'lascia')">Lascia</button>

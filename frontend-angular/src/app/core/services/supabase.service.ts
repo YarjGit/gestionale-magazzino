@@ -33,6 +33,11 @@ export function messaggioPerUtente(testo: string): string {
   // ordine annullato o cambiato da chi l'aveva fatto proprio mentre lo si preparava (database/63)
   if (testo.startsWith('ORDINE_ANNULLATO|') || testo.startsWith('ORDINE_CAMBIATO|')) return testo.split('|').slice(1).join('|');
   if (testo.startsWith('Giacenza insufficiente')) return testo;
+  // un solo inventario in corso per sede (database/64)
+  if (testo.startsWith('INVENTARIO_GIA_APERTO|')) {
+    const [, n, sede] = testo.split('|');
+    return `In ${sede || 'questa sede'} c'è già un inventario in corso (#${n}): continua a contare in quello, oppure annullalo prima di aprirne un altro.`;
+  }
   // eliminare un articolo da una sede (database/61)
   if (testo.startsWith('GIACENZA_PRESENTE|') || testo.startsWith('IN_ARRIVO|')) return testo.split('|').slice(1).join('|');
   // quantità sempre intere (database/51)

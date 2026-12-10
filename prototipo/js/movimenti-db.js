@@ -441,6 +441,8 @@ function erroreLavoroInsieme(error) {
   // (database/63) l'ordine è stato annullato o cambiato da chi l'aveva fatto proprio mentre lo si preparava: il testo è già chiaro
   if (codice === "ORDINE_ANNULLATO" || codice === "ORDINE_CAMBIATO") e = Object.assign(new Error(String(error.message).split("|").slice(1).join("|")), { code: codice });
   if (codice === "QUANTITA_DECIMALE") e = Object.assign(new Error(`Le quantità devono essere numeri interi, senza virgola (${a}).`), { code: "QUANTITA_DECIMALE" });
+  // (database/64) un solo inventario in corso per sede
+  if (codice === "INVENTARIO_GIA_APERTO") e = Object.assign(new Error(`In ${b || "questa sede"} c'è già un inventario in corso (#${a}): continua a contare in quello, oppure annullalo prima di aprirne un altro.`), { code: codice, idAltro: +a });
   return e || error;
 }
 // Quantità sempre intere (09/12/2026, database/51): anche le stoffe a metri si contano a numeri interi
