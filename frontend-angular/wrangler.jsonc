@@ -1,0 +1,13 @@
+// Pubblicazione della versione Angular come Worker di Cloudflare (solo file statici, nessun codice sul server).
+// Su Cloudflare (Worker "gestionale-magazzino" → Settings → Build):
+//   Root directory (Path): frontend-angular · Build command: npm run build:cloudflare · Deploy command: npx wrangler deploy
+// "single-page-application": ogni indirizzo interno (es. /inventario/12) apre l'app, che poi mostra la pagina giusta.
+// _headers (protezioni del browser) è nella cartella pubblicata e Cloudflare lo applica da solo.
+{
+  "name": "gestionale-magazzino",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/frontend-angular/browser",
+    "not_found_handling": "single-page-application"
+  }
+}

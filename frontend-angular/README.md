@@ -36,6 +36,12 @@ La versione da pubblicare si crea con `npm run build:cloudflare` (o `npm run bui
    ai Redirect URLs (per il link di accesso via email).
    I file `public/_redirects` (tutte le pagine aprono l'app) e `public/_headers` (protezioni del browser) sono già pronti.
 
+**Cloudflare Worker** (10/12/2026: l'account ha creato un Worker `gestionale-magazzino`, indirizzo `…workers.dev`)
+- Il file `wrangler.jsonc` di questa cartella dice al Worker di pubblicare `dist/frontend-angular/browser` come app a pagina unica.
+- Worker → Settings → Build: *Root directory / Path* `frontend-angular`, *Build command* `npm run build:cloudflare`,
+  *Deploy command* `npx wrangler deploy`; variabile di build `NODE_VERSION` = `22`. Poi un nuovo deploy.
+- Su Supabase → Authentication → URL Configuration → Redirect URLs: `https://gestionale-magazzino.info-online.workers.dev/**`.
+
 **GitHub Pages** (in alternativa, accanto al prototipo)
 - `npm run build:github` crea la versione per l'indirizzo `https://yarjgit.github.io/gestionale-magazzino/nuova/` (con `404.html`
   per aprire direttamente le pagine interne). Il contenuto di `dist/frontend-angular/browser/` andrebbe copiato nella cartella
