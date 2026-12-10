@@ -102,7 +102,11 @@
      barcode basso (≈ 7 mm sul 4 × 12), più stretto e subito sotto il prezzo: etichette tutte uguali */
   .foglio .cella { padding-top: calc(3.5 * var(--s)); }
   .foglio .cella .riga-prezzo { margin-top: 0.7em; }
-  .foglio .cella .barre { flex: 0 0 calc(var(--h) * var(--s) * 0.285); margin: calc(0.4 * var(--s)) auto 0; width: 86%; }
+  /* Barcode dei fogli (10/12/2026): la pistola non leggeva le etichette (barre troppo fini e attaccate).
+     Ogni "modulo" (barra più sottile) è largo 0,3387 mm = 4 punti a 300 dpi o 8 a 600 dpi: la stampante li disegna interi, senza sfumare.
+     Il barcode può uscire un po' dal margine interno (l'etichetta è larga 41 mm, l'EAN-13 con i margini bianchi 38,3 mm) e va più alto. */
+  .foglio .cella .barre { flex: 0 0 calc(var(--h) * var(--s) * 0.33); margin: calc(0.4 * var(--s)) 0 0; width: 100%; display: flex; justify-content: center; overflow: visible; }
+  .foglio .cella .barre ::ng-deep svg { flex: none; width: min(calc(var(--m) * 0.3387 * var(--s)), calc(var(--w) * var(--s))); height: 100%; }
   /* La stampante non stampa i primi millimetri in alto: nella prima riga il contenuto scende di 3,5 mm */
   .cella .barre .n { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 0.1em 0.5em 0; background: #fff; line-height: 1; white-space: nowrap; font-size: 1em; color: #000; letter-spacing: 0.04em; }
 
