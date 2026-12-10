@@ -84,7 +84,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261209"></script>
+<script src="js/dati-articoli.js?v=20261209c"></script>
 <script src="js/movimenti-db.js?v=20261209b"></script>
 <script type="module">
   // Trasferimento a filiale: la merce esce da questa sede ed entra in automatico nella giacenza della sede che riceve.
@@ -486,7 +486,9 @@
 
   // ---------- Sede che riceve: etichette e conferma dell'arrivo ----------
   $("btnEtichetteTr").onclick = () => {
-    const anno = +(mov.data_movimento || oggi).slice(0, 4);
+    // anno sull'etichetta = anno in cui la merce entra nella giacenza di chi riceve (anno della ricezione, come nel database),
+    // non quello della spedizione: un trasferimento partito il 30/12 e ricevuto il 2/1 entra nell'anno nuovo (10/12/2026)
+    const anno = mov.ricevuto_il ? new Date(mov.ricevuto_il).getFullYear() : +oggi.slice(0, 4);
     const righe = RIGHE.filter(r => r.manda > 0).map(r => ({
       art: { codice: r.articolo.codice, descr: r.articolo.descr, barcode: r.articolo.barcode, costo: r.prezzo, prezzo: r.articolo.prezzo },
       n: Math.max(1, Math.round(r.manda)), anno

@@ -926,6 +926,10 @@ export type Database = {
           tipo: string
         }[]
       }
+      _barcode_problema: {
+        Args: { p_articolo: string; p_barcode: string }
+        Returns: string
+      }
       _da_controllare: { Args: Record<PropertyKey, never>; Returns: boolean }
       _giacenze_filtrate: {
         Args: {
@@ -1027,6 +1031,16 @@ export type Database = {
       }
       annulla_movimento: { Args: { p_id: number }; Returns: undefined }
       annulla_ordine: { Args: { p_id: number }; Returns: undefined }
+      articoli_barcode_da_sistemare: {
+        Args: { p_quanti?: number }
+        Returns: {
+          barcode: string
+          codice: string
+          descrizione: string
+          id: string
+          problema: string
+        }[]
+      }
       articoli_conteggi: {
         Args: { p_sede: string }
         Returns: {
@@ -1159,6 +1173,10 @@ export type Database = {
       controlla_giacenza: {
         Args: { p_articoli: string[]; p_sede: string }
         Returns: undefined
+      }
+      crea_barcode: {
+        Args: { p_articolo: string; p_barcode?: string; p_motivo?: string }
+        Returns: string
       }
       dashboard_sede: { Args: { p_sede: string }; Returns: Json }
       e_amministratore: { Args: Record<PropertyKey, never>; Returns: boolean }

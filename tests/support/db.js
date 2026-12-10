@@ -15,7 +15,7 @@ export const SCRIPT = ['01-tabelle', '14-inevasi', '15-ricezione-trasferimenti',
   '27-funzioni-movimenti', '28-lavoro-in-contemporanea', '29-prezzi-ai-10-centesimi', '30-materiali-articoli', '31-inventario', '33-funzioni-sicure',
   '35-indici-e-controlli', '38-inventario-per-anno', '39-inevasi-fornitori', '34-funzioni-angular', '40-montaggio',
   '41-elimina-annulla', '42-tutte-le-sedi-attive', '43-correzioni-collaudo', '44-correzioni-stress', '45-ora-italiana',
-  '46-correzioni-inventario', '47-totale-elenco-inventari', '48-togli-fornitore2-provenienza', '50-barcode-con-anno', '51-quantita-intere', '52-cerca-articoli-barcode-anno', '53-ordini-a-sede-tutti-gli-articoli'];
+  '46-correzioni-inventario', '47-totale-elenco-inventari', '48-togli-fornitore2-provenienza', '50-barcode-con-anno', '51-quantita-intere', '52-cerca-articoli-barcode-anno', '53-ordini-a-sede-tutti-gli-articoli', '55-crea-barcode'];
 
 export async function avviaDatabaseDiProva(porta = 54330) {
   const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'gestionale-prova-'));

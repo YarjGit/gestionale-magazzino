@@ -63,4 +63,14 @@ export class SchedaArticoloService {
   salva(id: string | null, dati: Partial<Articolo>, versione: string | null): Promise<string> {
     return this.supabase.rpc('salva_articolo', { p_id: id, p_dati: dati, p_versione: versione });
   }
+
+  /** Che cosa non va nel barcode dell'articolo (null = va bene). database/55-crea-barcode.sql */
+  problemaBarcode(barcode: string | null, articolo: string): Promise<string | null> {
+    return this.supabase.rpc('_barcode_problema', { p_barcode: barcode, p_articolo: articolo });
+  }
+
+  /** Crea (barcode null) o assegna un barcode all'articolo; per cambiare un barcode che funziona serve il motivo. */
+  creaBarcode(articolo: string, barcode: string | null, motivo: string | null): Promise<string> {
+    return this.supabase.rpc('crea_barcode', { p_articolo: articolo, p_barcode: barcode, p_motivo: motivo });
+  }
 }

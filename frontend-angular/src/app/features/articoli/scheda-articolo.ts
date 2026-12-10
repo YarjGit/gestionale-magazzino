@@ -94,6 +94,8 @@ export class SchedaArticolo implements OnDestroy {
   protected readonly modulo = signal<Modulo>({ ...VUOTO, materiali: [], componenti: [] });
   private prima: Modulo | null = null;
   protected readonly inModifica = signal(this.nuovo);
+  /** Problema del barcode (null = va bene; undefined = non si sa: articolo nuovo o disattivato, o database/55 non eseguito). */
+  protected readonly problemaBarcode = signal<string | null | undefined>(undefined);
   protected readonly salvataggio = signal(false);
   protected readonly caricamento = signal(!this.nuovo);
   protected readonly errore = signal<string | null>(null);
@@ -158,6 +160,7 @@ export class SchedaArticolo implements OnDestroy {
       if (!a) { this.errore.set(`L'articolo ${this.codiceRotta} non esiste`); return; }
       this.articolo.set(a);
       this.modulo.set(this.daArticolo(a));
+      void this.controllaBarcode(a);
       await this.leggiPezzi(a);
       this.fornitori.set(await this.fornitoriSede.elenco(sede, [a.fornitore_id]));
       void this.caricaGiacenze(a.id);
@@ -436,6 +439,8 @@ export class SchedaArticolo implements OnDestroy {
         /* il controllo non deve bloccare il salvataggio */
       }
       await this.dati.salva(a?.id ?? null, dati, a?.modificato_il ?? null);
+      // articolo già salvato senza barcode: lo crea il database (mai doppio); se il file 55 non c'è, resta senza come prima
+      if (a && !a.barcode) await this.dati.creaBarcode(a.id, null, null).catch(() => null);
       this.avvisi.mostra(`Articolo ${codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
       this.modifiche.imposta(false);
       this.inModifica.set(false);
@@ -443,7 +448,7 @@ export class SchedaArticolo implements OnDestroy {
       else if (this.nuovo || codice !== this.codiceRotta) void this.router.navigate(['/articoli', codice], { replaceUrl: true });
       else {
         const nuovoArt = await this.dati.leggi(codice);
-        if (nuovoArt) { this.articolo.set(nuovoArt); this.modulo.set(this.daArticolo(nuovoArt)); await this.leggiPezzi(nuovoArt); this.storico.set(null); void this.caricaGiacenze(nuovoArt.id); }
+        if (nuovoArt) await this.mostraArticolo(nuovoArt);
       }
     } catch (e) {
       const t = e instanceof Error ? e.message : String(e);
@@ -451,6 +456,47 @@ export class SchedaArticolo implements OnDestroy {
     } finally {
       this.salvataggio.set(false);
     }
+  }
+
+  private async mostraArticolo(a: ArticoloScheda): Promise<void> {
+    this.articolo.set(a); this.modulo.set(this.daArticolo(a)); void this.controllaBarcode(a);
+    await this.leggiPezzi(a); this.storico.set(null); void this.caricaGiacenze(a.id);
+  }
+
+  // ---------- Barcode mancante o che non funziona (database/55-crea-barcode.sql, 09/12/2026) ----------
+  // Il database dice cosa non va (manca, spazi, caratteri non stampabili, cifra di controllo, uguale a un altro articolo)
+  // e crea un barcode nuovo della serie 200, mai doppio. Le vecchie etichette dei codici uniti non si ricollegano da sole.
+  private async controllaBarcode(a: ArticoloScheda): Promise<void> {
+    if (a.attivo === false) { this.problemaBarcode.set(undefined); return; }
+    try { this.problemaBarcode.set(await this.dati.problemaBarcode(a.barcode ?? null, a.id)); }
+    catch { this.problemaBarcode.set(undefined); }   // funzione non ancora nel database: niente tasti
+  }
+
+  protected async creaBarcode(scritto?: string): Promise<void> {
+    const a = this.articolo();
+    if (!a) return;
+    let motivo: string | null = null;
+    if (!this.problemaBarcode()) {
+      motivo = prompt(`Il barcode ${a.barcode} funziona: se lo cambi, le etichette già attaccate di ${a.codice} non andranno più e vanno ristampate.
+
+Scrivi il motivo:`);
+      if (!motivo?.trim()) return;
+    } else if (!scritto && !confirm(`Creare un barcode nuovo per ${a.codice}?
+
+Poi ristampa le etichette dei pezzi che ci sono.`)) return;
+    try {
+      const b = await this.dati.creaBarcode(a.id, scritto ?? null, motivo);
+      this.avvisi.mostra(`Barcode ${b} dato a ${a.codice}: ricordati di ristampare le etichette`);
+      const nuovoArt = await this.dati.leggi(a.codice);
+      if (nuovoArt) await this.mostraArticolo(nuovoArt);
+    } catch (e) {
+      this.avvisi.mostra((e instanceof Error ? e.message : String(e)).replace(/^[A-Z_]+|/, ''), true);
+    }
+  }
+
+  protected scriviBarcode(): void {
+    const b = prompt(`Barcode da dare a ${this.articolo()?.codice ?? ''} (EAN-13 o lettere e numeri senza spazi):`);
+    if (b?.trim()) void this.creaBarcode(b.trim());
   }
 
   // ---------- Movimenti ----------

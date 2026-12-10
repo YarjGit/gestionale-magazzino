@@ -85,3 +85,20 @@ test('stesso articolo modificato da due persone insieme (Angular): la seconda ri
   expect((await db.query(`select descrizione from articoli where codice = 'CRO/001'`)).rows[0].descrizione).toBe('Croce pettorale – da SMM');
   await Promise.all(pc.map((x) => x.ctx.close())); await db.end();
 });
+
+test('scheda articolo senza barcode (Angular): avviso, "Crea barcode", barcode della serie 200 senza doppioni', async ({ page }) => {
+  const db = await dbLocale();
+  const id = (await db.query(`insert into articoli (codice, descrizione, costo_netto, prezzo_vendita_ivato, barcode) values ('SENZA-BC-NG', 'Senza barcode (Angular)', 4, 10, null)
+    on conflict (codice) do update set barcode = null returning id`)).rows[0].id;
+  await entra(page, 'admin@prova.test', 'cal-smm-roma');
+  await page.goto('/articoli/SENZA-BC-NG');
+  await expect(page.locator('.barcode-problema')).toContainText('Barcode da sistemare: manca');
+  await page.getByRole('button', { name: /Crea barcode/ }).click();
+  await expect.poll(async () => (await db.query('select barcode from articoli where id = $1', [id])).rows[0].barcode).toMatch(/^200\d{10}$/);
+  const b = (await db.query('select barcode from articoli where id = $1', [id])).rows[0].barcode;
+  await expect(page.locator('.barcode-box input')).toHaveValue(b);
+  await expect(page.locator('.barcode-problema')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Cambia barcode/ })).toBeVisible();
+  expect((await db.query('select count(*)::int n from articoli where barcode = $1', [b])).rows[0].n).toBe(1);
+  await db.end();
+});

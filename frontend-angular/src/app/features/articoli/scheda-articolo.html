@@ -117,6 +117,13 @@
             <div class="f"><label>Barcode</label>
               <div class="barcode-box"><input [value]="modulo().barcode" placeholder="si crea da solo al salvataggio" disabled><span [innerHTML]="barcode()"></span></div>
               <span class="aiuto">creato dal gestionale, unico: è quello stampato sulle nostre etichette</span>
+              @if (!inModifica() && problemaBarcode() !== undefined) {
+                <div class="barcode-azioni">
+                  @if (problemaBarcode()) { <span class="barcode-problema">⚠ Barcode da sistemare: {{ problemaBarcode() }}</span> }
+                  <button class="btn btn-light" type="button" (click)="creaBarcode()">{{ problemaBarcode() ? '🏷️ Crea barcode' : '🔄 Cambia barcode…' }}</button>
+                  <button class="btn btn-ghost" type="button" title="Per dare a questo articolo un barcode preciso (es. quello di un codice disattivato)" (click)="scriviBarcode()">✎ Scrivi barcode…</button>
+                </div>
+              }
             </div>
           </div>
           <div class="det-due">

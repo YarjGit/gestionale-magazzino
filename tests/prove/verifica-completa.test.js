@@ -192,7 +192,8 @@ describe('5 – Magazzino Centrale: semilavorati A99/ e montaggio', () => {
 // ======================================================================================================
 describe('6 – Dopo tutte le prove insieme: niente inevasi negativi', () => {
   test('inevasi tra sedi e dei fornitori mai sotto zero', async () => {
-    expect((await s.query('select count(*)::int n from inevasi where residuo < 0')).rows[0].n).toBe(0);
+    // l'unico sotto zero ammesso: pezzi mandati IN PIÙ dell'ordinato con la conferma di chi prepara (_oltre_ok, trasferimenti.test.js)
+    expect((await s.query('select count(*)::int n from inevasi where residuo < 0 and not (annullata = 0 and trasferita > ordinata)')).rows[0].n).toBe(0);
     expect((await s.query('select count(*)::int n from inevasi_fornitori where residuo < 0')).rows[0].n).toBe(0);
   });
 });
