@@ -89,8 +89,10 @@ export async function stato(c, id) { return (await c.query('select stato from mo
  *  (non si eliminano finché dopo ci sono altri movimenti). */
 export async function pulisciSede(c, sede, anche_in_arrivo = true) {
   const dove = anche_in_arrivo ? '(sede_id = $1 or sede_altra_id = $1)' : 'sede_id = $1';
+  await c.query(`select set_config('gestionale.pulizia', '1', false)`);   // (63) pulizia voluta: ordini e merce collegata si cancellano insieme
   await c.query(`delete from movimenti where tipo = 'riallineamento' and stato = 'Provvisorio' and ${dove}`, [sede]);
   await c.query(`delete from movimenti where tipo <> 'riallineamento' and ${dove}`, [sede]);
   const resto = (await c.query(`select id from movimenti where ${dove} order by data_movimento desc, id desc`, [sede])).rows;
   for (const r of resto) await c.query('delete from movimenti where id = $1', [r.id]);   // dal più recente
+  await c.query(`select set_config('gestionale.pulizia', '', false)`);
 }

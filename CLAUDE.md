@@ -236,6 +236,13 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   (`database/61-togli-articolo-da-sede.sql`, eseguito il 10/12/2026): esce solo dall'elenco della sede di lavoro; se non è di nessun'altra sede, senza
   movimenti e non pezzo di un montato sparisce del tutto; bloccato con giacenza nella sede o trasferimento in arrivo.
   "Centrale" = solo la sede Magazzino Centrale, mai i fornitori con "sede centrale" nel nome. Prove: `tests/prove/articoli-per-sede.test.js`, `e2e/articoli-per-sede.spec.mjs`.
+- **Più computer su ordini SMM → Magazzino Centrale (10/12/2026)**: `tests/prove/ordini-smm-centrale-piu-pc.test.js` (4 PC a SMM, 3 al Centrale:
+  ordini, annulla/cambia mentre si prepara, trasferimenti, ricezioni, inevasi) e `tests/e2e/piu-pc-ordini-centrale.spec.mjs` (6 browser sulle pagine).
+  Difetto trovato: SMM poteva annullare (o cambiare) un ordine mentre il Centrale lo stava mandando → ordine Annullato con merce partita (19 volte su 20),
+  o trasferimento scollegato dall'ordine / "deadlock detected". Corretto in `database/63-ordine-annullato-mentre-si-prepara.sql` (eseguito
+  il 10/12/2026; se si riesegue il 33, 34, 39 o 41, rieseguire il 63): lucchetti sulle righe d'ordine (prima l'ordine, poi le righe), messaggi
+  ORDINE_ANNULLATO / ORDINE_CAMBIATO (prototipo e Angular). Pulizie dei dati che cancellano ordini con merce collegata: prima
+  `select set_config('gestionale.pulizia', '1', false);`.
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`

@@ -438,6 +438,8 @@ function erroreLavoroInsieme(error) {
   if (codice === "GIORNATA_ESISTE") e = Object.assign(new Error(`Un altro computer ha appena creato la giornata di questo giorno (#${a}).`), { code: "GIORNATA_ESISTE", idAltra: +a });
   if (codice === "ORDINE_GIA_CARICATO") e = Object.assign(new Error(`Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${a}.`), { code: "ORDINE_GIA_CARICATO" });
   if (codice === "ORDINE_GIA_PREPARATO") e = Object.assign(new Error(`Nel frattempo un altro computer ha già mandato questi articoli dell'ordine: ${a}. Ricarica la pagina per vedere quanto resta da mandare.`), { code: "ORDINE_GIA_PREPARATO" });
+  // (database/63) l'ordine è stato annullato o cambiato da chi l'aveva fatto proprio mentre lo si preparava: il testo è già chiaro
+  if (codice === "ORDINE_ANNULLATO" || codice === "ORDINE_CAMBIATO") e = Object.assign(new Error(String(error.message).split("|").slice(1).join("|")), { code: codice });
   if (codice === "QUANTITA_DECIMALE") e = Object.assign(new Error(`Le quantità devono essere numeri interi, senza virgola (${a}).`), { code: "QUANTITA_DECIMALE" });
   return e || error;
 }

@@ -30,6 +30,8 @@ export function messaggioPerUtente(testo: string): string {
   if (testo.startsWith('GIORNATA_ESISTE|')) return 'La giornata di vendite di oggi esiste già: aggiungi gli articoli a quella.';
   if (testo.startsWith('ORDINE_GIA_CARICATO|')) return `Questi articoli dell'ordine risultano già arrivati (forse un collega ha appena fatto lo stesso carico): ${testo.split('|')[1] ?? ''}`.trim();
   if (testo.startsWith('ORDINE_GIA_PREPARATO|')) return `Questo ordine è già stato preparato: ${testo.split('|')[1] ?? ''}`.trim();
+  // ordine annullato o cambiato da chi l'aveva fatto proprio mentre lo si preparava (database/63)
+  if (testo.startsWith('ORDINE_ANNULLATO|') || testo.startsWith('ORDINE_CAMBIATO|')) return testo.split('|').slice(1).join('|');
   if (testo.startsWith('Giacenza insufficiente')) return testo;
   // eliminare un articolo da una sede (database/61)
   if (testo.startsWith('GIACENZA_PRESENTE|') || testo.startsWith('IN_ARRIVO|')) return testo.split('|').slice(1).join('|');

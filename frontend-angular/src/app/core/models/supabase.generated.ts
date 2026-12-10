@@ -964,6 +964,7 @@ export type Database = {
         Args: { p_articolo: string; p_barcode: string }
         Returns: string
       }
+      _blocca_righe_ordine: { Args: { p_id: number }; Returns: undefined }
       _da_controllare: { Args: Record<PropertyKey, never>; Returns: boolean }
       _giacenze_filtrate: {
         Args: {
@@ -988,6 +989,7 @@ export type Database = {
       }
       _giornata_con_nota: { Args: { p_causale: string }; Returns: boolean }
       _inventario_in_corso: { Args: { p_sedi: string[] }; Returns: number }
+      _merce_collegata: { Args: { p_id: number }; Returns: number }
       _motivo_non_eliminabile: { Args: { p_id: number }; Returns: string }
       _movimenti_filtrati: {
         Args: {
