@@ -21,6 +21,16 @@ const spara = async (page, codice, quanti = 1) => {
 };
 const toast = (page) => page.locator('.toast');
 const riga = (page, cod) => page.locator('#righeContati tr', { hasText: cod });
+// (11/12/2026) finestra "Etichetta da rifare": articolo con barcode da rifare o cercato a mano → si sceglie anno (0 = anno in corso, 1 = l'anno prima…) e pezzi
+const modaleEtichetta = (page) => page.locator('.modal-et');
+async function confermaFinestra(page, { indietro = 0, pezzi = 1 } = {}) {
+  await expect(modaleEtichetta(page)).toBeVisible();
+  await modaleEtichetta(page).locator('.mdl-anni button').nth(indietro).click();
+  await modaleEtichetta(page).locator('#mdlQta').fill(String(pezzi));
+  await expect(modaleEtichetta(page).locator('#mdlOk')).toContainText(`Aggiungi ${pezzi} ${pezzi === 1 ? 'pezzo' : 'pezzi'} al ${await modaleEtichetta(page).locator('.mdl-anni button').nth(indietro).textContent()}`);
+  await modaleEtichetta(page).locator('#mdlOk').click();
+  await expect(modaleEtichetta(page)).toHaveCount(0);
+}
 
 test('SMM, tutto il magazzino: barcode doppio, sconosciuto, disattivato, etichette da ristampare, conferma', async ({ page }) => {
   const db = await dbLocale();
@@ -46,13 +56,21 @@ test('SMM, tutto il magazzino: barcode doppio, sconosciuto, disattivato, etichet
   await expect(page.locator('#righeContati tr .codice')).toHaveCount(0);
   await expect(page.locator('#suggSpara .sugg[data-cod]')).toHaveCount(2);
   await page.locator('#suggSpara .sugg[data-cod="A.B-C_1"]').click();
+  // (11/12/2026) barcode doppio: non si aggiunge 1 pezzo in silenzio, si apre la finestra con anno e quantità
+  await expect(modaleEtichetta(page)).toContainText('barcode doppio');
+  await expect(modaleEtichetta(page)).toContainText('Ancora nessun pezzo di questo articolo contato');
+  await expect(riga(page, 'A.B-C_1')).toHaveCount(0);
+  await confermaFinestra(page, { pezzi: 2 });                                   // 2 pezzi sull'anno in corso
   await expect(riga(page, 'A.B-C_1')).toHaveCount(1);
-  await riga(page, 'A.B-C_1').locator('[data-passo="1"]').click();             // 2 pezzi
+  await expect(riga(page, 'A.B-C_1').locator('.num-mod')).toHaveValue('2');
   await expect(riga(page, 'A.B-C_1').locator('[data-ristampa]')).toBeChecked();  // proposta di ristampa: barcode doppio
   await expect(riga(page, 'A.B-C_1')).toContainText('barcode doppio');
 
   // articolo trovato scrivendo il codice (etichetta illeggibile): proposta di ristampa, l'operatore la toglie
   await spara(page, 'MED/011', 6);
+  await expect(modaleEtichetta(page)).toContainText('cercato a mano');
+  await expect(modaleEtichetta(page).locator('#mdlQta')).toHaveValue('6');             // propone i pezzi scritti nel campo Pezzi
+  await confermaFinestra(page, { indietro: 1, pezzi: 6 });                      // sull'anno prima
   await expect(riga(page, 'MED/011').locator('[data-ristampa]')).toBeChecked();
   await expect(riga(page, 'MED/011')).toContainText('cercato a mano');
   await riga(page, 'MED/011').locator('[data-ristampa]').uncheck();
@@ -66,6 +84,30 @@ test('SMM, tutto il magazzino: barcode doppio, sconosciuto, disattivato, etichet
   await expect(riga(page, 'A.B-C_1').locator('[data-crea-bc]')).toHaveCount(0);
   const nuovoBc = (await db.query('select barcode from articoli where id = $1', [ART(9)])).rows[0].barcode;
   expect(nuovoBc).not.toBe('2009900000095');
+
+  // l'articolo del barcode rifatto ricompare (altri pezzi con l'etichetta vecchia): la finestra dice cosa c'è già e chiede anno e pezzi
+  await spara(page, 'A.B-C_1');
+  await expect(modaleEtichetta(page)).toContainText('già tra le etichette da ristampare');
+  await expect(modaleEtichetta(page)).toContainText('Già contati in questo inventario');
+  await expect(modaleEtichetta(page).locator('.mdl-gia')).toContainText('2');
+  await expect(modaleEtichetta(page)).toContainText(nuovoBc);                          // mostra il barcode attuale
+  await confermaFinestra(page, { indietro: 2, pezzi: 3 });
+  await expect(riga(page, 'A.B-C_1')).toHaveCount(2);                           // due righe: anno in corso (2) e due anni fa (3)
+  // (11/12/2026) lo stesso, sparando con la PISTOLA il barcode rigenerato (non scrivendo il codice) e premendo Invio: si apre la finestra
+  await spara(page, nuovoBc);
+  await expect(modaleEtichetta(page)).toBeVisible();
+  await expect(modaleEtichetta(page)).toContainText('già tra le etichette da ristampare');
+  await confermaFinestra(page, { indietro: 0, pezzi: 1 });
+  await expect(riga(page, 'A.B-C_1')).toHaveCount(2);                           // il pezzo si somma alla riga dell'anno in corso
+  await expect(riga(page, 'A.B-C_1').first().locator('.num-mod, b').first()).toBeVisible();
+  // Annulla (o Esc) non aggiunge niente
+  await spara(page, 'A.B-C_1');
+  await modaleEtichetta(page).locator('#mdlNo').click();
+  await expect(riga(page, 'A.B-C_1')).toHaveCount(2);
+  await spara(page, 'A.B-C_1');
+  await page.keyboard.press('Escape');
+  await expect(modaleEtichetta(page)).toHaveCount(0);
+  await expect(riga(page, 'A.B-C_1')).toHaveCount(2);
 
   // 🏷️ Ristampa durante il conteggio: in un'altra scheda, solo gli articoli spuntati
   const [et] = await Promise.all([page.waitForEvent('popup'), page.locator('#btnRistampa').click()]);
@@ -91,12 +133,12 @@ test('SMM, tutto il magazzino: barcode doppio, sconosciuto, disattivato, etichet
   const aZeroEsito = +(await toast(page).textContent()).match(/(\d+) non sparati a zero/)[1];
   expect(aZeroEsito).toBe(aZeroFinestra);
   expect(await giacenza(db, SMM, ART(20))).toBe(0);                             // ZZZ/OFF a zero (era nella lista)
-  expect(await giacenza(db, SMM, ART(9))).toBe(2);
+  expect(await giacenza(db, SMM, ART(9))).toBe(6);                              // 2 + 1 (anno in corso) + 3 (due anni fa)
   expect(await giacenza(db, SMM, ART(19))).toBe(1);                             // CRO/002 lasciato
 
   // a fine inventario: la spunta è rimasta (salvata nel database) e la ristampa funziona ancora; si può spuntare altro
   await expect(page).toHaveURL(/riallineamento\.html\?db=\d+/);
-  await expect(riga(page, 'A.B-C_1').locator('[data-ristampa]')).toBeChecked();
+  await expect(riga(page, 'A.B-C_1').locator('[data-ristampa]').first()).toBeChecked();   // l'articolo ha due righe (due anni)
   await riga(page, 'LIB%50').locator('[data-ristampa]').check();
   const [et2] = await Promise.all([page.waitForEvent('popup'), page.locator('#btnRistampa').click()]);
   await et2.waitForLoadState();

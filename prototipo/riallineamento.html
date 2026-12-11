@@ -68,6 +68,21 @@
   .anno-cella { width: 70px; text-align: center; font-weight: 700; }
   .chip-anno { display: inline-block; padding: 1px 8px; border-radius: 6px; background: #eef1f6; font-weight: 700; font-family: "JetBrains Mono", monospace; font-size: 0.82rem; }
   .chip-anno.vecchio { background: #fff3dd; color: #a15c00; }
+  /* (11/12/2026) finestra "Etichetta da rifare": anno e quantità scelti con chiarezza */
+  .modal-et { width: min(520px, 100%); }
+  .modal-et .mdl-art { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 10px; font-size: 1.05rem; }
+  .modal-et .mdl-motivo { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #fff6e5; border: 1px solid #f3c46a; color: #a15c00; font-size: 0.88rem; }
+  .modal-et .mdl-gia { margin: 0 0 14px; padding: 8px 10px; border-radius: 8px; background: #eef1f6; color: var(--text, #222); font-size: 0.9rem; }
+  .modal-et .mdl-gia.nuovo { background: #effaf3; }
+  .modal-et .mdl-lbl { display: block; margin: 12px 0 6px; font-weight: 700; font-size: 0.9rem; }
+  .modal-et .mdl-anni { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .modal-et .mdl-anni button { padding: 6px 12px; border: 2px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .modal-et .mdl-anni button.on { border-color: #1a73e8; background: #e8f0fe; color: #1a56b8; }
+  .modal-et .mdl-anni input { width: 104px; text-align: center; font-weight: 700; padding: 6px; }
+  .modal-et .mdl-qta { display: flex; align-items: center; gap: 6px; }
+  .modal-et .mdl-qta input { width: 90px; text-align: center; font-size: 1.3rem; font-weight: 800; padding: 6px; }
+  .modal-et .mdl-qta button { width: 40px; height: 40px; font-size: 1.3rem; border: 1px solid var(--line); background: #f1f3f7; border-radius: 8px; cursor: pointer; }
+  .modal-et .mdl-nota { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); }
 </style>
 </head>
 <body data-page="riallineamenti-giacenza">
@@ -508,20 +523,95 @@
       $("suggSpara").classList.toggle("show", !!v.trim() && !CARTELLINO.test(v.trim()));
     };
     const pulisci = () => { $("spara").value = ""; $("quanti").value = 1; $("suggSpara").classList.remove("show"); $("spara").focus(); };
+    // (11/12/2026) articolo con l'etichetta da rifare (barcode mancante, doppio, sbagliato, già nuovo, oppure cercato a mano):
+    // si apre una finestra dove si sceglie l'anno e la quantità, invece di aggiungere 1 pezzo in silenzio all'anno in corso
+    function chiediAnnoEQuantita(a, motivo, n0, fine) {
+      const gia = [...CONTATI.values()].filter(c => c.articolo.id === a.id).sort((x, y) => y.anno - x.anno);
+      const anni = Array.from({ length: 6 }, (_, i) => annoOggi - i);
+      let anno = annoOggi, n = Math.max(1, n0);
+      const bg = document.createElement("div");
+      bg.className = "modal-bg show";
+      bg.innerHTML = `<div class="modal modal-et" role="dialog" aria-modal="true" aria-label="Etichetta da rifare">
+        <h2>🏷️ Etichetta da rifare</h2>
+        <div class="mdl-art"><span class="codice">${esc(a.codice)}</span><b>${esc(a.descr)}</b></div>
+        <p class="mdl-motivo">⚠ ${esc(motivo)}${a.barcode && !problemaBarcode(a) ? `<br>Barcode attuale (quello delle etichette nuove): <b>${esc(a.barcode)}</b>` : ""}</p>
+        <div class="mdl-gia ${gia.length ? "" : "nuovo"}">${gia.length
+          ? `Già contati in questo inventario: ${gia.map(c => `<b>${q2(c.contati)}</b> sul <b>${c.anno}</b>`).join(" · ")}`
+          : "Ancora nessun pezzo di questo articolo contato."}</div>
+        <span class="mdl-lbl">1. Di che anno sono questi pezzi? <small style="font-weight:400;color:var(--muted)">(anno scritto sull'etichetta vecchia)</small></span>
+        <div class="mdl-anni">${anni.map(y => `<button type="button" data-anno="${y}">${y}</button>`).join("")}
+          <input id="mdlAnno" type="number" min="2000" max="${annoOggi}" placeholder="altro anno" title="Un altro anno"></div>
+        <span class="mdl-lbl">2. Quanti pezzi?</span>
+        <div class="mdl-qta"><button type="button" id="mdlMeno">−</button><input id="mdlQta" type="number" min="1" step="1"><button type="button" id="mdlPiu">+</button></div>
+        <div class="modal-azioni"><button type="button" class="btn btn-light" id="mdlNo">Annulla</button><button type="button" class="btn btn-primary" id="mdlOk"></button></div>
+        <p class="mdl-nota">Alla ristampa verranno stampate le etichette di tutti i pezzi contati di questo articolo. Se hai più anni, ripeti la finestra: ogni anno ha la sua riga.</p>
+      </div>`;
+      document.body.appendChild(bg);
+      const q = id => bg.querySelector("#" + id);
+      const aggiorna = () => {
+        bg.querySelectorAll("[data-anno]").forEach(b => b.classList.toggle("on", +b.dataset.anno === anno));
+        q("mdlAnno").value = anni.includes(anno) ? "" : anno;
+        q("mdlQta").value = n;
+        q("mdlOk").textContent = `Aggiungi ${n} ${n === 1 ? "pezzo" : "pezzi"} al ${anno}`;
+      };
+      const chiudi = ok => {
+        bg.remove();
+        document.removeEventListener("keydown", tasti, true);
+        if (ok) fine(anno, n);
+        $("spara").focus();
+      };
+      const conferma = () => {
+        if (!(anno >= 2000 && anno <= annoOggi)) { avviso(`Anno non valido: scrivi un anno da 2000 a ${annoOggi}`, true); return; }
+        if (!(n >= 1)) { avviso("Scrivi almeno 1 pezzo", true); return; }
+        chiudi(true);
+      };
+      const tasti = e => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); chiudi(false); }
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); conferma(); }
+      };
+      document.addEventListener("keydown", tasti, true);
+      bg.addEventListener("click", e => {
+        const b = e.target.closest("[data-anno]");
+        if (b) { anno = +b.dataset.anno; aggiorna(); return; }
+        if (e.target === bg) chiudi(false);
+      });
+      q("mdlAnno").oninput = e => { const v = Math.round(+e.target.value); if (v) { anno = v; bg.querySelectorAll("[data-anno]").forEach(b => b.classList.toggle("on", +b.dataset.anno === anno)); q("mdlOk").textContent = `Aggiungi ${n} ${n === 1 ? "pezzo" : "pezzi"} al ${anno}`; } };
+      q("mdlQta").oninput = e => { n = Math.max(0, Math.round(+e.target.value) || 0); q("mdlOk").textContent = `Aggiungi ${n} ${n === 1 ? "pezzo" : "pezzi"} al ${anno}`; };
+      q("mdlMeno").onclick = () => { n = Math.max(1, n - 1); aggiorna(); };
+      q("mdlPiu").onclick = () => { n += 1; aggiorna(); };
+      q("mdlNo").onclick = () => chiudi(false);
+      q("mdlOk").onclick = conferma;
+      aggiorna();
+      q("mdlQta").focus(); q("mdlQta").select();
+    }
     const prendi = a => {
       const n = Math.max(1, Math.round(num($("quanti").value)) || 1);   // pezzi interi (09/12/2026)
       // etichetta con l'anno: il pezzo va subito sul suo anno, senza cartellino
       const conAnno = leggiBarcodeAnno($("spara").value);
-      const anno = conAnno && conAnno.numero === a.numero && conAnno.anno <= annoOggi ? conAnno.anno : annoOggi;
+      const annoBarcode = conAnno && conAnno.numero === a.numero && conAnno.anno <= annoOggi;
+      const anno = annoBarcode ? conAnno.anno : annoOggi;
       // (10/12/2026) etichetta da ristampare (si può togliere la spunta): barcode che non va, o articolo trovato scrivendo
       // codice/descrizione invece che con la pistola (l'etichetta non si legge o manca)
       const letto = $("spara").value.trim();
       const conPistola = haBarcode(a, letto) || (conAnno && conAnno.numero === a.numero);
       const prob = problemaBarcode(a);
-      if (!RISTAMPA.has(a.id) && (prob || !conPistola)) RISTAMPA.set(a.id, prob || "cercato a mano (etichetta illeggibile?)");
+      const motivo = prob || RISTAMPA.get(a.id) || "cercato a mano (etichetta illeggibile?)";
+      // (11/12/2026) etichetta da rifare e anno non scritto nel barcode: finestra con anno e quantità
+      if ((prob || !conPistola || RISTAMPA.has(a.id)) && !(annoBarcode && !prob)) {
+        const era = RISTAMPA.has(a.id);
+        pulisci();
+        chiediAnnoEQuantita(a, (era && !prob ? "Questo articolo è già tra le etichette da ristampare: " : "") + motivo, n, (annoScelto, nScelti) => {
+          if (!RISTAMPA.has(a.id)) RISTAMPA.set(a.id, motivo);
+          sparaArticolo(a, nScelti, annoScelto);
+          suono(true);
+          avviso(`${a.codice}: ${q2(nScelti)} ${nScelti === 1 ? "pezzo" : "pezzi"} sul ${annoScelto} (etichette da ristampare)`);
+        });
+        return false;
+      }
       sparaArticolo(a, n, anno);
       if (anno !== annoOggi) avviso(`${a.codice}: ${q2(n)} ${n === 1 ? "pezzo" : "pezzi"} sul ${anno} (anno scritto sull'etichetta)`);
       pulisci();
+      return true;
     };
     $("spara").oninput = () => { attivo = 0; delete $("spara").dataset.sceltoBarcode; sugg(); };
     $("spara").onkeydown = e => {
@@ -545,7 +635,7 @@
           return;
         }
         delete $("spara").dataset.sceltoBarcode;
-        if (lista[attivo]) { prendi(lista[attivo]); suono(true); }
+        if (lista[attivo]) { if (prendi(lista[attivo])) suono(true); }
         else if (v) {
           // articolo disattivato (es. codice unito o eliminato): non si conta con la pistola, ma si vede nei Non sparati
           const dis = DISATTIVATI.find(a => haBarcode(a, v) || a.codice.toLowerCase() === v.toLowerCase());
