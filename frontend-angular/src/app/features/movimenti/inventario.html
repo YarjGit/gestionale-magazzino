@@ -22,6 +22,7 @@
     <button class="btn btn-light" (click)="excelGiacenza()" title="Giacenza di questa sede com'è adesso nel gestionale, per anno di acquisto">📊 Excel giacenza attuale</button>
     <button class="btn btn-light" (click)="excelInventario()" title="Il nuovo inventario: articoli contati (e, per tutto il magazzino, i non sparati lasciati)">📊 Excel inventario</button>
     <button class="btn btn-light" (click)="chiudi()">✕ Chiudi</button>
+    @if (riapribile()) { <button class="btn btn-light" [disabled]="salvataggio()" (click)="riapri()" title="Solo amministratori: l'inventario torna in corso con i suoi pezzi contati, per modificarlo">🔓 Riapri per modificare</button> }
     @if (inCorso()) {
       @if (id()) { <button class="btn btn-light" style="color:var(--ko)" [disabled]="salvataggio()" (click)="annullaInventario()">✕ Annulla inventario</button> }
       <button class="btn btn-primary" [disabled]="salvataggio()" (click)="salvaInCorso()">💾 Salva e continua dopo</button>

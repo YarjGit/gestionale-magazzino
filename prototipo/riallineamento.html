@@ -95,6 +95,7 @@
   <button class="btn btn-light" id="btnExcelInv" title="Articoli contati in questo inventario, con le differenze">📊 Excel inventario</button>
   <button class="btn btn-light" id="btnChiudi">✕ Chiudi</button>
   <button class="btn btn-light" id="btnAnnullaInv" hidden>⛔ Annulla inventario</button>
+  <button class="btn btn-light" id="btnRiapri" hidden title="Solo amministratori: l'inventario torna in corso con i suoi pezzi contati, per modificarlo">🔓 Riapri per modificare</button>
   <button class="btn btn-primary" id="btnSalva" hidden>💾 Salva e continua dopo</button>
   <button class="btn btn-verde" id="btnConferma" hidden>✔ Conferma inventario</button>
 </template>
@@ -791,6 +792,32 @@
     document.body.classList.remove("in-modifica");
     setTimeout(() => location.replace(`riallineamento.html?db=${id}`), 1500);
   };
+  // ---------- Riapri per modificare (11/12/2026, database/69): solo amministratori, solo inventari "Solo una parte" confermati ----------
+  // L'inventario torna in corso con i suoi pezzi contati e la giacenza torna a quella di PRIMA finché non lo si riconferma.
+  async function eAmministratore() {
+    const { data: { session } } = await db.auth.getSession();
+    const { data } = await db.from("utenti_autorizzati").select("email, ruoli").ilike("email", session ? session.user.email : "");
+    return !!(data && data[0] && (data[0].ruoli || []).includes("amministratore"));
+  }
+  async function riapriInventario() {
+    if (!confirm(`Riaprire l'inventario #${mov.id} di ${sedeLavoro} per modificarlo?\n\n• I pezzi contati restano, puoi cambiare quantità, anni e articoli.\n• La giacenza degli articoli di questo inventario TORNA a quella di prima, finché non lo riconfermi.\n• Finché è aperto, ${sedeLavoro} non può fare carichi, trasferimenti e vendite.\n• Se dopo ci sono già altri movimenti di questi articoli, il database non lo permette.`)) return;
+    $("btnRiapri").disabled = true;
+    const { error } = await db.rpc("riapri_inventario", { p_id: mov.id });
+    if (error) { avviso("Errore: " + error.message, true); $("btnRiapri").disabled = false; return; }
+    avviso("Inventario riaperto: ora puoi modificarlo");
+    setTimeout(() => location.replace(`riallineamento.html?db=${mov.id}`), 1200);
+  }
+  if (confermato && ambito === "parte") {
+    eAmministratore().then(ok => {
+      if (!ok) return;
+      $("btnRiapri").hidden = false;
+      $("btnRiapri").onclick = riapriInventario;
+      // arrivando dal menu ⋮ → Modifica (…&modifica=1) la riapertura si propone subito
+      if (new URLSearchParams(location.search).get("modifica") === "1") setTimeout(riapriInventario, 300);
+    });
+  } else if (confermato && new URLSearchParams(location.search).get("modifica") === "1") {
+    avviso("Un inventario \"Tutto il magazzino\" confermato non si modifica: se serve, annullalo (se dopo non ci sono altri movimenti) e rifallo.");
+  }
   $("btnAnnullaInv").onclick = async () => {
     if (!confirm("Annullare questo inventario? I conteggi restano registrati ma la giacenza non cambia.")) return;
     const { error } = await db.from("movimenti").update({ stato: "Annullato", modificato_il: new Date().toISOString() }).eq("id", mov.id);

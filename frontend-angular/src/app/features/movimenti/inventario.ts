@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject, sig
 import { RouterLink } from '@angular/router';
 import type { MovimentoDaSalvare, RigaDaSalvare } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
+import { AuthService } from '../../core/services/auth.service';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { leggiBarcodeAnno } from '../../shared/barcode';
 import { dataIt, leggiNumero } from '../../shared/formato';
@@ -42,6 +43,7 @@ const CARTELLINO = /^ANNO(\d{4})$/i;
 export class Inventario extends SchedaBase {
   private readonly mov = inject(MovimentiService);
   private readonly supabase = inject(SupabaseService);
+  private readonly auth = inject(AuthService);
   protected readonly dataIt = dataIt;
   protected readonly annoOggi = new Date().getFullYear();
 
@@ -99,6 +101,8 @@ export class Inventario extends SchedaBase {
 
   protected readonly confermato = computed(() => this.statoSalvato() === 'Definitivo');
   protected readonly annullato = computed(() => this.statoSalvato() === 'Annullato');
+  /** (11/12/2026, database/69) solo gli amministratori riaprono un inventario "Solo una parte" confermato, per modificarlo */
+  protected readonly riapribile = computed(() => this.confermato() && this.ambito() === 'parte' && this.auth.amministratore());
   protected readonly inCorso = computed(() => !this.confermato() && !this.annullato());
   protected readonly ordinati = computed(() => this.contati().slice().sort((a, b) => b.pos - a.pos));
   protected readonly pezzi = computed(() => this.contati().reduce((t, c) => t + c.contati, 0));
@@ -177,6 +181,11 @@ export class Inventario extends SchedaBase {
       this.fatti.set(fatti);
       void this.leggiProblemi([...new Set(lista.map(c => c.articolo.id))]);
       if (this.inCorso()) this.modifiche.imposta(true);   // il menu chiede prima di lasciare un inventario in corso
+      // dal menu ⋮ → Modifica (?modifica=1) di un inventario confermato: la riapertura si propone subito
+      if (this.query.get('modifica') === '1' && this.confermato()) {
+        if (this.riapribile()) setTimeout(() => void this.riapri(), 300);
+        else this.avvisi.mostra(this.ambito() === 'tutto' ? 'Un inventario "Tutto il magazzino" confermato non si modifica: se serve, annullalo (se dopo non ci sono altri movimenti) e rifallo.' : 'Solo gli amministratori possono riaprire un inventario confermato.', true);
+      }
     } catch (e) {
       this.errore.set(e instanceof Error ? e.message : String(e));
     } finally {
@@ -525,6 +534,15 @@ export class Inventario extends SchedaBase {
       const dis = r.disattivati_azzerati ?? [];
       this.avvisi.mostra(`Inventario confermato: ${r.contati} articoli contati${r.azzerati ? `, ${r.azzerati} non sparati a zero` : ''}${dis.length ? ` (di cui ${dis.length} disattivati: ${dis.slice(0, 5).join(', ')}${dis.length > 5 ? '…' : ''})` : ''}${r.lasciati ? `, ${r.lasciati} lasciati` : ''}`);
       this.dopoSalvataggio('/inventario', id, false, '/inventario');
+    });
+  }
+  /** Riapre l'inventario (database/69): torna in corso con i suoi pezzi contati e la giacenza torna a quella di PRIMA finché non lo si riconferma. */
+  protected riapri(): void {
+    if (!confirm(`Riaprire l'inventario #${this.id()} di ${this.nomeSede} per modificarlo?\n\n• I pezzi contati restano, puoi cambiare quantità, anni e articoli.\n• La giacenza degli articoli di questo inventario TORNA a quella di prima, finché non lo riconfermi.\n• Finché è aperto, ${this.nomeSede} non può fare carichi, trasferimenti e vendite.\n• Se dopo ci sono già altri movimenti di questi articoli, il database non lo permette.`)) return;
+    void this.conSalvataggio(async () => {
+      await this.supabase.rpc('riapri_inventario', { p_id: this.id()! });
+      this.avvisi.mostra('Inventario riaperto: ora puoi modificarlo');
+      this.apriInCorso(this.id()!);
     });
   }
   protected annullaInventario(): void {

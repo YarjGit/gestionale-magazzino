@@ -4,6 +4,8 @@ import { toNumber } from '../../core/models/database.types';
 import type { InevasoInAttesa, MovimentoElencoRiga, RpcFunzioni } from '../../core/models/database.types';
 import { SedeService } from '../../core/services/sede.service';
 import { SupabaseService } from '../../core/services/supabase.service';
+import { AvvisiService } from '../../shared/avvisi.service';
+import { tabellaExcel, type Cella } from '../../shared/excel';
 import { ElencoMovimenti, type ConfigElencoMovimenti } from '../../shared/elenco-movimenti';
 import { dataIt } from '../../shared/formato';
 
@@ -385,11 +387,38 @@ export class OrdiniClienti {
   changeDetection: ChangeDetectionStrategy.OnPush,
   // tasto per il foglio A4 dei cartellini degli anni da sparare dopo l'articolo (come il prototipo)
   template: `<app-elenco-movimenti [config]="config">
+    <button azioni class="btn btn-light" (click)="excelParti()" title="Un solo file Excel con tutti gli inventari Solo una parte confermati">📊 Excel di tutte le parti</button>
     <a azioni class="btn btn-light" routerLink="/inventario/non-inventariati" title="Articoli dell'elenco della sede che nessun inventario ha ancora contato">📋 Articoli non inventariati finora</a>
     <a azioni class="btn btn-light" routerLink="/inventario/cartellini-anni" title="Foglio A4 con i barcode degli anni da sparare dopo l'articolo">🏷️ Cartellini degli anni</a>
   </app-elenco-movimenti>`
 })
 export class Riallineamenti {
+  private readonly sede = inject(SedeService);
+  private readonly supabase = inject(SupabaseService);
+  private readonly avvisi = inject(AvvisiService);
+
+  /** Un unico Excel con tutti gli inventari "Solo una parte" confermati (database/68): una riga per inventario, articolo e anno. */
+  protected async excelParti(): Promise<void> {
+    const leggi = (t: string | null): string | null | false => {
+      const m = (t ?? '').trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+      return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (t ?? '').trim() ? false : null;
+    };
+    const dal = leggi(prompt('Excel di tutti gli inventari "Solo una parte" confermati.\n\nDal giorno (gg/mm/aaaa) – lascia vuoto per tutti:', ''));
+    if (dal === false) { this.avvisi.mostra('Data non valida: scrivila come gg/mm/aaaa', true); return; }
+    const al = leggi(prompt('Fino al giorno (gg/mm/aaaa) – lascia vuoto per tutti:', ''));
+    if (al === false) { this.avvisi.mostra('Data non valida: scrivila come gg/mm/aaaa', true); return; }
+    this.avvisi.mostra("Preparo l'Excel…");
+    try {
+      const r = await this.supabase.rpc('inventari_parte_righe', { p_sede: this.sede.sedeId() ?? '', p_dal: dal, p_al: al });
+      if (!r.length) { this.avvisi.mostra('Nessun inventario "Solo una parte" confermato in questo periodo'); return; }
+      const euro = (v: number): number => Math.round(v * 100) / 100;
+      const righe: Cella[][] = r.map(x => [toNumber(x.inventario), dataIt(x.data), x.note ?? '', x.codice, x.descrizione, x.fornitore ?? '', toNumber(x.quantita), euro(toNumber(x.costo)), euro(toNumber(x.quantita) * toNumber(x.costo)), x.anno]);
+      const pezzi = righe.reduce((t, x) => t + (x[6] as number), 0), valore = righe.reduce((t, x) => t + (x[8] as number), 0);
+      righe.push(['', '', '', '', 'TOTALE', '', pezzi, '', euro(valore), '']);
+      tabellaExcel(`${(this.sede.sede()?.nome ?? 'Sede').replace(/\s+/g, '_')}_Inventari_una_parte`, 'Inventari una parte',
+        [['Inventario', 'Data', 'Note', 'Codice art.', 'Descrizione', 'Fornitore', 'Quantità', 'Costo', 'Totale', 'Anno'] as Cella[]].concat(righe));
+    } catch (e) { this.avvisi.errore(e); }
+  }
   protected readonly config: ConfigElencoMovimenti = {
     titolo: 'Inventario', tipo: 'riallineamento', csv: 'riallineamenti-giacenza', stati: ['Provvisorio', 'Definitivo', 'Annullato'],
     nota: '📋 L\'<b>inventario</b>: si sparano tutti i pezzi con la pistola e alla conferma la giacenza diventa quella contata (tutta sull\'anno in corso). Mentre un inventario è <b>in corso</b> in questa sede non fare vendite né scarichi.',

@@ -1468,6 +1468,24 @@ export type Database = {
           trasferita: number
         }[]
       }
+      riapri_inventario: {
+        Args: { p_id: number }
+        Returns: Json
+      }
+      inventari_parte_righe: {
+        Args: { p_al?: string; p_dal?: string; p_sede: string }
+        Returns: {
+          anno: number
+          codice: string
+          costo: number
+          data: string
+          descrizione: string
+          fornitore: string
+          inventario: number
+          note: string
+          quantita: number
+        }[]
+      }
       articoli_non_inventariati: {
         Args: {
           p_cerca?: string
