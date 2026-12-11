@@ -39,7 +39,7 @@
 <main class="content" id="contenuto"></main>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261211a"></script>
+<script src="js/layout.js?v=20261211c"></script>
 <script src="js/dati-articoli.js?v=20261211b"></script>
 <script type="module">
   // Scheda fornitore, come quella del gestionale attuale (Dettagli · Articoli · Storico modifiche).
@@ -285,6 +285,24 @@
         sede_collegata: $("fSede").value || null, note: t("fNote") || null
       };
       let cod = f.codice, id = forn && forn.id;
+      // (11/12/2026, database/70) fornitore e sedi in un solo salvataggio (salva_fornitore, come Angular), con il codice di invio:
+      // prima erano tre richieste e, se il server si fermava in mezzo, il fornitore restava senza sedi
+      const caselleSedi = conSedi && $("sediForn") ? [...$("sediForn").querySelectorAll("input")] : null;
+      if (!window.INVIO_FORNITORE) window.INVIO_FORNITORE = nuovoCodiceInvio();
+      const { data: idSalvato, error: eSalva } = await rpcConTempo(db, "salva_fornitore", {
+        p_id: nuovo ? null : forn.id,
+        p_dati: { ...dati, ...(nuovo && t("fCodice") ? { codice: t("fCodice") } : {}), _invio: window.INVIO_FORNITORE },
+        p_sedi: caselleSedi ? caselleSedi.filter(c => c.checked).map(c => c.value) : null
+      }, { cosa: "il fornitore" });
+      if (!eSalva) {
+        window.INVIO_FORNITORE = null;
+        if (nuovo) { const { data: letto } = await db.from("fornitori").select("codice").eq("id", idSalvato).maybeSingle(); cod = letto ? letto.codice : cod; }
+        avviso(`Fornitore ${cod} · ${nome} salvato`);
+        setTimeout(() => location.replace(chiudi ? ELENCO : `fornitore.html?cod=${encodeURIComponent(cod)}`), 800);
+        return;
+      }
+      if (!(eSalva.code === "PGRST202" || /Could not find the function/i.test(eSalva.message || ""))) throw eSalva;
+      // database senza salva_fornitore (prima del 33): come prima, in più passaggi
       if (nuovo) {
         cod = t("fCodice") || await prossimoCodice();
         const { data: ins, error } = await db.from("fornitori").insert({ ...dati, codice: cod }).select("id").single();

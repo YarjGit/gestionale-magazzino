@@ -8,6 +8,7 @@ import { excelMovimento } from '../../shared/excel';
 import { cent, dataIt, euro, leggiNumero, numero, SEDI_ESTERE } from '../../shared/formato';
 import { destinatarioSede, ENTE, haIntestazione, salvaPerStampa } from '../../shared/intestazioni';
 import { articoloDaRicerca, type ArticoloRiga } from '../../shared/righe-movimento';
+import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import { MovimentiService } from './movimenti.service';
 
@@ -129,7 +130,7 @@ export class Trasferimento extends SchedaBase {
 
   constructor() {
     super();
-    void this.avvia();
+    void this.avvia().then(() => this.partiBozza());
   }
 
   protected nomeSede_(id: string): string { return this.sede.sedi().find(s => s.id === id)?.nome ?? id; }
@@ -139,6 +140,17 @@ export class Trasferimento extends SchedaBase {
     return this.conInevasi && r.sez !== 'vecchio' ? this.righe().filter(x => x.sez === 'vecchio' && x.articolo.id === r.articolo.id).reduce((t, x) => t + (x.ordinata ?? 0), 0) : 0;
   }
   protected sezioneChiusa(k: Sezione): boolean { return k === 'vecchio' && !this.vecchiAperti() && this.righeSez(k).length > 0 && !this.righeSez(k).some(r => r.scelto); }
+
+  /** Copia di sicurezza sul computer del lavoro non salvato (BozzaService). */
+  protected override configBozza(): ConfigBozza {
+    return {
+      campi: { stato: campoBozza(this.stato), destinazione: campoBozza(this.destinazione), data: campoBozza(this.data), causale: campoBozza(this.causale), righe: campoBozza(this.righe) },
+      attiva: () => this.nuovo && this.modifica(),
+      descrivi: d => `${Array.isArray(d['righe']) ? d['righe'].length : 0} righe`,
+      
+      versione: () => this.versione
+    };
+  }
 
   private async avvia(): Promise<void> {
     try {

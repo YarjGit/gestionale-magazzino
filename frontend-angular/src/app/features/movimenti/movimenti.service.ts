@@ -1,6 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import type { Cliente, EsitoInventario, Fornitore, MancanteRicezione, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
 import { azioneDa, statoDa, tipoDa, toNumber } from '../../core/models/database.types';
+import { BozzaService } from '../../core/services/bozza.service';
+import { InvioService } from '../../core/services/invio.service';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { BarcodeSedeService } from '../../shared/barcode-sede';
 import { cent } from '../../shared/formato';
@@ -37,6 +39,8 @@ export const CAMPI_ARTICOLO = 'id, codice, descrizione, barcode, fornitore_id, c
 export class MovimentiService {
   private readonly supabase = inject(SupabaseService);
   private readonly barcodeSede = inject(BarcodeSedeService);
+  private readonly invio = inject(InvioService);
+  private readonly bozza = inject(BozzaService);
 
   async leggi(id: number, sede: SedeId): Promise<MovimentoLetto | null> {
     const { data, error } = await this.supabase.client.from('movimenti')
@@ -87,14 +91,22 @@ export class MovimentiService {
     }));
   }
 
+  /**
+   * Salvataggi con il codice di invio (database/70): se la risposta non arriva e si ripreme Salva (anche dopo aver
+   * ricaricato la pagina) il database non registra il movimento due volte. A salvataggio confermato la copia di
+   * sicurezza sul computer (BozzaService) si cancella.
+   */
+  private conInvio(mov: MovimentoDaSalvare, versione: string | null, salva: (m: MovimentoDaSalvare) => Promise<number>): Promise<number> {
+    return this.invio.conInvio(mov.tipo, codice => salva({ ...mov, ...(versione ? { _versione: versione } : {}), _invio: codice }), () => this.bozza.salvata());
+  }
   salva(id: number | null, mov: MovimentoDaSalvare, righe: RigaDaSalvare[], versione: string | null): Promise<number> {
-    return this.supabase.rpc('salva_movimento', { p_id: id, p_mov: versione ? { ...mov, _versione: versione } : mov, p_righe: righe });
+    return this.conInvio(mov, versione, m => this.supabase.rpc('salva_movimento', { p_id: id, p_mov: m, p_righe: righe }));
   }
   salvaCarico(id: number | null, mov: MovimentoDaSalvare, righe: RigaDaSalvare[], versione: string | null, ordini: number[]): Promise<number> {
-    return this.supabase.rpc('salva_carico', { p_id: id, p_mov: versione ? { ...mov, _versione: versione } : mov, p_righe: righe, p_ordini: ordini });
+    return this.conInvio(mov, versione, m => this.supabase.rpc('salva_carico', { p_id: id, p_mov: m, p_righe: righe, p_ordini: ordini }));
   }
   salvaEdEvadi(id: number | null, mov: MovimentoDaSalvare, righe: RigaDaSalvare[], versione: string | null, evadi: number[]): Promise<number> {
-    return this.supabase.rpc('salva_movimento_ed_evadi', { p_id: id, p_mov: versione ? { ...mov, _versione: versione } : mov, p_righe: righe, p_evadi: evadi });
+    return this.conInvio(mov, versione, m => this.supabase.rpc('salva_movimento_ed_evadi', { p_id: id, p_mov: m, p_righe: righe, p_evadi: evadi }));
   }
   confermaRicezione(id: number): Promise<null> { return this.supabase.rpc('conferma_ricezione', { p_id: id }); }
   /** Ricezione con articoli non arrivati (database/39): con la lista vuota è come confermaRicezione. */
@@ -120,7 +132,7 @@ export class MovimentiService {
   }
   aggiornaDocumento(id: number, dati: Partial<Movimento>): Promise<null> { return this.supabase.rpc('aggiorna_documento_movimento', { p_id: id, p_dati: dati }); }
   scalaOrdineCliente(id: number): Promise<number> { return this.supabase.rpc('scala_ordine_cliente', { p_ordine: id }); }
-  confermaInventario(id: number): Promise<EsitoInventario> { return this.supabase.rpc('conferma_inventario', { p_id: id }); }
+  confermaInventario(id: number): Promise<EsitoInventario> { return this.supabase.rpc('conferma_inventario', { p_id: id }, { ms: 180000, cosa: "l'inventario" }); }
   annullaInevaso(riga: number, quantita: number, motivo: string): Promise<null> { return this.supabase.rpc('annulla_inevaso', { p_riga: riga, p_quantita: quantita, p_motivo: motivo }); }
 
   /**

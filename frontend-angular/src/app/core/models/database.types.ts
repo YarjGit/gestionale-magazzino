@@ -277,6 +277,7 @@ export type MovimentoDaSalvare = Partial<Omit<Movimento, 'id' | 'creato_il' | 'c
     _versione?: string;   // modificato_il letto: se nel frattempo è cambiato → errore CONFLITTO
     _doppia_ok?: boolean; // seconda giornata di vendite nello stesso giorno (con nota)
     _oltre_ok?: boolean;  // trasferimento che manda (o carico che riceve) più di quanto ordinato (database/28, 44)
+    _invio?: string;      // codice unico dell'invio (database/70): lo stesso invio ripetuto non registra il movimento due volte
   };
 
 export interface InevasoAnnullato {
@@ -423,6 +424,8 @@ export interface RpcFunzioni {
   giacenza_per_anno: { args: { p_sede: SedeId }; ritorno: { articolo_id: string; codice: string; descrizione: string; costo: Numerico; anno: number; quantita: Numerico }[] };
   /** database/69: riapre un inventario "Solo una parte" confermato (solo amministratori). */
   riapri_inventario: { args: { p_id: number }; ritorno: { inventario: number; articoli: number } };
+  /** (database/70) un invio rimasto senza risposta è arrivato? id salvato oppure null */
+  esito_invio: { args: { p_codice: string }; ritorno: string | null };
   /** database/68: righe di tutti gli inventari "Solo una parte" confermati di una sede (sola lettura, per l'Excel unico). */
   inventari_parte_righe: { args: { p_sede: SedeId; p_dal?: string | null; p_al?: string | null }; ritorno: { inventario: Numerico; data: string; note: string | null; codice: string; descrizione: string; fornitore: string | null; quantita: Numerico; costo: Numerico; anno: number }[] };
   /** database/67: articoli dell'elenco della sede che nessun inventario ha ancora contato (sola lettura). */

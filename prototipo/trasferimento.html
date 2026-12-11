@@ -78,14 +78,15 @@
 <div id="stampa"></div>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261211a"></script>
+<script src="js/layout.js?v=20261211c"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js?v=20261205b"></script>
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261211b"></script>
-<script src="js/movimenti-db.js?v=20261210b"></script>
+<script src="js/movimenti-db.js?v=20261211c"></script>
+<script src="js/bozza-locale.js?v=20261211c"></script>
 <script type="module">
   // Trasferimento a filiale: la merce esce da questa sede ed entra in automatico nella giacenza della sede che riceve.
   // ?nuovo=1&ordine=12  → si prepara l'ordine #12 di una filiale: sopra gli articoli disponibili (quanto mandare),
@@ -554,8 +555,8 @@
     $("btnConferma").disabled = true;
     try {
       if (mancanti.length) {
-        const { error } = await db.rpc("ricevi_con_mancanti", { p_id: mov.id, p_mancanti: mancanti.map(r => ({
-          riga: r.rigaDbId, quantita: r.nonArr, scelta: r.sceltaRic === "cancella" ? "cancella" : "inevaso", motivo: (r.motivoRic || "").trim() })) });
+        const { error } = await rpcConTempo(db, "ricevi_con_mancanti", { p_id: mov.id, p_mancanti: mancanti.map(r => ({
+          riga: r.rigaDbId, quantita: r.nonArr, scelta: r.sceltaRic === "cancella" ? "cancella" : "inevaso", motivo: (r.motivoRic || "").trim() })) }, { cosa: "la ricezione" });
         if (error) throw new Error(/ricevi_con_mancanti/.test(error.message) ? "manca la funzione del database: esegui il file database/39-inevasi-fornitori.sql" : error.message);
       } else await confermaRicezioneDb(db, mov.id);
       avviso(`Ricevuto: ${pezzi} pezzi aggiunti alla giacenza di ${sedeLavoro}`);
@@ -582,7 +583,13 @@
   if (!salvato && !daOrdine) apriRigaNuova();   // trasferimento a mano: riga di ricerca già pronta per la pistola
 
   // Ricerca e pistola sugli articoli del database (giacenza di questa sede)
-  if (db && !salvato) caricaArticoliDalDb(db, sedeId).catch(err => avviso("Errore nel leggere gli articoli: " + err.message));
+  if (db && !salvato) caricaArticoliDalDb(db, sedeId).catch(err => avviso("Errore nel leggere gli articoli: " + err.message))
+    // copia di sicurezza sul computer del trasferimento nuovo non ancora salvato (js/bozza-locale.js)
+    .then(() => avviaBozzaLocale({
+      fotografia: () => modifica() ? { campi: valoriCampi(document.querySelectorAll(".mod")), righe: RIGHE.map(r => ({ ...r })) } : null,
+      ripristina: d => { rimettiCampi(document.querySelectorAll(".mod"), d.campi); RIGHE.splice(0, RIGHE.length, ...riallacciaRighe(d.righe)); disegna(); },
+      descrivi: d => `${d.righe.filter(r => r.articolo && r.manda > 0).length} articoli da mandare`
+    }));
   // Inventario in corso in questa sede: avviso in alto (non fare vendite né scarichi)
   dbPronto.then(db => avvisaInventarioInCorso(db, ID_SEDI_DB[trovaSede(leggiSede()).nome])).catch(() => {});
 </script>

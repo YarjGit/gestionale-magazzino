@@ -6,6 +6,7 @@ import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.se
 import { excelMovimento } from '../../shared/excel';
 import { cent, dataIt, numero, SEDI_ESTERE } from '../../shared/formato';
 import { percIvaRiga, RigheMovimentoComponent, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
+import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import { MovimentiService } from './movimenti.service';
 
@@ -64,10 +65,21 @@ export class Vendita extends SchedaBase {
 
   constructor() {
     super();
-    void this.avvia();
+    void this.avvia().then(() => this.partiBozza());
   }
 
   private causaleDi(g: string): string { return this.ecom() ? `E-COMMERCE – vendite online del ${giornoIt(g)}` : `Riepilogo vendite giornaliere del ${giornoIt(g)}`; }
+
+  /** Copia di sicurezza sul computer del lavoro non salvato (BozzaService). */
+  protected override configBozza(): ConfigBozza {
+    return {
+      campi: { stato: campoBozza(this.stato), giorno: campoBozza(this.giorno), causale: campoBozza(this.causale), annot: campoBozza(this.annot), spese: campoBozza(this.spese), righe: campoBozza(this.righe) },
+      attiva: () => this.modifica(),
+      descrivi: d => `${Array.isArray(d['righe']) ? d['righe'].length : 0} righe`,
+      entraInModifica: () => this.modificaGiornata(),
+      versione: () => this.versione
+    };
+  }
 
   private async avvia(): Promise<void> {
     try {

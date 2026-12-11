@@ -9,6 +9,7 @@ import { excelMovimento } from '../../shared/excel';
 import { cent, dataIt, numero, SEDI_ESTERE } from '../../shared/formato';
 import { righeDestinatario, salvaDdt } from '../../shared/intestazioni';
 import { percIvaRiga, RigheMovimentoComponent, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
+import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import type { FornitoreBreve } from '../fornitori/fornitori-sede.service';
 import { MovimentiService } from './movimenti.service';
@@ -72,7 +73,18 @@ export class OrdineCliente extends SchedaBase {
 
   constructor() {
     super();
-    void this.avvia();
+    void this.avvia().then(() => this.partiBozza());
+  }
+
+  /** Copia di sicurezza sul computer del lavoro non salvato (BozzaService). */
+  protected override configBozza(): ConfigBozza {
+    return {
+      campi: { stato: campoBozza(this.stato), cliente: campoBozza(this.cliente), doc: campoBozza(this.doc), sconto: campoBozza(this.sconto), righe: campoBozza(this.righe) },
+      attiva: () => this.modifica(),
+      descrivi: d => `${Array.isArray(d['righe']) ? d['righe'].length : 0} righe`,
+      entraInModifica: () => this.modificaScheda(),
+      versione: () => this.versione
+    };
   }
 
   private async avvia(): Promise<void> {

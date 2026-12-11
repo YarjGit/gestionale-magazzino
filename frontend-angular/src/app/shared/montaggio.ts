@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import type { SedeId } from '../core/models/database.types';
 import { componentiDa, toNumber } from '../core/models/database.types';
 import { RegistroService } from '../core/services/registro.service';
+import { InvioService } from '../core/services/invio.service';
 import { ErroreDatabase, SupabaseService } from '../core/services/supabase.service';
 import { AvvisiService } from './avvisi.service';
 import { BarcodeSedeService } from './barcode-sede';
@@ -34,6 +35,7 @@ interface Richiesta { sede: SedeId; voci: VoceMontaggio[]; movimentoId: number |
 @Injectable({ providedIn: 'root' })
 export class MontaggioService {
   private readonly supabase = inject(SupabaseService);
+  private readonly invio = inject(InvioService);
   private readonly barcodeSede = inject(BarcodeSedeService);
   private readonly avvisi = inject(AvvisiService);
   /** finestra aperta (la disegna FinestraMontaggio, una sola per tutta l'app) */
@@ -98,8 +100,9 @@ export class MontaggioService {
       ...voce.pezzi.map(p => ({ articolo_id: p.id, quantita: -cent(n * p.q), prezzo: p.costo, sconto: 0, etichette: 0 }))
     ]);
     const causale = movimentoId ? `Montaggio da${origine === 'aumento' ? "ll'aumento giacenza" : 'l carico'} #${movimentoId}` : 'Montaggio con i pezzi in giacenza';
-    return this.supabase.rpc('salva_movimento', { p_id: null, p_mov: { tipo: 'montaggio', stato: 'Definitivo', sede_id: sede, data_movimento: oggi, anno_acquisto: anno,
-      ordine_collegato_id: movimentoId, causale, spese: 0 }, p_righe: righe });
+    // codice di invio (database/70): ripremendo dopo un blocco del server il montaggio non si registra due volte
+    return this.invio.conInvio('montaggio', codice => this.supabase.rpc('salva_movimento', { p_id: null, p_mov: { tipo: 'montaggio', stato: 'Definitivo', sede_id: sede, data_movimento: oggi, anno_acquisto: anno,
+      ordine_collegato_id: movimentoId, causale, spese: 0, _invio: codice }, p_righe: righe }));
   }
 }
 

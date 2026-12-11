@@ -8,6 +8,7 @@ import { excelMovimento, riepilogoFornitore } from '../../shared/excel';
 import { cent, dataIt, leggiNumero, numero } from '../../shared/formato';
 import { righeDestinatario, salvaPerStampa } from '../../shared/intestazioni';
 import { RigheMovimentoComponent, type ArticoloRiga, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
+import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import { FornitoriSedeService, type FornitoreBreve } from '../fornitori/fornitori-sede.service';
 import { MontaggioService } from '../../shared/montaggio';
@@ -93,10 +94,21 @@ export class Carico extends SchedaBase {
 
   constructor() {
     super();
-    void this.avvia();
+    void this.avvia().then(() => this.partiBozza());
   }
 
   private ivaRiga(r: RigaMovimento): number { return r.iva === '04' ? 4 : r.iva === '0' || r.iva === '--' ? 0 : 22; }
+
+  /** Copia di sicurezza sul computer del lavoro non salvato (BozzaService). */
+  protected override configBozza(): ConfigBozza {
+    return {
+      campi: { stato: campoBozza(this.stato), fornitore: campoBozza(this.fornitore), doc: campoBozza(this.doc), spese: campoBozza(this.spese), righe: campoBozza(this.righe), ordineScelto: campoBozza(this.ordineScelto) },
+      attiva: () => this.modifica(),
+      descrivi: d => `${Array.isArray(d['righe']) ? d['righe'].length : 0} righe`,
+      entraInModifica: () => this.modificaCarico(),
+      versione: () => this.versione
+    };
+  }
 
   private async avvia(): Promise<void> {
     try {

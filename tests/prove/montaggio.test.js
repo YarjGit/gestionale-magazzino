@@ -10,11 +10,16 @@ import { pulisciSede } from '../support/helpers.js';
 
 const qui = path.dirname(fileURLToPath(import.meta.url));
 const codice = fs.readFileSync(path.resolve(qui, '../../prototipo/js/movimenti-db.js'), 'utf8');
-const contesto = vm.createContext({ console, Math, Date, JSON, Promise, Map, Set, Array, Object, String, Number, RegExp, Error,
-  window: {}, document: { createElement: () => ({}), getElementById: () => null, body: { classList: { contains: () => false } } },
-  sessionStorage: { getItem: () => null, setItem() {} }, location: { pathname: '', search: '' }, localStorage: { getItem: () => null, setItem() {} },
-  avviso() {}, registra() {}, numero: String, dbPronto: null });
-vm.runInContext(codice + '\nthis.montaggiPossibiliDb = montaggiPossibiliDb; this.salvaMontaggioDb = salvaMontaggioDb; this.costoMontato = costoMontato;', contesto);
+// ogni "computer" ha la sua pagina: il codice del prototipo caricato in un contesto suo (il codice di invio è per pagina, database/70)
+function paginaPrototipo() {
+  const contesto = vm.createContext({ console, Math, Date, JSON, Promise, Map, Set, Array, Object, String, Number, RegExp, Error,
+    window: {}, document: { createElement: () => ({}), getElementById: () => null, body: { classList: { contains: () => false } } },
+    sessionStorage: { getItem: () => null, setItem() {} }, location: { pathname: '', search: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {}, length: 0 },
+    avviso() {}, registra() {}, numero: String, dbPronto: null });
+  vm.runInContext(codice + '\nthis.montaggiPossibiliDb = montaggiPossibiliDb; this.salvaMontaggioDb = salvaMontaggioDb; this.costoMontato = costoMontato;', contesto);
+  return contesto;
+}
+const contesto = paginaPrototipo();
 const { montaggiPossibiliDb, salvaMontaggioDb, costoMontato } = contesto;
 
 /** Piccolo "client Supabase" sopra il database di prova: solo le chiamate che usa il montaggio. */
@@ -255,8 +260,9 @@ describe('Montaggio: modifiche, annulli e cambi di composizione dopo i movimenti
     try {
       const [v2] = await montaggiPossibiliDb(clientSupabase(u2), sede, [], ass.id);
       const [v3] = await montaggiPossibiliDb(clientSupabase(u3), sede, [], ass.id);
+      const altroComputer = paginaPrototipo();
       const esiti = await Promise.all([errore(salvaMontaggioDb(clientSupabase(u2), sede, [{ voce: v2, n: 5 }], null, 'carico')),
-                                       errore(salvaMontaggioDb(clientSupabase(u3), sede, [{ voce: v3, n: 5 }], null, 'carico'))]);
+                                       errore(altroComputer.salvaMontaggioDb(clientSupabase(u3), sede, [{ voce: v3, n: 5 }], null, 'carico'))]);
       expect(esiti.filter(x => x === null)).toHaveLength(1);
       expect([await giacenza(s, sede, ass.id), await giacenza(s, sede, abb.id)]).toEqual([5, 0]);
     } finally { await u2.end(); await u3.end(); }

@@ -97,7 +97,7 @@
 <main class="content" id="contenuto"></main>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261211a"></script>
+<script src="js/layout.js?v=20261211c"></script>
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
@@ -105,7 +105,7 @@
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
-<script src="js/movimenti-db.js?v=20261210b"></script>
+<script src="js/movimenti-db.js?v=20261211c"></script>
 <script>
   // Scheda articolo (?cod=A01/P), come nel gestionale attuale: Dettagli con il calcolo del prezzo,
   // Materiali, Giacenza (per anno di acquisto, reale e virtuale), Giacenza altre sedi, Movimenti, Storico modifiche.
@@ -734,8 +734,12 @@ Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha m
     } catch (err) { /* il controllo non deve bloccare il salvataggio */ }
     try {
       let error;
+      // (11/12/2026, database/70) un solo salvataggio: articolo + elenco della sede (+ barcode) insieme, con il codice di invio
+      // (se la risposta non arriva e si ripreme Salva, il database non lo registra due volte)
+      const sedeLav = ID_SEDI_DB[trovaSede(leggiSede()).nome];
+      if (!window.INVIO_ARTICOLO) window.INVIO_ARTICOLO = nuovoCodiceInvio();
       if (barcodeDalDb) {
-        ({ error } = await db.rpc("salva_articolo", { p_id: null, p_dati: { ...dati, barcode: null } }));
+        ({ error } = await rpcConTempo(db, "salva_articolo", { p_id: null, p_dati: { ...dati, barcode: null, _sede: sedeLav, _invio: INVIO_ARTICOLO } }, { cosa: "l'articolo" }));
         // database senza la funzione (33 non eseguito): barcode calcolato dalla pagina, come prima
         if (error && (error.code === "PGRST202" || /salva_articolo/.test(error.message || ""))) {
           dati.barcode = await generaBarcode();
@@ -746,23 +750,22 @@ Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha m
       } else {
         // Modifica: salva_articolo controlla che nessun altro abbia salvato la scheda nel frattempo (collaudo 06/12/2026:
         // prima vinceva chi salvava per ultimo e il lavoro del collega spariva senza avviso). Codice e barcode non li cambia.
-        ({ error } = await db.rpc("salva_articolo", { p_id: art.id, p_dati: dati, p_versione: art.versione || null }));
+        // Crea/Cambia barcode della sede e barcode dell'articolo vecchio senza barcode: nello stesso salvataggio (database/70)
+        const extra = conCreaBarcode ? { _crea_barcode: sedeLav } : dati.barcode && !art.barcode ? { _barcode_se_manca: dati.barcode } : {};
+        ({ error } = await rpcConTempo(db, "salva_articolo", { p_id: art.id, p_dati: { ...dati, ...extra, _invio: INVIO_ARTICOLO }, p_versione: art.versione || null }, { cosa: "l'articolo" }));
         if (error && (error.code === "PGRST202" || /salva_articolo/.test(error.message || ""))) {
           ({ error } = await db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id));
-        } else if (!error && conCreaBarcode) {
-          ({ error } = await db.rpc("crea_barcode", { p_articolo: art.id, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] }));
-        } else if (!error && dati.barcode && !art.barcode) {
-          // articolo vecchio senza barcode: quello appena creato si scrive a parte (salva_articolo non tocca il barcode)
-          ({ error } = await db.from("articoli").update({ barcode: dati.barcode }).eq("id", art.id).is("barcode", null));
         }
         if (error) throw erroreLavoroInsieme(error);
       }
       if (error) throw error;
       // articolo nuovo: entra nell'elenco della sede che lo crea (database/56; prima del 56 la funzione non c'è e non succede niente)
+      // con il database/70 è già fatto nello stesso salvataggio; qui solo per sicurezza (se il 70 non c'è ancora), non cambia niente se c'è già
       if (nuovo || barcodeDalDb) {
         const { data: nuovoArt } = await db.from("articoli").select("id").eq("codice", dati.codice).maybeSingle();
-        if (nuovoArt) await db.rpc("articolo_in_sede", { p_articolo: nuovoArt.id, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] });
+        if (nuovoArt) await db.rpc("articolo_in_sede", { p_articolo: nuovoArt.id, p_sede: sedeLav });
       }
+      window.INVIO_ARTICOLO = null;
       avviso(`Articolo ${dati.codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
       setTimeout(() => location.replace(chiudi ? "articoli.html" : `articolo.html?cod=${encodeURIComponent(dati.codice)}`), 900);
     } catch (err) {

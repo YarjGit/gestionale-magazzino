@@ -121,7 +121,42 @@ const svg = (path, cls = "ico") =>
 // errore = true: avviso rosso che resta di più (es. vendita bloccata per giacenza)
 // Gli errori sono SEMPRE rossi e restano a lungo (almeno 10 secondi, di più se il testo è lungo); un clic li chiude.
 // Un messaggio che comincia con "Errore", "Non sono riuscito", "Impossibile"… è un errore anche se la pagina non l'ha segnato.
-const ERRORE_NEL_TESTO = /^\s*(errore|non sono riuscit|impossibile|non salvat|non riuscit|attenzione:)/i;
+const ERRORE_NEL_TESTO = /^\s*(errore|non sono riuscit|impossibile|non salvat|non riuscit|attenzione:|il server non risponde)/i;
+// ---------- Tempo massimo di attesa dei salvataggi (11/12/2026, prove in tests/prove/fermo-database.test.js) ----------
+// Se il database si blocca la pagina aspettava senza fine, e se si fermava mostrava errori in inglese ("terminating connection…").
+// rpcConTempo chiama una funzione del database con un tempo massimo: se non risponde (o non è raggiungibile) l'errore ha
+// code "SERVER_NON_RISPONDE" e un messaggio in italiano. ATTENZIONE: in quel caso il salvataggio PUÒ essere arrivato lo stesso.
+const TEMPO_MASSIMO_SALVATAGGIO = 30000;
+const CODICI_SERVER_GIU = ["PGRST000", "PGRST001", "PGRST002", "PGRST003", "57P01", "57P02", "57P03", "08000", "08001", "08003", "08004", "08006", "53300"];
+function serverNonRaggiungibile(error, status) {
+  if (!error) return false;
+  if (CODICI_SERVER_GIU.includes(error.code)) return true;
+  if ([0, 502, 503, 504].includes(status) && !error.code) return true;
+  return /Failed to fetch|NetworkError|Load failed|fetch failed|AbortError|aborted|ERR_CONNECTION|terminating connection/i.test(String(error.message || error));
+}
+function messaggioServerNonRisponde(cosa = "il movimento") {
+  return `Il server non risponde: prima di riprovare controlla l'elenco per verificare se ${cosa} è già stato registrato.`;
+}
+// Codice unico di un invio (uuid): lo stesso salvataggio ripetuto non viene registrato due volte (database/70)
+function nuovoCodiceInvio() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+async function rpcConTempo(db, nome, args, { ms = TEMPO_MASSIMO_SALVATAGGIO, cosa } = {}) {
+  const ctl = new AbortController();
+  let scaduto = false;
+  const timer = setTimeout(() => { scaduto = true; ctl.abort(); }, ms);
+  let res;
+  try { res = await db.rpc(nome, args).abortSignal(ctl.signal); }
+  catch (e) { res = { data: null, error: e, status: 0 }; }
+  finally { clearTimeout(timer); }
+  if (res.error && (scaduto || serverNonRaggiungibile(res.error, res.status)))
+    res = { data: null, status: res.status, error: Object.assign(new Error(messaggioServerNonRisponde(cosa)), { code: "SERVER_NON_RISPONDE", originale: res.error }) };
+  return res;
+}
+
 function avviso(testo, errore) {
   errore = !!errore || ERRORE_NEL_TESTO.test(String(testo));
   let t = document.querySelector(".toast");

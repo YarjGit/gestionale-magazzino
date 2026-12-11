@@ -5,6 +5,7 @@ import { cent, dataIt, numero } from '../../shared/formato';
 import { salvaPerStampa } from '../../shared/intestazioni';
 import { excelMovimento } from '../../shared/excel';
 import { percIvaRiga, RigheMovimentoComponent, type ConfigRighe, type RigaMovimento } from '../../shared/righe-movimento';
+import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import { MontaggioService } from '../../shared/montaggio';
 import { MovimentiService } from './movimenti.service';
@@ -84,7 +85,18 @@ export class Rettifica extends SchedaBase {
 
   constructor() {
     super();
-    void this.avvia();
+    void this.avvia().then(() => this.partiBozza());
+  }
+
+  /** Copia di sicurezza sul computer del lavoro non salvato (BozzaService). */
+  protected override configBozza(): ConfigBozza {
+    return {
+      campi: { stato: campoBozza(this.stato), data: campoBozza(this.data), anno: campoBozza(this.anno), motivo: campoBozza(this.motivo), causale: campoBozza(this.causale), annot: campoBozza(this.annot), righe: campoBozza(this.righe) },
+      attiva: () => this.modifica(),
+      descrivi: d => `${Array.isArray(d['righe']) ? d['righe'].length : 0} righe`,
+      entraInModifica: () => this.modificaScheda(),
+      versione: () => this.versione
+    };
   }
 
   private async avvia(): Promise<void> {

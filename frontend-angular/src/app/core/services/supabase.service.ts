@@ -12,12 +12,31 @@ export class ErroreDatabase extends Error {
   readonly codice: string;
   readonly originale: string;
 
-  constructor(errore: PostgrestError | Error) {
+  constructor(errore: PostgrestError | Error, codice?: string) {
     const testo = errore.message ?? String(errore);
     super(messaggioPerUtente(testo));
     this.name = 'ErroreDatabase';
-    this.codice = 'code' in errore && typeof errore.code === 'string' ? errore.code : '';
+    this.codice = codice ?? ('code' in errore && typeof errore.code === 'string' ? errore.code : '');
     this.originale = testo;
+  }
+}
+
+/** Tempo massimo di attesa di una chiamata al database (salvataggi). */
+export const TEMPO_MASSIMO = 30000;
+const CODICI_SERVER_GIU = ['PGRST000', 'PGRST001', 'PGRST002', 'PGRST003', '57P01', '57P02', '57P03', '08000', '08001', '08003', '08004', '08006', '53300'];
+/** Il server non ha risposto (rete assente, database fermo o bloccato): non è un rifiuto del database. */
+export function serverNonRaggiungibile(error: { code?: string; message?: string }, status = 200): boolean {
+  if (CODICI_SERVER_GIU.includes(error.code ?? '')) return true;
+  if ([0, 502, 503, 504].includes(status) && !error.code) return true;
+  return /Failed to fetch|NetworkError|Load failed|fetch failed|AbortError|aborted|terminating connection/i.test(error.message ?? '');
+}
+/** Il server non risponde: messaggio in italiano al posto degli errori tecnici in inglese. */
+export class ErroreServer extends ErroreDatabase {
+  /** testo tecnico dell'errore (per la console), non mostrato all'utente */
+  readonly tecnico: string;
+  constructor(cosa = 'il movimento', tecnico = '') {
+    super(new Error(`Il server non risponde: prima di riprovare controlla l'elenco per verificare se ${cosa} è già stato registrato.`), 'SERVER_NON_RISPONDE');
+    this.tecnico = tecnico;
   }
 }
 
@@ -88,9 +107,21 @@ export class SupabaseService {
    */
   private readonly generico = this.client as unknown as SupabaseClient;
 
-  /** Chiama una funzione del database tipizzata (transazioni e controlli stanno lì). */
-  async rpc<N extends NomeRpc>(nome: N, args: RpcFunzioni[N]['args']): Promise<RpcFunzioni[N]['ritorno']> {
-    const { data, error } = await this.generico.rpc(nome, args);
+  /**
+   * Chiama una funzione del database tipizzata (transazioni e controlli stanno lì).
+   * Tempo massimo di attesa (11/12/2026): se il server non risponde (database bloccato o fermo) l'errore ha codice
+   * SERVER_NON_RISPONDE e un messaggio in italiano; ATTENZIONE: il salvataggio può essere arrivato lo stesso (vedi InvioService).
+   */
+  async rpc<N extends NomeRpc>(nome: N, args: RpcFunzioni[N]['args'], opzioni: { ms?: number; cosa?: string } = {}): Promise<RpcFunzioni[N]['ritorno']> {
+    const ctl = new AbortController();
+    let scaduto = false;
+    const timer = setTimeout(() => { scaduto = true; ctl.abort(); }, opzioni.ms ?? TEMPO_MASSIMO);
+    let risposta: { data: unknown; error: PostgrestError | null; status: number };
+    try { risposta = await this.generico.rpc(nome, args).abortSignal(ctl.signal); }
+    catch (e) { throw new ErroreServer(opzioni.cosa, e instanceof Error ? e.message : String(e)); }
+    finally { clearTimeout(timer); }
+    const { data, error, status } = risposta;
+    if (error && (scaduto || serverNonRaggiungibile(error, status))) throw new ErroreServer(opzioni.cosa, error.message);
     if (error) throw new ErroreDatabase(error);
     return data as RpcFunzioni[N]['ritorno'];
   }

@@ -73,7 +73,7 @@
 </div>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261211a"></script>
+<script src="js/layout.js?v=20261211c"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js?v=20261205b"></script>
 <script src="js/elenco.js?v=20261129h"></script>
@@ -81,7 +81,8 @@
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261211b"></script>
 <script src="js/righe-movimento.js?v=20261209"></script>
-<script src="js/movimenti-db.js?v=20261210b"></script>
+<script src="js/movimenti-db.js?v=20261211c"></script>
+<script src="js/bozza-locale.js?v=20261211c"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script type="module">
   // Ordine da cliente con stampa del DDT, come nel gestionale attuale ma con UN solo intestatario: il cliente.
@@ -477,6 +478,15 @@
   if (movDb && movDb.righe.length && movDb.righe.every(r => +r.sconto === +movDb.righe[0].sconto) && +movDb.righe[0].sconto) $("fSconto").value = +movDb.righe[0].sconto;
   ricalcola();
   modalita(nuovo);
+
+  // copia di sicurezza sul computer del lavoro non salvato (js/bozza-locale.js)
+  avviaBozzaLocale({
+    fotografia: () => document.body.classList.contains("in-modifica") ? { campi: valoriCampi(document.querySelectorAll(".mod")), righe: righe.fotografia() } : null,
+    ripristina: d => { rimettiCampi(document.querySelectorAll(".mod"), d.campi); righe.ripristina(riallacciaRighe(d.righe)); campoCliente.aggiorna(); mostraCliente(); mostraStato(); ricalcola(); },
+    descrivi: d => `${d.righe.filter(r => r.articolo).length} articoli`,
+    entraInModifica: () => $("btnModifica").click(),
+    versione: () => movDb ? movDb.modificato_il : null
+  });
 
   // Dopo l'accesso: tutti i clienti (ricerca) e gli articoli del database (ricerca e pistola)
   dbPronto.then(async db => {

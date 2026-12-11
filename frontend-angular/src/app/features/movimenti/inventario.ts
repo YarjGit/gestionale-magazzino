@@ -9,6 +9,7 @@ import { dataIt, leggiNumero } from '../../shared/formato';
 import { tabellaExcel, type Cella } from '../../shared/excel';
 import { salvaPerStampa } from '../../shared/intestazioni';
 import { articoloDaRicerca, type ArticoloRiga } from '../../shared/righe-movimento';
+import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase } from '../../shared/scheda-movimento';
 import { MovimentiService } from './movimenti.service';
 
@@ -119,7 +120,7 @@ export class Inventario extends SchedaBase {
   constructor() {
     super();
     this.modifiche.imposta(false);
-    void this.avvia();
+    void this.avvia().then(() => this.partiBozza());
   }
 
   protected toNum = toNumber;
@@ -128,6 +129,22 @@ export class Inventario extends SchedaBase {
   protected q2(v: number): string { return (Math.round(v * 100) / 100).toLocaleString('it-IT', { maximumFractionDigits: 2 }); }
   /** giacenza nel gestionale di un articolo: quella di oggi (in corso) o quella di prima della conferma */
   private prima(a: ArticoloRiga): number { return this.confermato() ? this.prime.get(a.id) ?? 0 : a.giacenza ?? 0; }
+
+  /** Copia di sicurezza sul computer dei pezzi sparati e non ancora salvati (BozzaService, 11/12/2026). */
+  protected override configBozza(): ConfigBozza {
+    return {
+      campi: {
+        dataInv: campoBozza(this.dataInv), ambito: campoBozza(this.ambito), note: campoBozza(this.note), contati: campoBozza(this.contati),
+        // le Map non passano da JSON: si copiano come elenco di coppie
+        scelte: { leggi: () => [...this.scelte()], scrivi: v => this.scelte.set(new Map(Array.isArray(v) ? v as [string, Scelta][] : [])) },
+        ristampa: { leggi: () => [...this.ristampa()], scrivi: v => this.ristampa.set(new Map(Array.isArray(v) ? v as [string, string][] : [])) }
+      },
+      attiva: () => this.inCorso() && !this.giaAperto() && (this.nuovo ? !!this.ambito() : true),
+      descrivi: d => `${Array.isArray(d['contati']) ? d['contati'].length : 0} righe contate`,
+      dopoRipristino: () => { this.pos = Math.max(this.pos, ...this.contati().map(c => c.pos)); this.modifiche.imposta(true); },
+      versione: () => this.versione
+    };
+  }
 
   private async avvia(): Promise<void> {
     try {

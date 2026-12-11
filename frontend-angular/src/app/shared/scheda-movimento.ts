@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, Directive, inject, input, OnDestroy, output, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { SedeId } from '../core/models/database.types';
+import { BozzaService, type ConfigBozza } from '../core/services/bozza.service';
 import { ModificheService } from '../core/services/modifiche.service';
 import { SedeService } from '../core/services/sede.service';
 import { AvvisiService } from './avvisi.service';
@@ -81,6 +82,7 @@ export abstract class SchedaBase implements OnDestroy {
   protected readonly avvisi = inject(AvvisiService);
   protected readonly modifiche = inject(ModificheService);
   protected readonly sede = inject(SedeService);
+  protected readonly bozza = inject(BozzaService);
 
   protected readonly idRotta = this.route.snapshot.paramMap.get('id');
   protected readonly nuovo = this.idRotta === 'nuovo' || this.idRotta === null;
@@ -100,7 +102,18 @@ export abstract class SchedaBase implements OnDestroy {
   constructor() {
     if (this.nuovo) this.modifiche.imposta(true);
   }
-  ngOnDestroy(): void { this.modifiche.imposta(false); }
+  ngOnDestroy(): void { this.modifiche.imposta(false); this.bozza.ferma(); }
+
+  /**
+   * Copia di sicurezza sul computer del lavoro non salvato (BozzaService, 11/12/2026): ogni scheda dice quali dati copiare.
+   * null = nessuna copia.
+   */
+  protected configBozza(): ConfigBozza | null { return null; }
+  /** Da chiamare quando la scheda è letta: offre di recuperare il lavoro non salvato e poi copia mentre si lavora. */
+  protected async partiBozza(): Promise<void> {
+    const cfg = this.configBozza();
+    if (cfg && !this.errore()) await this.bozza.avvia(cfg);
+  }
 
   /**
    * Scheda aperta dal menu ⋮ di un elenco (come il prototipo): ?modifica=1 entra subito in modifica, ?stampa=1 stampa subito.

@@ -103,13 +103,14 @@
 <main class="content" id="contenuto"></main>
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261211a"></script>
+<script src="js/layout.js?v=20261211c"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261211b"></script>
-<script src="js/movimenti-db.js?v=20261210b"></script>
+<script src="js/movimenti-db.js?v=20261211c"></script>
+<script src="js/bozza-locale.js?v=20261211c"></script>
 <script src="js/barcode.js"></script>
 <script type="module">
   // Inventario di una sede (database/31-inventario.sql e 38-inventario-per-anno.sql, 27/11/2026).
@@ -786,7 +787,7 @@
     $("btnConferma").disabled = true;
     const id = await salvaInCorso("resta");
     if (!id) { $("btnConferma").disabled = false; return; }
-    const { data, error } = await db.rpc("conferma_inventario", { p_id: id });
+    const { data, error } = await rpcConTempo(db, "conferma_inventario", { p_id: id }, { ms: 180000, cosa: "l'inventario" });
     if (error) { avviso("Errore nel confermare: " + error.message, true); $("btnConferma").disabled = false; return; }
     avviso(`Inventario confermato: ${data.contati} articoli contati${data.azzerati ? `, ${data.azzerati} non sparati a zero` : ""}${data.lasciati ? `, ${data.lasciati} lasciati` : ""}`);
     document.body.classList.remove("in-modifica");
@@ -802,7 +803,7 @@
   async function riapriInventario() {
     if (!confirm(`Riaprire l'inventario #${mov.id} di ${sedeLavoro} per modificarlo?\n\n• I pezzi contati restano, puoi cambiare quantità, anni e articoli.\n• La giacenza degli articoli di questo inventario TORNA a quella di prima, finché non lo riconfermi.\n• Finché è aperto, ${sedeLavoro} non può fare carichi, trasferimenti e vendite.\n• Se dopo ci sono già altri movimenti di questi articoli, il database non lo permette.`)) return;
     $("btnRiapri").disabled = true;
-    const { error } = await db.rpc("riapri_inventario", { p_id: mov.id });
+    const { error } = await rpcConTempo(db, "riapri_inventario", { p_id: mov.id }, { ms: 120000, cosa: "l'inventario" });
     if (error) { avviso("Errore: " + error.message, true); $("btnRiapri").disabled = false; return; }
     avviso("Inventario riaperto: ora puoi modificarlo");
     setTimeout(() => location.replace(`riallineamento.html?db=${mov.id}`), 1200);
@@ -910,6 +911,25 @@
 
   disegna();
   if (inCorso && $("spara")) $("spara").focus();
+
+  // Copia di sicurezza sul computer dei pezzi sparati e non ancora salvati (js/bozza-locale.js, 11/12/2026):
+  // se la pagina si chiude o il server non risponde, riaprendo l'inventario si recupera il conteggio
+  if (inCorso) avviaBozzaLocale({
+    fotografia: () => ({ ambito, contati: [...CONTATI.values()].map(c => ({ articolo: c.articolo, anno: c.anno, contati: c.contati, pos: c.pos })),
+      scelte: [...SCELTE], ristampa: [...RISTAMPA] }),
+    ripristina: d => {
+      CONTATI.clear(); SCELTE.clear(); RISTAMPA.clear();
+      (d.contati || []).forEach(c => { const a = riallacciaArticolo(c.articolo); CONTATI.set(chiave(a.id, c.anno), { articolo: a, anno: c.anno, contati: c.contati, pos: c.pos }); });
+      (d.scelte || []).forEach(([k, v]) => SCELTE.set(k, v));
+      (d.ristampa || []).forEach(([k, v]) => RISTAMPA.set(k, v));
+      pos = Math.max(pos, ...(d.contati || []).map(c => c.pos || 0));
+      if (d.ambito) { ambito = d.ambito; document.querySelectorAll(".ambito").forEach(x => x.classList.toggle("scelto", x.dataset.ambito === ambito)); }
+      ultimo = null; ultimoN = 0;
+      disegna();
+    },
+    descrivi: d => `${(d.contati || []).length} righe contate, ${(d.contati || []).reduce((s, c) => s + (+c.contati || 0), 0)} pezzi`,
+    versione: () => mov ? mov.modificato_il : null
+  });
 </script>
 </body>
 </html>

@@ -45,7 +45,7 @@
 
 
 <script src="js/sedi.js?v=20261205"></script>
-<script src="js/layout.js?v=20261211a"></script>
+<script src="js/layout.js?v=20261211c"></script>
 <script src="js/intestazioni.js"></script>
 <script src="js/excel.js?v=20261205b"></script>
 <script src="js/elenco.js?v=20261129h"></script>
@@ -53,7 +53,8 @@
 <script src="js/dati-articoli-reali.js"></script>
 <script src="js/dati-articoli.js?v=20261211b"></script>
 <script src="js/dati-carichi.js"></script>
-<script src="js/movimenti-db.js?v=20261210b"></script>
+<script src="js/movimenti-db.js?v=20261211c"></script>
+<script src="js/bozza-locale.js?v=20261211c"></script>
 <script src="js/cerca-fornitore.js"></script>
 <script type="module">
   // "module": permette di aspettare il database (await) prima di disegnare un carico salvato
@@ -874,6 +875,18 @@
     }
     if (daOrdine && apriOrdine) await apriOrdine(daOrdine);
     if (daInevasi.length && apriInevasi) await apriInevasi(daInevasi);
+    // copia di sicurezza sul computer del lavoro non salvato (js/bozza-locale.js)
+    avviaBozzaLocale({
+      fotografia: () => document.body.classList.contains("in-modifica") ? { campi: valoriCampi(modificabili()), righe: RIGHE.map(r => ({ ...r })) } : null,
+      ripristina: d => {
+        rimettiCampi(modificabili(), d.campi);
+        RIGHE.splice(0, RIGHE.length, ...riallacciaRighe(d.righe));
+        aggiornaCampiForn(); mostraStato(); ricalcola(); disegnaArticoli();
+      },
+      descrivi: d => `${d.righe.filter(r => r.articolo).length} articoli`,
+      entraInModifica: () => $("btnModifica").click(),
+      versione: () => movDb ? movDb.modificato_il : null
+    });
   }).catch(err => avviso("Errore nel leggere articoli e fornitori: " + err.message));
 </script>
 </body>

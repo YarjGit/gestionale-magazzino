@@ -263,6 +263,20 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   `tests/prove/barcode-per-sede.test.js`, `e2e/barcode-per-sede.spec.mjs`, `e2e-angular/barcode-per-sede.spec.mjs` (casula/colorante). Non coperti: filtro per barcode
   negli elenchi dei movimenti (`_movimenti_filtrati` guarda ancora `articoli.barcode`); un articolo nuovo scritto a mano con barcode non serie 200 non vale in nessuna sede
   (il barcode non si scrive a mano: lo crea il gestionale).
+- **Salvataggi sicuri (11/12/2026, prove sul Supabase locale; `database/70-invio-unico.sql` eseguito dall'utente l'11/12/2026: "involucri = 5")**:
+  provato che ogni funzione del database salva tutto o niente (`tests/prove/atomicita.test.js`: errore forzato a metà e al COMMIT, tutto il database
+  confrontato) e cosa succede con il database bloccato/fermato su Docker (`tests/prove/fermo-database.test.js`, solo con `$env:DB='locale'; $env:FERMO_DOCKER='1'`).
+  Correzioni: **codice di invio** `_invio` (uuid) in ogni salvataggio di movimento: il 70 rinomina `salva_movimento`, `salva_carico`,
+  `salva_movimento_ed_evadi`, `salva_articolo`, `salva_fornitore` in `_<nome>_base` e mette al loro posto un involucro (tabella `invii`, `esito_invio`):
+  lo stesso invio ripetuto (blocco, doppio clic, pagina ricaricata) restituisce il movimento già salvato. **Se si riesegue un file che ridefinisce una di
+  queste funzioni, rieseguire il 70.** Pagine: `prendiInvio`/`invioConfermato` in `js/movimenti-db.js`, `InvioService` in Angular (codice salvato sul computer
+  per scheda); **tempo massimo** 30 s (`rpcConTempo` in `js/layout.js`, `SupabaseService.rpc`) con messaggio "Il server non risponde: prima di riprovare
+  controlla l'elenco…" (codice SERVER_NON_RISPONDE); **copia di sicurezza** della scheda nel browser (`js/bozza-locale.js` in carico, vendita, trasferimento
+  nuovo, ordine, aumento, diminuzione, ordine cliente, inventario; `BozzaService` + `configBozza()` delle schede Angular), cancellata a salvataggio confermato;
+  **articolo e fornitore del prototipo in un solo salvataggio** (`salva_articolo` con `_sede`/`_crea_barcode`/`_barcode_se_manca`, `salva_fornitore`).
+  Le funzioni di prima ignorano i campi con "_": le pagine nuove funzionano anche senza il 70 (ma senza la protezione dai doppioni).
+  Tipi Angular rigenerati dal database dopo il 70. Niente coda offline: se il server non risponde si rifà a mano (la copia sul computer aiuta).
+
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`

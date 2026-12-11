@@ -447,13 +447,70 @@ function erroreLavoroInsieme(error) {
 }
 // Quantità sempre intere (09/12/2026, database/51): anche le stoffe a metri si contano a numeri interi
 const quantitaIntera = q => q == null || Number(q) === Math.trunc(Number(q));
+// ---------- Codice di invio unico (11/12/2026, database/70) ----------
+// Ogni salvataggio manda un codice unico; se la risposta non arriva (database bloccato o spento) il codice resta "in dubbio"
+// e viene riusato: il database riconosce lo stesso invio e non registra il movimento due volte. Il codice è salvato sul
+// computer per scheda (pagina + movimento + tipo), così vale anche dopo aver ricaricato la pagina.
+function chiaveScheda() {
+  const q = new URLSearchParams(location.search);
+  const db = q.get("db");
+  ["stampa", "modifica", "db"].forEach(k => q.delete(k));
+  return location.pathname.split("/").pop() + "|" + (db ? "db=" + db : "nuovo?" + [...q].sort().map(([k, v]) => k + "=" + v).join("&"));
+}
+const PREFISSO_INVIO = "gestionale.invio:";
+const chiaveInvio = tipo => PREFISSO_INVIO + chiaveScheda() + "|" + (tipo || "");
+const leggiInvio = tipo => { try { return JSON.parse(localStorage.getItem(chiaveInvio(tipo)) || "null"); } catch { return null; } };
+const scriviInvio = (tipo, v) => { try { v ? localStorage.setItem(chiaveInvio(tipo), JSON.stringify(v)) : localStorage.removeItem(chiaveInvio(tipo)); } catch { /* senza memoria (o nelle prove automatiche) vale solo in questa pagina */ } };
+const INVII_PAGINA = {};
+// nuovoCodiceInvio e rpcConTempo stanno in js/layout.js; qui un ripiego se il file è usato da solo (prove automatiche)
+const nuovoCodice = () => typeof nuovoCodiceInvio === "function" ? nuovoCodiceInvio()
+  : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); });
+const chiamaDb = (db, nome, args, opz) => typeof rpcConTempo === "function" ? rpcConTempo(db, nome, args, opz) : db.rpc(nome, args);
+const rimuoviInvio = k => { try { localStorage.removeItem(k); } catch { /* niente */ } };
+// Il codice per questo salvataggio; se l'ultimo invio era rimasto senza risposta, prima chiede al database se era arrivato
+async function prendiInvio(db, tipo) {
+  const inv = leggiInvio(tipo) || INVII_PAGINA[tipo] || { codice: nuovoCodice(), inDubbio: false, quando: Date.now() };
+  if (inv.inDubbio) {
+    const { data: gia, error } = await chiamaDb(db, "esito_invio", { p_codice: inv.codice }, { ms: 15000 });
+    if (error && error.code === "SERVER_NON_RISPONDE") throw error;
+    if (!error && gia) {
+      invioConfermato(tipo);
+      throw Object.assign(new Error(`Il salvataggio interrotto prima era già arrivato al server (movimento #${gia}): non l'ho registrato una seconda volta. Apri il movimento dall'elenco per controllarlo.`), { code: "GIA_SALVATO", id: +gia });
+    }
+  }
+  INVII_PAGINA[tipo] = inv;
+  scriviInvio(tipo, inv);
+  return inv;
+}
+function invioInDubbio(tipo, inv) { INVII_PAGINA[tipo] = { ...inv, inDubbio: true }; scriviInvio(tipo, INVII_PAGINA[tipo]); }
+function invioConfermato(tipo) {
+  delete INVII_PAGINA[tipo]; scriviInvio(tipo, null);
+  if (typeof bozzaSalvata === "function") bozzaSalvata();   // js/bozza-locale.js: il lavoro è sul server, la copia sul computer non serve più
+}
+// All'apertura di una scheda: gli invii rimasti in dubbio (pagina chiusa o ricaricata dopo un blocco) sono arrivati?
+async function controllaInviiInSospeso(db) {
+  const pref = PREFISSO_INVIO + chiaveScheda() + "|";
+  const chiavi = [];
+  try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(pref)) chiavi.push(localStorage.key(i)); } catch { return []; }
+  const arrivati = [];
+  for (const k of chiavi) {
+    let inv; try { inv = JSON.parse(localStorage.getItem(k)); } catch { continue; }
+    if (!inv || !inv.inDubbio) continue;
+    const { data: gia, error } = await chiamaDb(db, "esito_invio", { p_codice: inv.codice }, { ms: 15000 });
+    if (!error && gia) { rimuoviInvio(k); arrivati.push(+gia); }
+  }
+  return arrivati;
+}
 async function salvaMovimentoDb(db, mov, righe, id) {
   const conVirgola = righe.find(r => !quantitaIntera(r.quantita) || !quantitaIntera(r.quantita_contata));
   if (conVirgola) throw Object.assign(new Error(`Le quantità devono essere numeri interi, senza virgola (${conVirgola.quantita_contata ?? conVirgola.quantita}).`), { code: "QUANTITA_DECIMALE" });
   if (!funzioniDbAssenti) {
-    const conVersione = id && VERSIONI_MOV[id] ? { ...mov, _versione: VERSIONI_MOV[id] } : mov;
-    const { data, error } = await db.rpc("salva_movimento", { p_id: id || null, p_mov: conVersione, p_righe: righe });
-    if (!error) return data;
+    // codice di invio (database/70): resta lo stesso finché il salvataggio non è confermato, anche ricaricando la pagina
+    const inv = await prendiInvio(db, mov.tipo);
+    const conVersione = { ...mov, _invio: inv.codice, ...(id && VERSIONI_MOV[id] ? { _versione: VERSIONI_MOV[id] } : {}) };
+    const { data, error } = await chiamaDb(db, "salva_movimento", { p_id: id || null, p_mov: conVersione, p_righe: righe });
+    if (!error) { invioConfermato(mov.tipo); return data; }
+    if (error.code === "SERVER_NON_RISPONDE") { invioInDubbio(mov.tipo, inv); throw error; }
     if (!funzioneMancante(error)) throw erroreLavoroInsieme(error);
     funzioniDbAssenti = true;
   }
@@ -512,7 +569,7 @@ async function scaricoDiOrdineDb(db, ordineRigaIds) {
 async function scaricaOrdineClienteDb(db, ordine, righe) {
   // con la funzione del database: scarico + ordine Evaso tutto insieme, e mai due volte
   if (!funzioniDbAssenti) {
-    const { data, error } = await db.rpc("scala_ordine_cliente", { p_ordine: ordine.id });
+    const { data, error } = await chiamaDb(db, "scala_ordine_cliente", { p_ordine: ordine.id }, { cosa: "lo scarico" });
     if (!error) return data;
     if (!funzioneMancante(error)) throw error;
   }

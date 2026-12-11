@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 11/12/2026.
+ * Ultima generazione: 11/12/2026 (dopo il database/70).
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -200,6 +200,31 @@ export type Database = {
           },
         ]
       }
+      bak_articoli_fornitori_20261204: {
+        Row: {
+          codice: string | null
+          fornitore_dedotto: boolean | null
+          fornitore_id: string | null
+          fornitore2_id: string | null
+          id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          codice?: string | null
+          fornitore_dedotto?: boolean | null
+          fornitore_id?: string | null
+          fornitore2_id?: string | null
+          id?: string | null
+        }
+        Update: {
+          codice?: string | null
+          fornitore_dedotto?: boolean | null
+          fornitore_id?: string | null
+          fornitore2_id?: string | null
+          id?: string | null
+        }
+        Relationships: []
+      }
       barcode_per_sede: {
         Row: {
           articolo_id: string
@@ -242,31 +267,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      bak_articoli_fornitori_20261204: {
-        Row: {
-          codice: string | null
-          fornitore_dedotto: boolean | null
-          fornitore_id: string | null
-          fornitore2_id: string | null
-          id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          codice?: string | null
-          fornitore_dedotto?: boolean | null
-          fornitore_id?: string | null
-          fornitore2_id?: string | null
-          id?: string | null
-        }
-        Update: {
-          codice?: string | null
-          fornitore_dedotto?: boolean | null
-          fornitore_id?: string | null
-          fornitore2_id?: string | null
-          id?: string | null
-        }
-        Relationships: []
       }
       clienti: {
         Row: {
@@ -503,6 +503,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      invii: {
+        Row: {
+          codice: string
+          fatto_il: string
+          funzione: string
+          risultato: string
+        }
+        ComputedFields: never
+        Insert: {
+          codice: string
+          fatto_il?: string
+          funzione: string
+          risultato: string
+        }
+        Update: {
+          codice?: string
+          fatto_il?: string
+          funzione?: string
+          risultato?: string
+        }
+        Relationships: []
       }
       movimenti: {
         Row: {
@@ -1007,10 +1029,6 @@ export type Database = {
         Args: { p_articolo: string; p_barcode: string; p_sede?: string }
         Returns: string
       }
-      _unisci_barcode: {
-        Args: { p_barcode_200: string; p_bcs: string[] }
-        Returns: string[]
-      }
       _blocca_righe_ordine: { Args: { p_id: number }; Returns: undefined }
       _da_controllare: { Args: Record<PropertyKey, never>; Returns: boolean }
       _giacenze_filtrate: {
@@ -1036,6 +1054,12 @@ export type Database = {
       }
       _giornata_con_nota: { Args: { p_causale: string }; Returns: boolean }
       _inventario_in_corso: { Args: { p_sedi: string[] }; Returns: number }
+      _invio_cerca: { Args: { p_codice: string }; Returns: string }
+      _invio_da: { Args: { p: Json }; Returns: string }
+      _invio_segna: {
+        Args: { p_codice: string; p_funzione: string; p_risultato: string }
+        Returns: undefined
+      }
       _merce_collegata: { Args: { p_id: number }; Returns: number }
       _motivo_non_eliminabile: { Args: { p_id: number }; Returns: string }
       _movimenti_filtrati: {
@@ -1081,6 +1105,26 @@ export type Database = {
         Returns: number
       }
       _riapri_ordini: { Args: { p_ordini: number[] }; Returns: undefined }
+      _salva_articolo_base: {
+        Args: { p_dati: Json; p_id: string; p_versione?: string }
+        Returns: string
+      }
+      _salva_carico_base: {
+        Args: { p_id: number; p_mov: Json; p_ordini: number[]; p_righe: Json }
+        Returns: number
+      }
+      _salva_fornitore_base: {
+        Args: { p_dati: Json; p_id: string; p_sedi?: string[] }
+        Returns: string
+      }
+      _salva_movimento_base: {
+        Args: { p_id: number; p_mov: Json; p_righe: Json }
+        Returns: number
+      }
+      _salva_movimento_ed_evadi_base: {
+        Args: { p_evadi: number[]; p_id: number; p_mov: Json; p_righe: Json }
+        Returns: number
+      }
       _scrivi_anagrafica: {
         Args: {
           p_dati: Json
@@ -1098,6 +1142,10 @@ export type Database = {
           p_stato: string
           p_tipo: string
         }
+        Returns: string[]
+      }
+      _unisci_barcode: {
+        Args: { p_barcode_200: string; p_bcs: string[] }
         Returns: string[]
       }
       aggiorna_documento_movimento: {
@@ -1123,10 +1171,6 @@ export type Database = {
           id: string
           problema: string
         }[]
-      }
-      articoli_per_barcode: {
-        Args: { p_barcode: string; p_sede: string }
-        Returns: string[]
       }
       articoli_conteggi: {
         Args: { p_anche_altre?: boolean; p_sede: string }
@@ -1169,6 +1213,30 @@ export type Database = {
           quantita: number
           totale: number
         }[]
+      }
+      articoli_non_inventariati: {
+        Args: {
+          p_cerca?: string
+          p_cod_a?: string
+          p_cod_da?: string
+          p_contati?: string[]
+          p_da?: number
+          p_quanti?: number
+          p_sede: string
+        }
+        Returns: {
+          barcode: string
+          codice: string
+          costo_netto: number
+          descrizione: string
+          giacenza: number
+          id: string
+          totale: number
+        }[]
+      }
+      articoli_per_barcode: {
+        Args: { p_barcode: string; p_sede: string }
+        Returns: string[]
       }
       articoli_simili: {
         Args: { p_barcode: string; p_codice: string; p_escludi?: string }
@@ -1226,16 +1294,23 @@ export type Database = {
           sede_nome: string
         }[]
       }
-      barcode_con_anno: {
-        Args: { p_anno: number; p_articolo: string }
-        Returns: string
-      }
       barcode_articoli: {
         Args: { p_articoli: string[]; p_sede: string }
         Returns: {
           altri: string[]
           articolo_id: string
           barcode: string
+        }[]
+      }
+      barcode_con_anno: {
+        Args: { p_anno: number; p_articolo: string }
+        Returns: string
+      }
+      barcode_problemi: {
+        Args: { p_articoli: string[]; p_sede?: string }
+        Returns: {
+          articolo_id: string
+          problema: string
         }[]
       }
       barcode_sede: {
@@ -1245,13 +1320,6 @@ export type Database = {
       barcodes_sede: {
         Args: { p_articolo: string; p_sede: string }
         Returns: string[]
-      }
-      barcode_problemi: {
-        Args: { p_articoli: string[]; p_sede?: string }
-        Returns: {
-          articolo_id: string
-          problema: string
-        }[]
       }
       blocca_articoli: {
         Args: { p_articoli: string[]; p_sede: string }
@@ -1302,6 +1370,7 @@ export type Database = {
       e_amministratore: { Args: Record<PropertyKey, never>; Returns: boolean }
       e_autorizzato: { Args: Record<PropertyKey, never>; Returns: boolean }
       elimina_movimento: { Args: { p_id: number }; Returns: undefined }
+      esito_invio: { Args: { p_codice: string }; Returns: string }
       evadi_ordini_senza_trasferimento: {
         Args: { p_ordini: number[] }
         Returns: undefined
@@ -1468,10 +1537,6 @@ export type Database = {
           trasferita: number
         }[]
       }
-      riapri_inventario: {
-        Args: { p_id: number }
-        Returns: Json
-      }
       inventari_parte_righe: {
         Args: { p_al?: string; p_dal?: string; p_sede: string }
         Returns: {
@@ -1484,26 +1549,6 @@ export type Database = {
           inventario: number
           note: string
           quantita: number
-        }[]
-      }
-      articoli_non_inventariati: {
-        Args: {
-          p_cerca?: string
-          p_cod_a?: string
-          p_cod_da?: string
-          p_contati?: string[]
-          p_da?: number
-          p_quanti?: number
-          p_sede: string
-        }
-        Returns: {
-          barcode: string
-          codice: string
-          costo_netto: number
-          descrizione: string
-          giacenza: number
-          id: string
-          totale: number
         }[]
       }
       inventario_non_sparati: {
@@ -1667,6 +1712,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      riapri_inventario: { Args: { p_id: number }; Returns: Json }
       ricevi_con_mancanti: {
         Args: { p_id: number; p_mancanti: Json }
         Returns: undefined
@@ -1844,6 +1890,7 @@ export const Constants = {
     Enums: {},
   },
 } as const
+
 /** Nomi delle tabelle e viste del database (per le letture con `pagina()` e `conta()`). */
 export type NomeTabellaOVista = keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
 /** Funzioni del database come le vede Supabase. */
