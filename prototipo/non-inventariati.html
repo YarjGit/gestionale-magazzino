@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Articoli non inventariati finora – Gestionale Magazzino</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=20261130">
+<link rel="stylesheet" href="css/scheda.css">
+<style>
+  .barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .barra input { padding: 7px 10px; border: 1px solid var(--line, #d9dee8); border-radius: 8px; }
+  .barra .spazio { flex: 1; }
+  .codice { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.8rem; color: #5a6b85; }
+  .bc { font-family: "JetBrains Mono", monospace; font-size: 0.85rem; }
+  .piede-pag { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; }
+</style>
+</head>
+<body data-page="riallineamenti-giacenza">
+
+<template id="top-actions">
+  <span class="spacer"></span>
+  <button class="btn btn-light" onclick="location.href='riallineamenti-giacenza.html'">✕ Chiudi</button>
+  <button class="btn btn-light" id="btnExcel">📊 Excel</button>
+</template>
+
+<main class="content">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Articoli non inventariati finora</h1>
+      <div class="crumbs"><a href="dashboard.html">⌂</a><span>-</span><span>Movimenti</span><span>-</span><a href="riallineamenti-giacenza.html">Inventario</a><span>-</span><span>Non inventariati</span></div>
+    </div>
+  </div>
+  <div class="nota-viola">📋 Articoli dell'elenco di <b id="nomeSede"></b> che <b>nessun inventario confermato ha ancora contato</b>. Man mano che si confermano gli inventari escono da questa lista.</div>
+  <div class="barra">
+    <input type="search" id="cerca" placeholder="Cerca codice, nome o barcode…" style="min-width:240px">
+    <input id="da" placeholder="Codice da" style="width:120px">
+    <input id="a" placeholder="Codice a" style="width:120px">
+    <span class="spazio"></span><span style="color:var(--muted)">Da contare: <b id="totale">…</b></span>
+    <button class="btn btn-light" id="btnAgg">↻ Aggiorna</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Articolo</th><th>Barcode</th><th class="num">Giacenza</th></tr></thead>
+    <tbody id="righe"></tbody>
+  </table></div>
+  <div class="piede-pag" id="pag"></div>
+</main>
+
+<script src="js/sedi.js?v=20261205"></script>
+<script src="js/layout.js?v=20261211a"></script>
+<script src="js/dati-articoli.js?v=20261211b"></script>
+<script src="js/movimenti-db.js?v=20261210b"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const sedeLavoro = trovaSede(leggiSede()).nome;
+  const sedeId = ID_SEDI_DB[sedeLavoro];
+  $("nomeSede").textContent = sedeLavoro;
+  const q2 = v => (Math.round((+v || 0) * 100) / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let pagina = 0, totale = 0;
+  const db = await dbPronto;
+  if (!db) { $("righe").innerHTML = '<tr><td colspan="3"><div class="vuoto"><b>Serve l\'accesso al database</b></div></td></tr>'; return; }
+  const args = (da, quanti) => ({ p_sede: sedeId, p_cerca: $("cerca").value.trim() || null, p_cod_da: $("da").value.trim() || null, p_cod_a: $("a").value.trim() || null, p_da: da, p_quanti: quanti });
+  async function carica(p = 0) {
+    pagina = p;
+    const { data, error } = await db.rpc("articoli_non_inventariati", args(p * 50, 50));
+    if (error) { avviso("Errore nel leggere gli articoli: " + error.message); return; }
+    totale = data.length ? +data[0].totale : 0;
+    $("totale").textContent = totale;
+    $("righe").innerHTML = data.map(r => `<tr><td><span class="codice">${esc(r.codice)}</span><b>${esc(r.descrizione)}</b></td><td class="bc">${esc(r.barcode || "manca")}</td><td class="num">${q2(r.giacenza)}</td></tr>`).join("")
+      || `<tr><td colspan="3"><div class="vuoto"><b>Tutti gli articoli sono stati inventariati</b></div></td></tr>`;
+    const pagine = Math.max(1, Math.ceil(totale / 50));
+    $("pag").innerHTML = totale > 50 ? `<span>Pagina ${p + 1} di ${pagine}</span><button class="btn btn-light" id="pp" ${p === 0 ? "disabled" : ""}>‹</button><button class="btn btn-light" id="pn" ${(p + 1) * 50 >= totale ? "disabled" : ""}>›</button>` : "";
+    if ($("pp")) { $("pp").onclick = () => carica(pagina - 1); $("pn").onclick = () => carica(pagina + 1); }
+  }
+  let t; const ritarda = () => { clearTimeout(t); t = setTimeout(() => carica(0), 350); };
+  ["cerca", "da", "a"].forEach(i => $(i).addEventListener("input", ritarda));
+  $("btnAgg").onclick = () => carica(pagina);
+  $("btnExcel").onclick = async () => {
+    avviso("Preparo l'Excel degli articoli non inventariati…");
+    const { data, error } = await db.rpc("articoli_non_inventariati", args(0, 20000));
+    if (error) { avviso("Errore: " + error.message); return; }
+    esportaExcel(`${sedeLavoro.replace(/\s+/g, "_")}_NonInventariati`, "Non inventariati",
+      [["Codice art.", "Descrizione", "Barcode", "Giacenza", "Costo"]].concat(data.map(r => [r.codice, r.descrizione, r.barcode || "", +r.giacenza, +r.costo_netto])));
+  };
+  carica(0);
+})();
+</script>
+</body>
+</html>
