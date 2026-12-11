@@ -65,6 +65,14 @@ export class Inventario extends SchedaBase {
   protected readonly attivo = signal(0);
   protected readonly ns = signal<NonSparato[]>([]);
   protected readonly nsTotale = signal(0);
+  // ---------- Articoli non inventariati finora (database/67, 11/12/2026) ----------
+  protected readonly ni = signal<NonSparato[]>([]);
+  protected readonly niTotale = signal<number | null>(null);
+  protected readonly niPagina = signal(0);
+  protected readonly niCerca = signal('');
+  protected readonly niDa = signal('');
+  protected readonly niA = signal('');
+  protected niPagine(): number { return Math.max(1, Math.ceil((this.niTotale() ?? 0) / 50)); }
   protected readonly nsPagina = signal(0);
   /** (10/12/2026) non sparati disattivati con giacenza (alla conferma vanno a zero come gli altri: si devono vedere) */
   protected readonly nsDisattivati = signal(0);
@@ -338,6 +346,7 @@ export class Inventario extends SchedaBase {
     this.sparaArticolo(f.articolo, pezzi, f.anno);
     this.avvisi.mostra(`${f.articolo.codice}: ${this.q2(pezzi)} ${pezzi === 1 ? 'pezzo' : 'pezzi'} sul ${f.anno} (etichette da ristampare)`);
     this.finestraChiudi();
+    if (this.tab() === 'noninv') void this.caricaNonInventariati(this.niPagina());
   }
   /** Invio conferma e Esc annulla, finché la finestra è aperta (il campo della pistola intanto non riceve niente) */
   @HostListener('document:keydown', ['$event'])
@@ -409,7 +418,43 @@ export class Inventario extends SchedaBase {
       this.nsDisattivati.set(r.length ? toNumber(r[0].totale_disattivati) : 0);
     } catch (e) { this.avvisi.errore(e); }
   }
-  protected apriTab(t: string): void { this.tab.set(t); if (t === 'nonsparati' && this.inCorso()) void this.caricaNonSparati(0); }
+  protected apriTab(t: string): void {
+    this.tab.set(t);
+    if (t === 'nonsparati' && this.inCorso()) void this.caricaNonSparati(0);
+    if (t === 'noninv') void this.caricaNonInventariati(0);
+  }
+  /** Articoli dell'elenco della sede che nessun inventario confermato ha contato e che non sono tra i contati di questa pagina. */
+  protected async caricaNonInventariati(pagina = 0): Promise<void> {
+    this.niPagina.set(pagina);
+    try {
+      const r = await this.supabase.rpc('articoli_non_inventariati', { p_sede: this.sedeId, p_contati: [...new Set(this.contati().map(c => c.articolo.id))],
+        p_cerca: this.niCerca().trim() || null, p_cod_da: this.niDa().trim() || null, p_cod_a: this.niA().trim() || null, p_da: pagina * 50, p_quanti: 50 });
+      this.ni.set(r.map(x => ({ ...x, attivo: true })));
+      this.niTotale.set(r.length ? toNumber(r[0].totale) : 0);
+    } catch (e) { this.avvisi.errore(e); }
+  }
+  protected cercaNi(e: Event, campo: 'cerca' | 'da' | 'a'): void {
+    const v = this.testo(e);
+    (campo === 'cerca' ? this.niCerca : campo === 'da' ? this.niDa : this.niA).set(v);
+    clearTimeout(this.timerNi);
+    this.timerNi = setTimeout(() => void this.caricaNonInventariati(0), 350);
+  }
+  private timerNi: ReturnType<typeof setTimeout> | undefined;
+  /** "Conta" su una riga: si apre la finestra con anno e quantità, come per un articolo cercato a mano. */
+  protected contaNi(n: NonSparato): void {
+    const a: ArticoloRiga = { id: n.id, codice: n.codice, descrizione: n.descrizione, barcode: n.barcode, fornitore_id: null, costo: toNumber(n.costo_netto), prezzo: 0, iva: 22,
+      anno: null, unita: null, giacenza: toNumber(n.giacenza), giacenzaAltra: null, altroFornitore: false };
+    void this.prendi(a, this.annoOggi, '', '', 1);
+  }
+  protected async excelNonInventariati(): Promise<void> {
+    this.avvisi.mostra("Preparo l'Excel degli articoli non inventariati…");
+    try {
+      const r = await this.supabase.rpc('articoli_non_inventariati', { p_sede: this.sedeId, p_contati: [...new Set(this.contati().map(c => c.articolo.id))],
+        p_cerca: this.niCerca().trim() || null, p_cod_da: this.niDa().trim() || null, p_cod_a: this.niA().trim() || null, p_da: 0, p_quanti: 20000 });
+      const righe: Cella[][] = r.map(x => [x.codice, x.descrizione, x.barcode ?? '', toNumber(x.giacenza), toNumber(x.costo_netto)]);
+      tabellaExcel(this.nomeFile(`NonInventariati_${this.oggi}`), 'Non inventariati', [['Codice art.', 'Descrizione', 'Barcode', 'Giacenza', 'Costo'] as Cella[]].concat(righe));
+    } catch (e) { this.avvisi.errore(e); }
+  }
   protected scelta(id: string): Scelta { return this.scelte().get(id) ?? 'azzera'; }
   protected scegli(n: NonSparato, s: Scelta): void { this.scelte.update(m => { const x = new Map(m); if (s === 'azzera') x.delete(n.id); else x.set(n.id, s); return x; }); }
   protected modificaNs(n: NonSparato, e: Event): void {

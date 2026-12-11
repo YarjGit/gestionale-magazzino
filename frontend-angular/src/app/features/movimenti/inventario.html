@@ -82,6 +82,9 @@
 
     <div class="schede">
       <button class="scheda-tab" [class.active]="tab() === 'dettagli'" (click)="apriTab('dettagli')">🔢 Contati <span class="n">{{ contati().length }}</span></button>
+      @if (inCorso() && ambito()) {
+        <button class="scheda-tab" [class.active]="tab() === 'noninv'" (click)="apriTab('noninv')">📋 Articoli non inventariati finora @if (niTotale() !== null) { <span class="n">{{ niTotale() }}</span> }</button>
+      }
       @if (ambito() === 'tutto') {
         <button class="scheda-tab" [class.active]="tab() === 'nonsparati'" (click)="apriTab('nonsparati')">❔ Non sparati @if (inCorso()) { <span class="n">{{ nsTotale() || '…' }}</span> } @else { <span class="n">{{ fatti().length }}</span> }</button>
       }
@@ -137,6 +140,37 @@
       <div class="riepilogo-inv"><span>Articoli contati: <b>{{ nArticoli() }}</b></span><span>Pezzi contati: <b>{{ q2(pezzi()) }}</b></span>
         @for (x of perAnno(); track x[0]) { <span><span class="chip-anno" [class.vecchio]="x[0] !== annoOggi">{{ x[0] }}</span> <b>{{ q2(x[1]) }}</b></span> }
         @if (daRistampare().length) { <span>🏷️ Etichette da ristampare: <b>{{ daRistampare().length }}</b> articoli</span> }</div>
+    </div>
+    }
+
+    @if (tab() === 'noninv') {
+    <div class="pannello-tab">
+      <div class="nota-viola">📋 Articoli dell'elenco di {{ sede.sede()?.nome }} che <b>nessun inventario ha ancora contato</b> (né questo né quelli già confermati).
+        Man mano che li conti escono dall'elenco. Con <b>Conta</b> aggiungi l'articolo a questo inventario scegliendo anno e quantità.</div>
+      <div class="barra-ns">
+        <input type="search" placeholder="Cerca codice, nome o barcode…" [value]="niCerca()" (input)="cercaNi($event, 'cerca')" style="min-width:240px">
+        <input placeholder="Codice da" [value]="niDa()" (input)="cercaNi($event, 'da')" style="width:120px">
+        <input placeholder="Codice a" [value]="niA()" (input)="cercaNi($event, 'a')" style="width:120px">
+        <span class="spazio"></span>
+        <span style="color:var(--muted)">Da contare: <b>{{ niTotale() ?? '…' }}</b></span>
+        <button class="btn btn-light" (click)="excelNonInventariati()">📊 Excel</button>
+        <button class="btn btn-light" (click)="caricaNonInventariati(niPagina())">↻ Aggiorna</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Articolo</th><th>Barcode</th><th class="num">Giacenza</th><th></th></tr></thead>
+        <tbody>
+          @for (n of ni(); track n.id) {
+            <tr><td class="art-cella"><span class="codice">{{ n.codice }}</span><b>{{ n.descrizione }}</b></td>
+              <td><span class="barcode">{{ n.barcode || 'manca' }}</span></td><td class="num">{{ q2(toNum(n.giacenza)) }}</td>
+              <td><button class="btn btn-light" (click)="contaNi(n)">Conta</button></td></tr>
+          } @empty { <tr><td colspan="4"><div class="vuoto"><b>{{ niTotale() === null ? 'Carico…' : 'Tutti gli articoli sono stati inventariati' }}</b></div></td></tr> }
+        </tbody>
+      </table></div>
+      @if ((niTotale() ?? 0) > 50) {
+        <div class="piede"><span></span><div class="pagine"><span>Pagina {{ niPagina() + 1 }} di {{ niPagine() }}</span>
+          <button [disabled]="niPagina() === 0" (click)="caricaNonInventariati(niPagina() - 1)">‹</button>
+          <button [disabled]="(niPagina() + 1) * 50 >= (niTotale() ?? 0)" (click)="caricaNonInventariati(niPagina() + 1)">›</button></div></div>
+      }
     </div>
     }
 

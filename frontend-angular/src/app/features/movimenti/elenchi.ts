@@ -385,6 +385,7 @@ export class OrdiniClienti {
   changeDetection: ChangeDetectionStrategy.OnPush,
   // tasto per il foglio A4 dei cartellini degli anni da sparare dopo l'articolo (come il prototipo)
   template: `<app-elenco-movimenti [config]="config">
+    <a azioni class="btn btn-light" routerLink="/inventario/non-inventariati" title="Articoli dell'elenco della sede che nessun inventario ha ancora contato">📋 Articoli non inventariati finora</a>
     <a azioni class="btn btn-light" routerLink="/inventario/cartellini-anni" title="Foglio A4 con i barcode degli anni da sparare dopo l'articolo">🏷️ Cartellini degli anni</a>
   </app-elenco-movimenti>`
 })

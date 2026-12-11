@@ -1468,6 +1468,26 @@ export type Database = {
           trasferita: number
         }[]
       }
+      articoli_non_inventariati: {
+        Args: {
+          p_cerca?: string
+          p_cod_a?: string
+          p_cod_da?: string
+          p_contati?: string[]
+          p_da?: number
+          p_quanti?: number
+          p_sede: string
+        }
+        Returns: {
+          barcode: string
+          codice: string
+          costo_netto: number
+          descrizione: string
+          giacenza: number
+          id: string
+          totale: number
+        }[]
+      }
       inventario_non_sparati: {
         Args: {
           p_contati: string[]

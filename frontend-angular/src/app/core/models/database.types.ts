@@ -421,6 +421,8 @@ export interface RpcFunzioni {
   scarico_di_ordine: { args: { p_ordine: number }; ritorno: number | null };
   /** Inventario di tutto il magazzino: articoli con giacenza non ancora sparati, una pagina alla volta. */
   giacenza_per_anno: { args: { p_sede: SedeId }; ritorno: { articolo_id: string; codice: string; descrizione: string; costo: Numerico; anno: number; quantita: Numerico }[] };
+  /** database/67: articoli dell'elenco della sede che nessun inventario ha ancora contato (sola lettura). */
+  articoli_non_inventariati: { args: { p_sede: SedeId; p_contati?: string[]; p_cerca?: string | null; p_cod_da?: string | null; p_cod_a?: string | null; p_da?: number; p_quanti?: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: Numerico; giacenza: Numerico; totale: Numerico }[] };
   inventario_non_sparati: { args: { p_sede: SedeId; p_contati: string[]; p_da: number; p_quanti: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: Numerico; giacenza: Numerico; attivo: boolean; totale: number; totale_disattivati: number }[] };
   /** database/64: cosa non va nel barcode di alcuni articoli (solo quelli con un problema). */
   barcode_problemi: { args: { p_articoli: string[]; p_sede?: SedeId }; ritorno: { articolo_id: string; problema: string }[] };
