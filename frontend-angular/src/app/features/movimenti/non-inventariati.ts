@@ -34,12 +34,14 @@ interface Riga { id: string; codice: string; descrizione: string; barcode: strin
         <button class="btn btn-light" (click)="carica(pagina())">↻ Aggiorna</button>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Articolo</th><th>Barcode</th><th class="num">Giacenza</th></tr></thead>
+        <thead><tr><th>Articolo</th><th>Barcode</th><th class="num">Giacenza</th><th></th></tr></thead>
         <tbody>
           @for (r of righe(); track r.id) {
             <tr><td class="art-cella"><span class="codice">{{ r.codice }}</span><b>{{ r.descrizione }}</b></td>
-              <td><span class="barcode">{{ r.barcode || 'manca' }}</span></td><td class="num">{{ q2(r.giacenza) }}</td></tr>
-          } @empty { <tr><td colspan="3"><div class="vuoto"><b>{{ totale() === null ? 'Carico…' : 'Tutti gli articoli sono stati inventariati' }}</b></div></td></tr> }
+              <td><span class="barcode">{{ r.barcode || 'manca' }}</span></td><td class="num">{{ q2(r.giacenza) }}</td>
+              <td style="white-space:nowrap"><a class="btn btn-light" [routerLink]="['/articoli', r.codice]">Scheda</a>
+                <button class="btn btn-light" style="color:var(--ko)" (click)="togli(r)">Togli dalla sede</button></td></tr>
+          } @empty { <tr><td colspan="4"><div class="vuoto"><b>{{ totale() === null ? 'Carico…' : 'Tutti gli articoli sono stati inventariati' }}</b></div></td></tr> }
         </tbody>
       </table></div>
       @if ((totale() ?? 0) > 50) {
@@ -81,6 +83,16 @@ export class NonInventariati {
       const r = await this.supabase.rpc('articoli_non_inventariati', this.args(pagina * 50, 50));
       this.righe.set(r);
       this.totale.set(r.length ? toNumber(r[0].totale) : 0);
+    } catch (e) { this.avvisi.errore(e); }
+  }
+  /** Toglie l'articolo dall'elenco della sede (database/61, stesse protezioni della scheda articolo). */
+  protected async togli(r: Riga): Promise<void> {
+    const nome = this.sede.sede()?.nome ?? 'questa sede';
+    if (!confirm(`Eliminare ${r.codice} dall'elenco di ${nome}?\n\nLe altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha movimenti, viene cancellato del tutto. Con giacenza nella sede o trasferimento in arrivo è bloccato.`)) return;
+    try {
+      const esito = await this.supabase.rpc('togli_articolo_da_sede', { p_articolo: r.id, p_sede: this.sede.sedeId() ?? '' });
+      this.avvisi.mostra(esito === 'cancellato' ? `${r.codice} cancellato: non era di nessun'altra sede` : `${r.codice} eliminato dall'elenco di ${nome}`);
+      await this.carica(this.pagina());
     } catch (e) { this.avvisi.errore(e); }
   }
   protected async excel(): Promise<void> {
