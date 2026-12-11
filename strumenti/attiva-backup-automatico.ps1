@@ -1,7 +1,7 @@
 # Backup automatico del database ogni giorno (Utilita' di pianificazione di Windows), con backup-database.ps1.
-#   Ora: alle 13:00 di ogni giorno; se il PC era spento lo fa appena si riaccende.
+#   Ora: alle 10:30 di ogni giorno; se il PC era spento lo fa appena si riaccende.
 #   -Togli   disattiva il backup automatico.
-param([string]$Ora = "13:00", [switch]$Togli)
+param([string]$Ora = "10:30", [switch]$Togli)
 
 $ErrorActionPreference = "Stop"
 $nome = "Backup gestionale magazzino"

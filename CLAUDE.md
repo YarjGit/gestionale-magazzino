@@ -340,7 +340,7 @@ L'utente lavora da due PC e usa GitHub solo dal sito: Git lo usa Claude.
   (`read_only=true`, solo questo progetto); l'accesso lo autorizza l'utente dal browser (OAuth), nessuna password nel progetto.
   Serve a guardare dati e funzioni veri per trovare i bug; le modifiche al database restano file SQL che esegue l'utente. Prima dell'uso quotidiano vero: passare a Pro (backup e niente pausa).
 - **Backup del database** (piano gratuito, deciso il 24/11/2026): `Backup gestionale - imposta.bat` (una volta per PC: l'utente incolla l'indirizzo
-  "Session pooler" con la password, salvato cifrato da Windows in `%LOCALAPPDATA%\GestionaleMagazzino`) e attiva il backup giornaliero alle 13:00
+  "Session pooler" con la password, salvato cifrato da Windows in `%LOCALAPPDATA%\GestionaleMagazzino`) e attiva il backup giornaliero alle 10:30 (era alle 13:00 fino al 12/12/2026)
   (Utilità di pianificazione, "Backup gestionale magazzino"); `Backup gestionale - adesso.bat` per farlo subito. Script in `strumenti/backup-database.ps1`
   (pg_dump di PostgreSQL 17 Command Line Tools), copie in `Documenti\Backup gestionale` (60 giorni, almeno 10), registro `backup.log`.
 
