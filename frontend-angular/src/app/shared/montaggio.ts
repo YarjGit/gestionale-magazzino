@@ -5,6 +5,7 @@ import { componentiDa, toNumber } from '../core/models/database.types';
 import { RegistroService } from '../core/services/registro.service';
 import { ErroreDatabase, SupabaseService } from '../core/services/supabase.service';
 import { AvvisiService } from './avvisi.service';
+import { BarcodeSedeService } from './barcode-sede';
 import { cent, numero } from './formato';
 import { salvaPerStampa } from './intestazioni';
 
@@ -33,6 +34,7 @@ interface Richiesta { sede: SedeId; voci: VoceMontaggio[]; movimentoId: number |
 @Injectable({ providedIn: 'root' })
 export class MontaggioService {
   private readonly supabase = inject(SupabaseService);
+  private readonly barcodeSede = inject(BarcodeSedeService);
   private readonly avvisi = inject(AvvisiService);
   /** finestra aperta (la disegna FinestraMontaggio, una sola per tutta l'app) */
   readonly richiesta = signal<Richiesta | null>(null);
@@ -57,6 +59,7 @@ export class MontaggioService {
       this.supabase.rpc('giacenze_articoli', { p_sede: sede, p_articoli: ids })
     ]);
     if (e2) throw new ErroreDatabase(e2);
+    const bc = await this.barcodeSede.mappa(composti.map(a => a.id), sede);   // barcode della sede (database/65)
     const P = new Map((pezzi ?? []).map(x => [x.id, x]));
     const G = new Map(giac.map(x => [x.articolo_id, toNumber(x.quantita)]));
     return composti.map(a => {
@@ -65,7 +68,7 @@ export class MontaggioService {
         return { id: c.articolo_id, codice: p?.codice ?? c.articolo_id, descrizione: p?.descrizione ?? '', costo: cent(toNumber(p?.costo_netto)),
           q: toNumber(c.quantita) || 1, giac: G.get(c.articolo_id) ?? 0, nelCarico: nelCarico.get(c.articolo_id) ?? 0 };
       });
-      return { id: a.id, codice: a.codice, descrizione: a.descrizione, barcode: a.barcode, prezzo: cent(toNumber(a.prezzo_vendita_ivato)), pezzi: pz,
+      return { id: a.id, codice: a.codice, descrizione: a.descrizione, barcode: bc ? (bc.get(a.id)?.barcode ?? null) : a.barcode, prezzo: cent(toNumber(a.prezzo_vendita_ivato)), pezzi: pz,
         massimo: Math.max(0, Math.floor(Math.min(...pz.map(p => p.giac / p.q)) + 1e-9)) };
     });
   }

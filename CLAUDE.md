@@ -248,6 +248,21 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   il 10/12/2026; se si riesegue il 33, 34, 39 o 41, rieseguire il 63): lucchetti sulle righe d'ordine (prima l'ordine, poi le righe), messaggi
   ORDINE_ANNULLATO / ORDINE_CAMBIATO (prototipo e Angular). Pulizie dei dati che cancellano ordini con merce collegata: prima
   `select set_config('gestionale.pulizia', '1', false);`.
+- **Barcode per sede (deciso dall'utente l'11/12/2026, prove su Supabase locale; file SQL da eseguire dall'utente)**: ogni sede ha i SUOI barcode, indipendenti.
+  Motivo: il Magazzino Centrale leggeva i numeri di CAL SMM (una casula risultava un colorante per cera liquida) perché l'anagrafica aveva un solo
+  barcode per articolo. `database/65-barcode-per-sede.sql`: tabella `barcode_per_sede` (articolo, sede, barcode, principale = quello che si stampa, gli altri
+  "extra" letti dalla pistola); `barcodes_sede` / `barcode_sede` / `articoli_per_barcode` / `barcode_articoli`; `cerca_articoli`, `articoli_elenco`,
+  `_giacenze_filtrate`, `inventario_non_sparati`, `barcode_problemi`, `_barcode_problema`, `crea_barcode` (parametro `p_sede`; senza sede = come prima).
+  In una sede valgono SOLO i barcode di quella sede; il barcode serie 200 dell'articolo (`articoli.barcode`, creato dal gestionale, mai doppio) vale nelle sedi che non
+  hanno ancora barcode propri per quell'articolo; quelli con l'anno (dal 2027) valgono ovunque. Lo stesso numero in due sedi non è un problema. "Crea/Cambia barcode"
+  vale solo per la sede di lavoro. Il 65 copia a ogni sede con un elenco (tranne il Magazzino Centrale) i barcode che l'articolo ha oggi, così SMM, Bari ecc. non perdono nulla;
+  il Magazzino Centrale riceve i suoi dal vecchio gestionale con `riferimenti/import/66-barcode-magazzino-centrale.sql` (4.676 barcode, principali + extra, da
+  `Articoli_MAGAZZINO_CENTRALE_2026-12-11…json`; solo PC di lavoro): **eseguire prima il 65, poi il 66**. Se si riesegue il 34, 50, 55, 56, 62 o 64, rieseguire il 65.
+  Prototipo: `caricaBarcodeSede` / `barcodeDellaSede` / `barcodeSedeDb` in `js/dati-articoli.js` (`?v=20261211b`; se la tabella manca resta il barcode di prima);
+  Angular: `shared/barcode-sede.ts` (BarcodeSedeService) + `p_sede` in inventario, scheda articolo, etichette, montaggio, schede movimento. Prove:
+  `tests/prove/barcode-per-sede.test.js`, `e2e/barcode-per-sede.spec.mjs`, `e2e-angular/barcode-per-sede.spec.mjs` (casula/colorante). Non coperti: filtro per barcode
+  negli elenchi dei movimenti (`_movimenti_filtrati` guarda ancora `articoli.barcode`); un articolo nuovo scritto a mano con barcode non serie 200 non vale in nessuna sede
+  (il barcode non si scrive a mano: lo crea il gestionale).
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
   seconda etichetta (per la scatola) con il codice nel riquadro nero (per ora solo per CAL SMM Roma: DOPPIA_ETICHETTA in etichette.html); tolto "Barcode duplicati". Se l'idea non piace: `git revert fe553fc`

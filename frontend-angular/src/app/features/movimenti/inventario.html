@@ -184,4 +184,35 @@
     </div>
     }
   </section>
+
+  @if (finestra(); as f) {
+    <!-- (11/12/2026) articolo da rifare: anno e quantità si scelgono qui -->
+    <div class="modal-bg show" (mousedown)="$event.target === $event.currentTarget && finestraChiudi()">
+      <div class="modal modal-et" role="dialog" aria-modal="true" aria-label="Etichetta da rifare">
+        <h2>🏷️ Etichetta da rifare</h2>
+        <div class="mdl-art"><span class="codice">{{ f.articolo.codice }}</span><b>{{ f.articolo.descrizione }}</b></div>
+        <p class="mdl-motivo">⚠ {{ f.intro }}</p>
+        <div class="mdl-gia" [class.nuovo]="!giaContati().length">
+          @if (giaContati().length) {
+            Già contati in questo inventario:
+            @for (c of giaContati(); track c.anno; let ultimo = $last) { <b>{{ q2(c.contati) }}</b> sul <b>{{ c.anno }}</b>@if (!ultimo) { · }}
+          } @else { Ancora nessun pezzo di questo articolo contato. }
+        </div>
+        <span class="mdl-lbl">1. Di che anno sono questi pezzi? <small style="font-weight:400;color:var(--muted)">(anno scritto sull'etichetta vecchia)</small></span>
+        <div class="mdl-anni">
+          @for (y of anniScelta; track y) { <button type="button" [class.on]="f.anno === y" [attr.data-anno]="y" (click)="finestraAnno(y)">{{ y }}</button> }
+          <input id="mdlAnno" type="number" [min]="2000" [max]="annoOggi" placeholder="altro anno" title="Un altro anno" [value]="anniScelta.includes(f.anno) ? '' : f.anno" (input)="finestraAnno(+testo($event))">
+        </div>
+        <span class="mdl-lbl">2. Quanti pezzi?</span>
+        <div class="mdl-qta">
+          <button type="button" id="mdlMeno" (click)="finestraPasso(-1)">−</button>
+          <input id="mdlQta" type="number" min="1" step="1" [value]="f.pezzi" (input)="finestraPezzi(+testo($event))">
+          <button type="button" id="mdlPiu" (click)="finestraPasso(1)">+</button>
+        </div>
+        <div class="modal-azioni"><button type="button" class="btn btn-light" id="mdlNo" (click)="finestraChiudi()">Annulla</button>
+          <button type="button" class="btn btn-primary" id="mdlOk" (click)="finestraOk()">Aggiungi {{ pezziScelti(f) }} {{ pezziScelti(f) === 1 ? 'pezzo' : 'pezzi' }} al {{ f.anno }}</button></div>
+        <p class="mdl-nota">Alla ristampa verranno stampate le etichette di tutti i pezzi contati di questo articolo. Se hai più anni, ripeti la finestra: ogni anno ha la sua riga.</p>
+      </div>
+    </div>
+  }
 }

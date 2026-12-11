@@ -101,7 +101,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261210b"></script>
+<script src="js/dati-articoli.js?v=20261211b"></script>
 <script src="js/categorie.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/cerca-fornitore.js"></script>
@@ -572,7 +572,7 @@
     if (nuovo || !art.id || art.disattivato) return;
     const db = await dbPronto;
     if (!db) return;
-    const { data: problema, error } = await db.rpc("_barcode_problema", { p_barcode: art.barcode || null, p_articolo: art.id });
+    const { data: problema, error } = await db.rpc("_barcode_problema", { p_barcode: art.barcode || null, p_articolo: art.id, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] });
     if (error) return;   // file 55 non ancora eseguito: niente tasti
     barcodeBuono = !problema;
     $("barcodeProblema").textContent = problema ? `⚠ Barcode da sistemare: ${problema}` : "";
@@ -590,7 +590,7 @@ Scrivi il motivo:`);
 
 Poi ristampa le etichette dei pezzi che ci sono.`)) return;
     const db = await dbPronto;
-    const { data, error } = await db.rpc("crea_barcode", { p_articolo: art.id, p_barcode: scritto || null, p_motivo: motivo });
+    const { data, error } = await db.rpc("crea_barcode", { p_articolo: art.id, p_barcode: scritto || null, p_motivo: motivo, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] });
     if (error) { avviso(String(error.message || "").replace(/^[A-Z_]+|/, ""), true); return; }
     avviso(`Barcode ${data} dato a ${art.codice}: ricordati di ristampare le etichette`);
     setTimeout(() => location.reload(), 1200);
@@ -685,7 +685,7 @@ Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha m
     // articolo già salvato senza barcode: dopo il salvataggio lo crea il database (crea_barcode, database/55), mai doppio
     let conCreaBarcode = false;
     if (!nuovo && art.id && !$("barcode").value.trim()) {
-      conCreaBarcode = !(await (await dbPronto).rpc("_barcode_problema", { p_barcode: null, p_articolo: art.id })).error;
+      conCreaBarcode = !(await (await dbPronto).rpc("_barcode_problema", { p_barcode: null, p_articolo: art.id, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] })).error;
     }
     if (!barcodeDalDb && !conCreaBarcode && !$("barcode").value.trim()) {
       try { await generaBarcode(); } catch (err) { avviso("Errore nel creare il barcode: " + err.message); return; }
@@ -750,7 +750,7 @@ Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha m
         if (error && (error.code === "PGRST202" || /salva_articolo/.test(error.message || ""))) {
           ({ error } = await db.from("articoli").update({ ...dati, modificato_il: new Date().toISOString() }).eq("id", art.id));
         } else if (!error && conCreaBarcode) {
-          ({ error } = await db.rpc("crea_barcode", { p_articolo: art.id }));
+          ({ error } = await db.rpc("crea_barcode", { p_articolo: art.id, p_sede: ID_SEDI_DB[trovaSede(leggiSede()).nome] }));
         } else if (!error && dati.barcode && !art.barcode) {
           // articolo vecchio senza barcode: quello appena creato si scrive a parte (salva_articolo non tocca il barcode)
           ({ error } = await db.from("articoli").update({ barcode: dati.barcode }).eq("id", art.id).is("barcode", null));
@@ -949,8 +949,9 @@ Le altre sedi che lo hanno lo tengono. Se non è di nessun'altra sede e non ha m
     // solo i fornitori della sede di lavoro, più quelli già scritti sull'articolo (anche se sono di un'altra sede)
     FORN = (await soloFornitoriSede(db, forn, [a.fornitore_id])).map(f => ({ id: f.id, codice: f.codice, nome: f.ragione_sociale }));
     const perc = a.aliquote_iva ? +a.aliquote_iva.aliquota : 22;
+    const bcSede = await barcodeSedeDb(db, ID_SEDI_DB[sedeLavoro], a.id, a.barcode);   // i barcode sono per sede (database/65)
     const nuovoArt = articoloDa({
-      id: a.id, codice: a.codice, descr: a.descrizione, barcode: a.barcode, costo: +a.costo_netto, prezzo: +a.prezzo_vendita_ivato,
+      id: a.id, codice: a.codice, descr: a.descrizione, barcode: bcSede.barcode, costo: +a.costo_netto, prezzo: +a.prezzo_vendita_ivato,
       iva: perc, forn: a.fornitore_id, fornDedotto: a.fornitore_dedotto, scorta: a.scorta_minima, anno: a.anno_listino,
       giac: +(((giac || []).find(x => x.sede_id === ID_SEDI_DB[sedeLavoro]) || {}).quantita ?? 0)
     });

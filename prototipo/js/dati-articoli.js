@@ -107,7 +107,7 @@ async function caricaArticoliDalDb(db, sedeId) {
     letti.push(...data);
     if (data.length < 1000) break;
   }
-  const giacenza = await giacenzeSedeDb(db, sedeId);
+  const [giacenza] = await Promise.all([giacenzeSedeDb(db, sedeId), caricaBarcodeSede(db, sedeId)]);
   ARTICOLI.length = 0;
   // un articolo che in questa sede non ha mai avuto movimenti ha giacenza 0
   // gli articoli disattivati (es. eliminati con l'inventario) non si cercano e non si sparano più
@@ -116,8 +116,46 @@ async function caricaArticoliDalDb(db, sedeId) {
 }
 // Campi da leggere per un articolo, e come diventa un articolo del prototipo (stessa forma di ARTICOLI)
 const CAMPI_ARTICOLO = "id, attivo, codice, descrizione, barcode, numero_interno, fornitore_id, fornitore_dedotto, sconto, costo_netto, prezzo_vendita_ivato, anno_listino, scorta_minima, aliquote_iva(aliquota)";
+// ---------- Barcode per sede (database/65-barcode-per-sede.sql, 11/12/2026) ----------
+// Ogni sede ha i SUOI barcode: tabella barcode_per_sede (uno principale = quello che si stampa, gli altri "extra" letti dalla pistola).
+// In una sede valgono solo i barcode di quella sede più quello della serie 200 dell'articolo (creato dal gestionale, valido ovunque).
+// BARCODE_SEDE = Map articolo → { principale, altri[] } della sede di lavoro; null = file 65 non ancora eseguito (barcode come prima).
+let BARCODE_SEDE = null;
+async function caricaBarcodeSede(db, sedeId) {
+  const m = new Map();
+  for (let da = 0; ; da += 1000) {
+    const { data, error } = await db.from("barcode_per_sede").select("id, articolo_id, barcode, principale").eq("sede_id", sedeId).order("id").range(da, da + 999);
+    if (error) { BARCODE_SEDE = null; return null; }
+    for (const r of data) {
+      const o = m.get(r.articolo_id) || { principale: "", altri: [] };
+      if (r.principale) o.principale = r.barcode; else o.altri.push(r.barcode);
+      m.set(r.articolo_id, o);
+    }
+    if (data.length < 1000) break;
+  }
+  BARCODE_SEDE = m;
+  return m;
+}
+// barcode di un articolo nella sede di lavoro: { barcode (principale), altri[] }
+function barcodeDellaSede(id, barcodeAnagrafica) {
+  if (!BARCODE_SEDE) return { barcode: barcodeAnagrafica || "", altri: [] };
+  const o = BARCODE_SEDE.get(id) || { principale: "", altri: [] };
+  // il barcode 200 dell'articolo vale solo se la sede non ha barcode suoi per quell'articolo
+  const proprio = !!o.principale || o.altri.length > 0;
+  const tutti = [o.principale, ...o.altri, !proprio && /^200\d{10}$/.test(barcodeAnagrafica || "") ? barcodeAnagrafica : ""].filter((b, i, l) => b && l.indexOf(b) === i);
+  return { barcode: tutti[0] || "", altri: tutti.slice(1) };
+}
+// stesso calcolo per una sola scheda (pagine che non caricano tutto il catalogo, es. la scheda articolo)
+async function barcodeSedeDb(db, sedeId, id, barcodeAnagrafica) {
+  const { data, error } = await db.from("barcode_per_sede").select("id, barcode, principale").eq("articolo_id", id).eq("sede_id", sedeId).order("id");
+  if (error) return { barcode: barcodeAnagrafica || "", altri: [] };
+  const principale = (data.find(r => r.principale) || {}).barcode || "";
+  const tutti = [principale, ...data.filter(r => !r.principale).map(r => r.barcode), !data.length && /^200\d{10}$/.test(barcodeAnagrafica || "") ? barcodeAnagrafica : ""]
+    .filter((b, i, l) => b && l.indexOf(b) === i);
+  return { barcode: tutti[0] || "", altri: tutti.slice(1) };
+}
 const articoloDalDb = (a, giac) => ({
-  id: a.id, codice: a.codice, descr: a.descrizione, barcode: a.barcode || "", numero: a.numero_interno ?? null,
+  id: a.id, codice: a.codice, descr: a.descrizione, ...(({ barcode, altri }) => ({ barcode, altriBarcode: altri }))(barcodeDellaSede(a.id, a.barcode)), numero: a.numero_interno ?? null,
   costo: +a.costo_netto, prezzo: +a.prezzo_vendita_ivato, giac, sconto: +a.sconto || 0,
   forn: a.fornitore_id, fornDedotto: a.fornitore_dedotto, prov: "", iva: a.aliquote_iva ? +a.aliquote_iva.aliquota : 22,
   importato: false, anno: a.anno_listino || "", scorta: a.scorta_minima

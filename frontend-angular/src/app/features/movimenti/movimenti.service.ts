@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import type { Cliente, EsitoInventario, Fornitore, MancanteRicezione, Movimento, MovimentoDaSalvare, MovimentoRiga, RigaDaSalvare, SedeId } from '../../core/models/database.types';
 import { azioneDa, statoDa, tipoDa, toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
+import { BarcodeSedeService } from '../../shared/barcode-sede';
 import { cent } from '../../shared/formato';
 import type { ArticoloRiga, RigaMovimento } from '../../shared/righe-movimento';
 
@@ -20,8 +21,8 @@ export interface InevasoFornitoreRiga {
 type ArticoloDb = { id: string; codice: string; descrizione: string; barcode: string | null; fornitore_id: string | null; costo_netto: number | string;
   prezzo_vendita_ivato: number | string; anno_listino: number | null; unita_misura: string | null; aliquote_iva: { aliquota: number | string } | null };
 
-export const articoloDaDb = (a: ArticoloDb, giacenza: number | null): ArticoloRiga => ({
-  id: a.id, codice: a.codice, descrizione: a.descrizione, barcode: a.barcode, fornitore_id: a.fornitore_id, costo: cent(toNumber(a.costo_netto)),
+export const articoloDaDb = (a: ArticoloDb, giacenza: number | null, barcodeSede?: { barcode: string | null }): ArticoloRiga => ({
+  id: a.id, codice: a.codice, descrizione: a.descrizione, barcode: barcodeSede ? barcodeSede.barcode : a.barcode, fornitore_id: a.fornitore_id, costo: cent(toNumber(a.costo_netto)),
   prezzo: cent(toNumber(a.prezzo_vendita_ivato)), iva: a.aliquote_iva ? toNumber(a.aliquote_iva.aliquota) : 22, anno: a.anno_listino, unita: a.unita_misura,
   giacenza, giacenzaAltra: null, altroFornitore: false
 });
@@ -35,6 +36,7 @@ export const CAMPI_ARTICOLO = 'id, codice, descrizione, barcode, fornitore_id, c
 @Injectable({ providedIn: 'root' })
 export class MovimentiService {
   private readonly supabase = inject(SupabaseService);
+  private readonly barcodeSede = inject(BarcodeSedeService);
 
   async leggi(id: number, sede: SedeId): Promise<MovimentoLetto | null> {
     const { data, error } = await this.supabase.client.from('movimenti')
@@ -48,10 +50,11 @@ export class MovimentiService {
     const ids = [...new Set(m.movimenti_righe.map(r => r.articoli.id))];
     const giac = new Map<string, number>();
     if (ids.length) (await this.supabase.rpc('giacenze_articoli', { p_sede: sede, p_articoli: ids })).forEach(g => giac.set(g.articolo_id, toNumber(g.quantita)));
+    const bc = await this.barcodeSede.mappa(ids, sede);   // barcode della sede di lavoro (database/65)
     const righe = m.movimenti_righe.sort((a, b) => a.id - b.id).map((r, i) => {
       const q = toNumber(r.quantita);
       return {
-        id: r.id, pos: i + 1, articolo: articoloDaDb(r.articoli, giac.get(r.articoli.id) ?? null), qta: r.quantita_ordinata != null ? toNumber(r.quantita_ordinata) : q, sped: q,
+        id: r.id, pos: i + 1, articolo: articoloDaDb(r.articoli, giac.get(r.articoli.id) ?? null, bc?.get(r.articoli.id)), qta: r.quantita_ordinata != null ? toNumber(r.quantita_ordinata) : q, sped: q,
         prezzo: toNumber(r.prezzo), sconto: toNumber(r.sconto), iva: '22', etichette: r.etichette ?? q, etichetteMan: (r.etichette ?? q) !== q,
         ordinata: r.quantita_ordinata == null ? null : toNumber(r.quantita_ordinata), ordineRigaId: r.ordine_riga_id, oltreAttesa: false,
         ora: r.aggiunto_il ?? m.creato_il, giaScaricati: 0, quantitaContata: r.quantita_contata == null ? null : toNumber(r.quantita_contata), azione: r.azione, annoRiga: r.anno_acquisto ?? null
@@ -64,13 +67,14 @@ export class MovimentiService {
   async articoli(ids: string[], sede: SedeId): Promise<Map<string, ArticoloRiga>> {
     const mappa = new Map<string, ArticoloRiga>();
     if (!ids.length) return mappa;
-    const [{ data, error }, giac] = await Promise.all([
+    const [{ data, error }, giac, bc] = await Promise.all([
       this.supabase.client.from('articoli').select(CAMPI_ARTICOLO).in('id', ids),
-      this.supabase.rpc('giacenze_articoli', { p_sede: sede, p_articoli: ids })
+      this.supabase.rpc('giacenze_articoli', { p_sede: sede, p_articoli: ids }),
+      this.barcodeSede.mappa(ids, sede)
     ]);
     if (error) throw new ErroreDatabase(error);
     const g = new Map(giac.map(x => [x.articolo_id, toNumber(x.quantita)]));
-    (data ?? []).forEach(a => mappa.set(a.id, articoloDaDb(a, g.get(a.id) ?? null)));
+    (data ?? []).forEach(a => mappa.set(a.id, articoloDaDb(a, g.get(a.id) ?? null, bc?.get(a.id))));
     return mappa;
   }
 

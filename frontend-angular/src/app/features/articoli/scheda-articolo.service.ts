@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import type { Articolo, LottoArticolo, MovimentoArticolo, PrevistoSede, RegistroAttivita, SedeId } from '../../core/models/database.types';
 import { componentiDa, materialiDa, toNumber } from '../../core/models/database.types';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
+import { BarcodeSedeService } from '../../shared/barcode-sede';
 
 /** Articolo letto per la scheda, con la percentuale IVA della sua aliquota. */
 export type ArticoloScheda = Articolo & { aliquote_iva: { aliquota: number | string } | null };
@@ -13,11 +14,15 @@ export type ArticoloScheda = Articolo & { aliquote_iva: { aliquota: number | str
 @Injectable({ providedIn: 'root' })
 export class SchedaArticoloService {
   private readonly supabase = inject(SupabaseService);
+  private readonly barcodeSede = inject(BarcodeSedeService);
 
-  async leggi(codice: string): Promise<ArticoloScheda | null> {
+  /** Articolo per la scheda; con la sede il barcode è quello della sede (database/65: i barcode sono per sede). */
+  async leggi(codice: string, sede: SedeId | null = null): Promise<ArticoloScheda | null> {
     const { data, error } = await this.supabase.client.from('articoli').select('*, aliquote_iva(aliquota)').eq('codice', codice).maybeSingle();
     if (error) throw new ErroreDatabase(error);
-    return data ? { ...data, materiali: materialiDa(data.materiali), componenti: componentiDa(data.componenti) } : null;
+    if (!data) return null;
+    const bc = sede ? (await this.barcodeSede.mappa([data.id], sede))?.get(data.id) : undefined;
+    return { ...data, ...(bc ? { barcode: bc.barcode } : {}), materiali: materialiDa(data.materiali), componenti: componentiDa(data.componenti) };
   }
 
   /** Codice, descrizione e costo dei pezzi di un articolo montato (scheda "Composto da"). */
@@ -65,8 +70,8 @@ export class SchedaArticoloService {
   }
 
   /** Che cosa non va nel barcode dell'articolo (null = va bene). database/55-crea-barcode.sql */
-  problemaBarcode(barcode: string | null, articolo: string): Promise<string | null> {
-    return this.supabase.rpc('_barcode_problema', { p_barcode: barcode, p_articolo: articolo });
+  problemaBarcode(barcode: string | null, articolo: string, sede: SedeId | null = null): Promise<string | null> {
+    return this.supabase.rpc('_barcode_problema', { p_barcode: barcode, p_articolo: articolo, ...(sede ? { p_sede: sede } : {}) });
   }
 
   /** Crea (barcode null) o assegna un barcode all'articolo; per cambiare un barcode che funziona serve il motivo. */
@@ -75,7 +80,7 @@ export class SchedaArticoloService {
     return this.supabase.rpc('togli_articolo_da_sede', { p_articolo: articolo, p_sede: sede });
   }
 
-  creaBarcode(articolo: string, barcode: string | null, motivo: string | null): Promise<string> {
-    return this.supabase.rpc('crea_barcode', { p_articolo: articolo, p_barcode: barcode, p_motivo: motivo });
+  creaBarcode(articolo: string, barcode: string | null, motivo: string | null, sede: SedeId | null = null): Promise<string> {
+    return this.supabase.rpc('crea_barcode', { p_articolo: articolo, p_barcode: barcode, p_motivo: motivo, ...(sede ? { p_sede: sede } : {}) });
   }
 }

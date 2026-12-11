@@ -201,6 +201,8 @@ describe('Prova massiva', () => {
       const d = (i % 2 ? '25' : '80') + String(1000000000 + intero(0, 899999999)).slice(0, 10);
       const ean = d + String((10 - [...d].reduce((t, c, j) => t + (+c) * (j % 2 ? 3 : 1), 0) % 10) % 10);
       await s.query(`insert into articoli (codice, descrizione, barcode, costo_netto, prezzo_vendita_ivato, fornitore_id) values ($1, 'Articolo di prima ' || $1, $2, 8, 20, $3)`, [`${base}-OLD${i}`, ean, fornitori[2]]);
+      // barcode per sede (database/65): le vecchie etichette valgono in ogni sede, come dopo la copia fatta dal file 65
+      await s.query(`insert into barcode_per_sede (articolo_id, sede_id, barcode, principale) select a.id, d.id, a.barcode, true from articoli a cross join sedi d where a.codice = $1 and a.barcode !~ '^200'`, [`${base}-OLD${i}`]);
       const r = (await q('select id, codice, barcode, numero_interno from articoli where codice = $1', [`${base}-OLD${i}`]))[0];
       const a = { id: r.id, codice: r.codice, barcode: r.barcode, numero: Number(r.numero_interno), tipo: 'vecchia' };
       art.push(a); vecchie.push(a);

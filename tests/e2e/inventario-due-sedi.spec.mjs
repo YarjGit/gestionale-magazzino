@@ -3,7 +3,7 @@
 // disattivati con giacenza nei "Non sparati" e nella finestra di conferma; etichette da ristampare (spunta 🏷️, "Crea barcode",
 // "Ristampa etichette" durante e dopo la conferma); un solo inventario in corso per sede.
 import { test, expect } from '@playwright/test';
-import { entra, dbLocale, ripristina, ART, giacenza } from './aiuto.mjs';
+import { entra, dbLocale, ripristina, ART, giacenza, bcSede } from './aiuto.mjs';
 
 const SMM = 'cal-smm-roma', MC = 'magazzino-centrale';
 test.beforeAll(ripristina);
@@ -82,7 +82,7 @@ test('SMM, tutto il magazzino: barcode doppio, sconosciuto, disattivato, etichet
   await riga(page, 'A.B-C_1').locator('[data-crea-bc]').click();
   await expect(riga(page, 'A.B-C_1')).toContainText('barcode nuovo');
   await expect(riga(page, 'A.B-C_1').locator('[data-crea-bc]')).toHaveCount(0);
-  const nuovoBc = (await db.query('select barcode from articoli where id = $1', [ART(9)])).rows[0].barcode;
+  const nuovoBc = await bcSede(db, ART(9));
   expect(nuovoBc).not.toBe('2009900000095');
 
   // l'articolo del barcode rifatto ricompare (altri pezzi con l'etichetta vecchia): la finestra dice cosa c'è già e chiede anno e pezzi

@@ -15,6 +15,17 @@ const spara = async (page, codice, quanti = 1) => {
 };
 const riga = (page, cod) => page.locator('table tbody tr', { hasText: cod }).filter({ has: page.locator('.col-et') });
 const toast = (page) => page.locator('.toast').last();
+// (11/12/2026) finestra "Etichetta da rifare": articolo con barcode da rifare o cercato a mano → si confermano anno (0 = anno in corso) e pezzi
+const modale = (page) => page.locator('.modal-et');
+async function confermaFinestra(page, { indietro = 0, pezzi = 1 } = {}) {
+  await expect(modale(page)).toBeVisible();
+  const chip = modale(page).locator('.mdl-anni button').nth(indietro);
+  await chip.click();
+  await modale(page).locator('#mdlQta').fill(String(pezzi));
+  await expect(modale(page).locator('#mdlOk')).toContainText(`Aggiungi ${pezzi} ${pezzi === 1 ? 'pezzo' : 'pezzi'} al ${await chip.textContent()}`);
+  await modale(page).locator('#mdlOk').click();
+  await expect(modale(page)).toHaveCount(0);
+}
 
 test('Angular, SMM tutto il magazzino: barcode doppio, disattivato, etichette da ristampare, conferma', async ({ page }) => {
   const db = await dbLocale();
@@ -37,6 +48,9 @@ test('Angular, SMM tutto il magazzino: barcode doppio, disattivato, etichette da
   await expect(toast(page)).toContainText('è su 2 articoli');
   await expect(page.locator('table tbody tr .codice')).toHaveCount(0);
   await page.locator('.suggerimenti .sugg', { hasText: 'A.B-C_1' }).click();
+  await expect(modale(page)).toContainText('barcode doppio');                     // niente pezzo aggiunto in silenzio: finestra con anno e quantità
+  await expect(riga(page, 'A.B-C_1')).toHaveCount(0);
+  await confermaFinestra(page, { pezzi: 1 });
   await expect(riga(page, 'A.B-C_1')).toHaveCount(1);
   await expect(riga(page, 'A.B-C_1').locator('.col-et input')).toBeChecked();
   await expect(riga(page, 'A.B-C_1')).toContainText('barcode doppio');
@@ -45,6 +59,8 @@ test('Angular, SMM tutto il magazzino: barcode doppio, disattivato, etichette da
   await page.locator('#spara').fill('MED/011');
   await expect(page.locator('.suggerimenti .sugg', { hasText: 'MED/011' })).toHaveCount(1);
   await page.locator('#spara').press('Enter');
+  await expect(modale(page)).toContainText('cercato a mano');
+  await confermaFinestra(page, { pezzi: 1 });
   await expect(riga(page, 'MED/011').locator('.col-et input')).toBeChecked();
   await expect(riga(page, 'MED/011')).toContainText('cercato a mano');
   await riga(page, 'MED/011').locator('.col-et input').uncheck();

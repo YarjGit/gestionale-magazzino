@@ -423,7 +423,7 @@ export interface RpcFunzioni {
   giacenza_per_anno: { args: { p_sede: SedeId }; ritorno: { articolo_id: string; codice: string; descrizione: string; costo: Numerico; anno: number; quantita: Numerico }[] };
   inventario_non_sparati: { args: { p_sede: SedeId; p_contati: string[]; p_da: number; p_quanti: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: Numerico; giacenza: Numerico; attivo: boolean; totale: number; totale_disattivati: number }[] };
   /** database/64: cosa non va nel barcode di alcuni articoli (solo quelli con un problema). */
-  barcode_problemi: { args: { p_articoli: string[] }; ritorno: { articolo_id: string; problema: string }[] };
+  barcode_problemi: { args: { p_articoli: string[]; p_sede?: SedeId }; ritorno: { articolo_id: string; problema: string }[] };
   /** Dashboard della sede, tutta calcolata dal database (database/34). */
   dashboard_sede: { args: { p_sede: SedeId }; ritorno: DashboardSede };
   /** Scheda fornitore: fornitori con lo stesso nome o la stessa partita IVA. */
@@ -432,9 +432,13 @@ export interface RpcFunzioni {
   aggiungi_fornitore_sede: { args: { p_fornitore: string; p_sede: SedeId }; ritorno: null };
   articoli_simili: { args: { p_codice: string | null; p_barcode: string | null; p_escludi: string | null }; ritorno: { codice: string; descrizione: string; motivo: 'codice' | 'barcode' }[] };
   // barcode mancante o che non funziona (database/55-crea-barcode.sql)
-  _barcode_problema: { args: { p_barcode: string | null; p_articolo: string }; ritorno: string | null };
-  articoli_barcode_da_sistemare: { args: { p_quanti?: number }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; problema: string }[] };
-  crea_barcode: { args: { p_articolo: string; p_barcode?: string | null; p_motivo?: string | null }; ritorno: string };
+  _barcode_problema: { args: { p_barcode: string | null; p_articolo: string; p_sede?: SedeId }; ritorno: string | null };
+  articoli_barcode_da_sistemare: { args: { p_quanti?: number; p_sede?: SedeId }; ritorno: { id: string; codice: string; descrizione: string; barcode: string | null; problema: string }[] };
+  crea_barcode: { args: { p_articolo: string; p_barcode?: string | null; p_motivo?: string | null; p_sede?: SedeId }; ritorno: string };
+  /** database/65: articoli che in quella sede hanno quel barcode (principale o altro). */
+  articoli_per_barcode: { args: { p_barcode: string; p_sede: SedeId }; ritorno: string[] };
+  /** database/65: barcode di tanti articoli nella sede (principale e altri); i barcode sono per sede. */
+  barcode_articoli: { args: { p_articoli: string[]; p_sede: SedeId }; ritorno: { articolo_id: string; barcode: string | null; altri: string[] }[] };
   /** database/61: esce dall'elenco della sede; 'cancellato' se non era di nessun'altra sede e senza movimenti. */
   togli_articolo_da_sede: { args: { p_articolo: string; p_sede: string }; ritorno: string };
 }

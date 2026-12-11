@@ -1,6 +1,6 @@
 // Versione Angular sulle pagine vere (Supabase locale): sicurezza, ricerche, "Esamina una consegna", modifiche contemporanee.
 import { test, expect } from '@playwright/test';
-import { entra, dbLocale, preparaConsegne, ripristina } from '../e2e/aiuto.mjs';
+import { entra, dbLocale, preparaConsegne, ripristina, bcSede } from '../e2e/aiuto.mjs';
 
 test.beforeAll(async () => { await ripristina(); await preparaConsegne(); });
 
@@ -94,12 +94,12 @@ test('scheda articolo senza barcode (Angular): avviso, "Crea barcode", barcode d
   await page.goto('/articoli/SENZA-BC-NG');
   await expect(page.locator('.barcode-problema')).toContainText('Barcode da sistemare: manca');
   await page.getByRole('button', { name: /Crea barcode/ }).click();
-  await expect.poll(async () => (await db.query('select barcode from articoli where id = $1', [id])).rows[0].barcode).toMatch(/^200\d{10}$/);
-  const b = (await db.query('select barcode from articoli where id = $1', [id])).rows[0].barcode;
+  await expect.poll(async () => bcSede(db, id)).toMatch(/^200\d{10}$/);
+  const b = await bcSede(db, id);
   await expect(page.locator('.barcode-box input')).toHaveValue(b);
   await expect(page.locator('.barcode-problema')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Cambia barcode/ })).toBeVisible();
-  expect((await db.query('select count(*)::int n from articoli where barcode = $1', [b])).rows[0].n).toBe(1);
+  expect((await db.query('select count(*)::int n from barcode_per_sede where barcode = $1', [b])).rows[0].n).toBe(1);
   await db.end();
 });
 

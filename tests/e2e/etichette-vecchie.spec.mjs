@@ -2,7 +2,7 @@
 // Articolo senza barcode: tasto "Crea barcode" nella scheda articolo (database/55), poi si vende sparando il barcode nuovo.
 // Supabase locale con i dati finti (mai il database vero).
 import { test, expect } from '@playwright/test';
-import { entra, dbLocale, comeUtente, rpc, oggi, giacenza, ART, ripristina } from './aiuto.mjs';
+import { entra, dbLocale, comeUtente, rpc, oggi, giacenza, ART, ripristina, bcSede } from './aiuto.mjs';
 
 const SMM = 'cal-smm-roma', FI = 'cal-firenze';
 test.beforeAll(ripristina);
@@ -43,8 +43,8 @@ test('scheda articolo senza barcode: avviso, tasto "Crea barcode", poi la pistol
   await page.goto('/articolo.html?cod=SENZA-BC');
   await expect(page.locator('#barcodeProblema')).toContainText('Barcode da sistemare: manca');
   await page.locator('#btnCreaBarcode').click();                          // la conferma la accetta entra() (come un clic su OK)
-  await expect.poll(async () => (await db.query('select barcode from articoli where id = $1', [id])).rows[0].barcode, { timeout: 15000 }).toMatch(/^200\d{10}$/);
-  const nuovo = (await db.query('select barcode from articoli where id = $1', [id])).rows[0].barcode;
+  await expect.poll(async () => bcSede(db, id, FI), { timeout: 15000 }).toMatch(/^200\d{10}$/);
+  const nuovo = await bcSede(db, id, FI);
   await expect(page.locator('#barcode')).toHaveValue(nuovo, { timeout: 15000 });   // la pagina si ricarica col barcode nuovo
   await expect(page.locator('#barcodeProblema')).toHaveText('');
 

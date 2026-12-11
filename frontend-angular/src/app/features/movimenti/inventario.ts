@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { MovimentoDaSalvare, RigaDaSalvare } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
@@ -16,6 +16,9 @@ interface Contato { articolo: ArticoloRiga; anno: number; contati: number; pos: 
 type NonSparato = { id: string; codice: string; descrizione: string; barcode: string | null; costo_netto: number | string; giacenza: number | string; attivo: boolean };
 /** Non sparati (tutto il magazzino): a zero (predefinito), lasciati come sono, o "modifica" = si scrivono i pezzi. */
 type Scelta = 'azzera' | 'lascia' | 'modifica';
+/** Finestra "Etichetta da rifare" (11/12/2026, come il prototipo): articolo con barcode mancante, doppio, sbagliato o già rigenerato,
+ *  oppure cercato a mano. `motivo` = perché ristampare (si salva), `intro` = frase davanti al motivo nella finestra. */
+interface FinestraEtichetta { articolo: ArticoloRiga; motivo: string; intro: string; anno: number; pezzi: number }
 /** Barcode dei cartellini degli anni (pagina /inventario/cartellini-anni): "ANNO" + quattro cifre. */
 const CARTELLINO = /^ANNO(\d{4})$/i;
 
@@ -72,6 +75,14 @@ export class Inventario extends SchedaBase {
   protected readonly problemi = signal<Map<string, string>>(new Map());
   /** nuovo inventario con un altro già in corso nella sede: si continua quello (database/64, un solo inventario per sede) */
   protected readonly giaAperto = signal<{ id: number; data: string; motivo: string } | null>(null);
+  /** finestra "Etichetta da rifare": anno e quantità si scelgono qui (non si aggiunge più 1 pezzo in silenzio all'anno in corso) */
+  protected readonly finestra = signal<FinestraEtichetta | null>(null);
+  protected readonly anniScelta = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+  /** pezzi già contati in questo inventario dell'articolo della finestra, uno per anno */
+  protected readonly giaContati = computed(() => {
+    const f = this.finestra();
+    return f ? this.contati().filter(c => c.articolo.id === f.articolo.id).sort((x, y) => y.anno - x.anno) : [];
+  });
   protected readonly daRistampare = computed(() => [...new Set(this.contati().map(c => c.articolo.id))].filter(id => this.ristampa().has(id)));
   /** barcode letto dalla pistola che è su più articoli: al primo Invio non si conta, si sceglie dalla lista */
   private sceltaDoppio = '';
@@ -239,6 +250,7 @@ export class Inventario extends SchedaBase {
     clearTimeout(this.timer);
     const t = campo.value.trim();
     if (!t) return;
+    const pezzi = Math.max(1, Math.round(this.quanti()) || 1);   // "Quanti" al momento dello sparo (lo sparo dopo può già averlo cambiato)
     const m = t.match(CARTELLINO);
     if (m) { this.sparaCartellino(+m[1]); campo.value = ''; this.trovati.set([]); return; }
     const l = await this.leggi(t);
@@ -256,7 +268,7 @@ export class Inventario extends SchedaBase {
     // etichetta con l'anno nel barcode: il pezzo va subito sul suo anno (database/50)
     const conAnno = leggiBarcodeAnno(t);
     const doppio = stesso.length > 1 ? `barcode doppio (anche ${stesso.filter(x => x.id !== a.id).map(x => x.codice).join(', ')})` : '';
-    this.prendi(a, conAnno && conAnno.anno <= this.annoOggi ? conAnno.anno : this.annoOggi, t, doppio);
+    void this.prendi(a, conAnno && conAnno.anno <= this.annoOggi ? conAnno.anno : this.annoOggi, t, doppio, pezzi);
     campo.value = '';
   }
   /** Niente trovato: se è un articolo disattivato lo si dice (si conta dalla scheda Non sparati), altrimenti si spiega come cercarlo. */
@@ -274,18 +286,65 @@ export class Inventario extends SchedaBase {
   protected scegliDaLista(a: ArticoloRiga): void {
     const t = this.sceltaDoppio;
     this.sceltaDoppio = '';
-    this.prendi(a, this.annoOggi, '', t ? `barcode doppio (${t})` : '');
+    void this.prendi(a, this.annoOggi, '', t ? `barcode doppio (${t})` : '');
   }
-  /** letto = testo sparato o scritto (vuoto = scelto col clic); motivo = perché ristampare l'etichetta (es. barcode doppio) */
-  protected prendi(a: ArticoloRiga, anno = this.annoOggi, letto = '', motivo = ''): void {
+  /** letto = testo sparato o scritto (vuoto = scelto col clic); motivo = perché ristampare l'etichetta (es. barcode doppio).
+   *  Articolo da rifare (barcode mancante / doppio / cifra sbagliata, già in ristampa, o cercato a mano): si apre la finestra con anno e quantità. */
+  protected async prendi(a: ArticoloRiga, anno = this.annoOggi, letto = '', motivo = '', pezzi = 0): Promise<void> {
     if (!this.ambito()) { this.avvisi.mostra('Scegli prima cosa si conta: tutto il magazzino o solo una parte', true); return; }
-    // etichetta da ristampare (si può togliere la spunta): barcode che non va, o articolo trovato scrivendo codice/descrizione
-    const conPistola = !!letto && (a.barcode === letto || leggiBarcodeAnno(letto) !== null);
-    if (motivo || !conPistola) this.segnaRistampa(a.id, motivo || 'cercato a mano (etichetta illeggibile?)', false);
-    this.sparaArticolo(a, Math.max(1, Math.round(this.quanti()) || 1), anno);
+    // i pezzi si leggono SUBITO (prima di aspettare il database): lo sparo dopo può già aver cambiato "Quanti"
+    const n = pezzi || Math.max(1, Math.round(this.quanti()) || 1);
     this.quanti.set(1);
     this.trovati.set([]);
-    void this.leggiProblemi([a.id]).then(() => { const p = this.problemi().get(a.id); if (p) this.segnaRistampa(a.id, p, false); });
+    const annoNelBarcode = !!letto && leggiBarcodeAnno(letto) !== null;
+    // letto con la pistola = uno dei barcode DELLA SEDE dell'articolo (il principale, un altro barcode o quello con l'anno), non il codice scritto a mano
+    let conPistola = !!letto && (a.barcode === letto || annoNelBarcode);
+    if (letto && !conPistola && letto.toLowerCase() !== a.codice.toLowerCase()) {
+      try { conPistola = (await this.supabase.rpc('articoli_per_barcode', { p_barcode: letto, p_sede: this.sedeId })).includes(a.id); } catch { /* resta "scritto a mano" */ }
+    }
+    // cosa non va nel barcode lo dice il database (barcode_problemi): si legge prima di decidere
+    await this.leggiProblemi([a.id]);
+    const prob = this.problema(a);
+    const anomalia = prob ? (prob === 'manca' ? 'barcode mancante' : prob) : '';
+    const giaInRistampa = this.ristampa().has(a.id);
+    if ((motivo || anomalia || !conPistola || giaInRistampa) && !(annoNelBarcode && !motivo && !anomalia)) {
+      const motivoRistampa = motivo || anomalia || this.ristampa().get(a.id) || 'cercato a mano (etichetta illeggibile?)';
+      const barcodeAttuale = a.barcode && !anomalia && !motivo ? `\nBarcode attuale (quello delle etichette nuove): ${a.barcode}` : '';
+      this.finestra.set({ articolo: a, motivo: motivoRistampa, anno,
+        intro: (giaInRistampa && !anomalia && !motivo ? "Questo articolo è già tra le etichette da ristampare: " : '') + motivoRistampa + barcodeAttuale,
+        pezzi: n });
+      setTimeout(() => { const q = document.getElementById('mdlQta'); if (q instanceof HTMLInputElement) { q.focus(); q.select(); } });
+      return;
+    }
+    this.sparaArticolo(a, n, anno);
+  }
+
+  // ---------- Finestra "Etichetta da rifare" ----------
+  protected pezziScelti(f: FinestraEtichetta): number { return Math.max(0, Math.round(f.pezzi) || 0); }   // pezzi interi (51)
+  protected finestraAnno(anno: number): void { this.finestra.update(f => (f && anno ? { ...f, anno: Math.round(anno) } : f)); }
+  protected finestraPezzi(n: number): void { this.finestra.update(f => (f ? { ...f, pezzi: n } : f)); }
+  protected finestraPasso(d: number): void { this.finestra.update(f => (f ? { ...f, pezzi: Math.max(1, this.pezziScelti(f) + d) } : f)); }
+  protected finestraChiudi(): void {
+    this.finestra.set(null);
+    setTimeout(() => document.getElementById('spara')?.focus());
+  }
+  protected finestraOk(): void {
+    const f = this.finestra();
+    if (!f) return;
+    const pezzi = this.pezziScelti(f);
+    if (!(f.anno >= 2000 && f.anno <= this.annoOggi)) { this.avvisi.mostra(`Anno non valido: scrivi un anno da 2000 a ${this.annoOggi}`, true); return; }
+    if (pezzi < 1) { this.avvisi.mostra('Scrivi almeno 1 pezzo', true); return; }
+    this.segnaRistampa(f.articolo.id, f.motivo, false);
+    this.sparaArticolo(f.articolo, pezzi, f.anno);
+    this.avvisi.mostra(`${f.articolo.codice}: ${this.q2(pezzi)} ${pezzi === 1 ? 'pezzo' : 'pezzi'} sul ${f.anno} (etichette da ristampare)`);
+    this.finestraChiudi();
+  }
+  /** Invio conferma e Esc annulla, finché la finestra è aperta (il campo della pistola intanto non riceve niente) */
+  @HostListener('document:keydown', ['$event'])
+  protected tastoFinestra(e: KeyboardEvent): void {
+    if (!this.finestra()) return;
+    if (e.key === 'Escape') { e.preventDefault(); this.finestraChiudi(); }
+    if (e.key === 'Enter') { e.preventDefault(); this.finestraOk(); }
   }
 
   // ---------- Barcode da sistemare ed etichette da ristampare (10/12/2026) ----------
@@ -294,7 +353,7 @@ export class Inventario extends SchedaBase {
     try {
       for (let i = 0; i < ids.length; i += 500) {
         const parte = ids.slice(i, i + 500);
-        const r = await this.supabase.rpc('barcode_problemi', { p_articoli: parte });
+        const r = await this.supabase.rpc('barcode_problemi', { p_articoli: parte, p_sede: this.sedeId });
         this.problemi.update(m => { const n = new Map(m); parte.forEach(id => n.delete(id)); r.forEach(x => n.set(x.articolo_id, x.problema)); return n; });
       }
     } catch (e) { this.avvisi.errore(e); }
@@ -315,7 +374,7 @@ export class Inventario extends SchedaBase {
     const a = c.articolo, prob = this.problema(a) ?? 'barcode da sistemare', vecchio = a.barcode;
     if (!confirm(`${a.codice}: ${prob === 'manca' ? 'barcode mancante' : prob}.\n\nCreo un barcode nuovo (serie 200)?${vecchio ? `\nLe etichette con il vecchio barcode ${vecchio} non andranno più: vanno ristampate.` : ''}`)) return;
     try {
-      const nuovo = await this.supabase.rpc('crea_barcode', { p_articolo: a.id, p_barcode: null, p_motivo: `Inventario${this.id() ? ' #' + this.id() : ''} di ${this.nomeSede}: ${prob}` });
+      const nuovo = await this.supabase.rpc('crea_barcode', { p_articolo: a.id, p_barcode: null, p_motivo: `Inventario${this.id() ? ' #' + this.id() : ''} di ${this.nomeSede}: ${prob}`, p_sede: this.sedeId });
       this.contati.update(l => l.map(x => (x.articolo.id === a.id ? { ...x, articolo: { ...x.articolo, barcode: nuovo } } : x)));
       this.segnaRistampa(a.id, `barcode nuovo ${nuovo}`);
       // anche gli altri articoli contati che avevano lo stesso vecchio barcode possono essere a posto adesso

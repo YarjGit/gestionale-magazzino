@@ -156,7 +156,7 @@ export class SchedaArticolo implements OnDestroy {
         this.modifiche.imposta(true);
         return;
       }
-      const a = await this.dati.leggi(this.codiceRotta);
+      const a = await this.dati.leggi(this.codiceRotta, this.sede.sedeId());
       if (!a) { this.errore.set(`L'articolo ${this.codiceRotta} non esiste`); return; }
       this.articolo.set(a);
       this.modulo.set(this.daArticolo(a));
@@ -440,14 +440,14 @@ export class SchedaArticolo implements OnDestroy {
       }
       await this.dati.salva(a?.id ?? null, dati, a?.modificato_il ?? null);
       // articolo già salvato senza barcode: lo crea il database (mai doppio); se il file 55 non c'è, resta senza come prima
-      if (a && !a.barcode) await this.dati.creaBarcode(a.id, null, null).catch(() => null);
+      if (a && !a.barcode) await this.dati.creaBarcode(a.id, null, null, this.sede.sedeId()).catch(() => null);
       this.avvisi.mostra(`Articolo ${codice} salvato: prezzo in etichetta ${euro(c.etichetta)}`);
       this.modifiche.imposta(false);
       this.inModifica.set(false);
       if (chiudi) void this.router.navigate(['/articoli']);
       else if (this.nuovo || codice !== this.codiceRotta) void this.router.navigate(['/articoli', codice], { replaceUrl: true });
       else {
-        const nuovoArt = await this.dati.leggi(codice);
+        const nuovoArt = await this.dati.leggi(codice, this.sede.sedeId());
         if (nuovoArt) await this.mostraArticolo(nuovoArt);
       }
     } catch (e) {
@@ -468,7 +468,7 @@ export class SchedaArticolo implements OnDestroy {
   // e crea un barcode nuovo della serie 200, mai doppio. Le vecchie etichette dei codici uniti non si ricollegano da sole.
   private async controllaBarcode(a: ArticoloScheda): Promise<void> {
     if (a.attivo === false) { this.problemaBarcode.set(undefined); return; }
-    try { this.problemaBarcode.set(await this.dati.problemaBarcode(a.barcode ?? null, a.id)); }
+    try { this.problemaBarcode.set(await this.dati.problemaBarcode(a.barcode ?? null, a.id, this.sede.sedeId())); }
     catch { this.problemaBarcode.set(undefined); }   // funzione non ancora nel database: niente tasti
   }
 
@@ -485,9 +485,9 @@ Scrivi il motivo:`);
 
 Poi ristampa le etichette dei pezzi che ci sono.`)) return;
     try {
-      const b = await this.dati.creaBarcode(a.id, scritto ?? null, motivo);
+      const b = await this.dati.creaBarcode(a.id, scritto ?? null, motivo, this.sede.sedeId());
       this.avvisi.mostra(`Barcode ${b} dato a ${a.codice}: ricordati di ristampare le etichette`);
-      const nuovoArt = await this.dati.leggi(a.codice);
+      const nuovoArt = await this.dati.leggi(a.codice, this.sede.sedeId());
       if (nuovoArt) await this.mostraArticolo(nuovoArt);
     } catch (e) {
       this.avvisi.mostra((e instanceof Error ? e.message : String(e)).replace(/^[A-Z_]+|/, ''), true);

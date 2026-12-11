@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 09/12/2026.
+ * Ultima generazione: 11/12/2026.
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -193,6 +193,49 @@ export type Database = {
           },
           {
             foreignKeyName: "articoli_sedi_sede_id_fkey"
+            columns: ["sede_id"]
+            isOneToOne: false
+            referencedRelation: "sedi"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      barcode_per_sede: {
+        Row: {
+          articolo_id: string
+          barcode: string
+          creato_il: string
+          id: number
+          principale: boolean
+          sede_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          articolo_id: string
+          barcode: string
+          creato_il?: string
+          id?: number
+          principale?: boolean
+          sede_id: string
+        }
+        Update: {
+          articolo_id?: string
+          barcode?: string
+          creato_il?: string
+          id?: number
+          principale?: boolean
+          sede_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barcode_per_sede_articolo_id_fkey"
+            columns: ["articolo_id"]
+            isOneToOne: false
+            referencedRelation: "articoli"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barcode_per_sede_sede_id_fkey"
             columns: ["sede_id"]
             isOneToOne: false
             referencedRelation: "sedi"
@@ -961,8 +1004,12 @@ export type Database = {
         }[]
       }
       _barcode_problema: {
-        Args: { p_articolo: string; p_barcode: string }
+        Args: { p_articolo: string; p_barcode: string; p_sede?: string }
         Returns: string
+      }
+      _unisci_barcode: {
+        Args: { p_barcode_200: string; p_bcs: string[] }
+        Returns: string[]
       }
       _blocca_righe_ordine: { Args: { p_id: number }; Returns: undefined }
       _da_controllare: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -1068,7 +1115,7 @@ export type Database = {
       annulla_movimento: { Args: { p_id: number }; Returns: undefined }
       annulla_ordine: { Args: { p_id: number }; Returns: undefined }
       articoli_barcode_da_sistemare: {
-        Args: { p_quanti?: number }
+        Args: { p_quanti?: number; p_sede?: string }
         Returns: {
           barcode: string
           codice: string
@@ -1076,6 +1123,10 @@ export type Database = {
           id: string
           problema: string
         }[]
+      }
+      articoli_per_barcode: {
+        Args: { p_barcode: string; p_sede: string }
+        Returns: string[]
       }
       articoli_conteggi: {
         Args: { p_anche_altre?: boolean; p_sede: string }
@@ -1179,8 +1230,24 @@ export type Database = {
         Args: { p_anno: number; p_articolo: string }
         Returns: string
       }
+      barcode_articoli: {
+        Args: { p_articoli: string[]; p_sede: string }
+        Returns: {
+          altri: string[]
+          articolo_id: string
+          barcode: string
+        }[]
+      }
+      barcode_sede: {
+        Args: { p_articolo: string; p_sede: string }
+        Returns: string
+      }
+      barcodes_sede: {
+        Args: { p_articolo: string; p_sede: string }
+        Returns: string[]
+      }
       barcode_problemi: {
-        Args: { p_articoli: string[] }
+        Args: { p_articoli: string[]; p_sede?: string }
         Returns: {
           articolo_id: string
           problema: string
@@ -1223,7 +1290,12 @@ export type Database = {
         Returns: undefined
       }
       crea_barcode: {
-        Args: { p_articolo: string; p_barcode?: string; p_motivo?: string }
+        Args: {
+          p_articolo: string
+          p_barcode?: string
+          p_motivo?: string
+          p_sede?: string
+        }
         Returns: string
       }
       dashboard_sede: { Args: { p_sede: string }; Returns: Json }

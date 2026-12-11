@@ -72,3 +72,17 @@ export async function ripristina() {
   const { preparaLocale } = await import('../support/prepara-locale.mjs');
   await preparaLocale({ conDati: true, log: () => {} });
 }
+
+/** Barcode di un articolo in una sede (database/65: i barcode sono per sede). Accetta l'id o il codice. */
+export async function bcSede(db, articolo, sede = 'cal-smm-roma') {
+  const r = await db.query(`select barcode_sede(a.id, $2) as b from articoli a where a.id::text = $1 or a.codice = $1`, [String(articolo), sede]);
+  return r.rows[0]?.b ?? null;
+}
+/** Come la copia fatta dal file 65: i barcode "di prima" (non serie 200) degli articoli con quel prefisso di codice entrano nell'elenco
+ *  della sede e valgono lì (usato dalle prove che preparano articoli con barcode sbagliati/doppi). */
+export async function daiBarcodeAllaSede(db, prefisso, sede = 'cal-smm-roma') {
+  await db.query(`insert into articoli_sedi (articolo_id, sede_id) select id, $2 from articoli where codice like $1 || '%' on conflict do nothing`, [prefisso, sede]);
+  await db.query(`insert into barcode_per_sede (articolo_id, sede_id, barcode, principale)
+    select id, $2, barcode, true from articoli where codice like $1 || '%' and coalesce(barcode, '') <> '' and barcode !~ '^200\\d{10}$'
+    on conflict do nothing`, [prefisso, sede]);
+}

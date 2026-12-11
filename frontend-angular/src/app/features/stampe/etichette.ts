@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toNumber } from '../../core/models/database.types';
 import { RegistroService } from '../../core/services/registro.service';
 import { SedeService } from '../../core/services/sede.service';
+import { BarcodeSedeService } from '../../shared/barcode-sede';
 import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
 import { AvvisiService } from '../../shared/avvisi.service';
 import { barcodeConAnno, barcodeSvg, eanValido, INIZIO_BARCODE_ANNO, tipoBarcode } from '../../shared/barcode';
@@ -58,6 +59,7 @@ export class Etichette implements OnDestroy {
   private readonly registro = inject(RegistroService);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly sede = inject(SedeService);
+  private readonly barcodeSede = inject(BarcodeSedeService);
   protected readonly numero = numero;
   protected readonly eanValido = eanValido;
   protected readonly tipoBarcode = tipoBarcode;
@@ -148,9 +150,10 @@ export class Etichette implements OnDestroy {
     const codici = q.getAll('cod');
     if (codici.length === 1) this.ritorno.set(`/articoli/${encodeURIComponent(codici[0])}`);
     if (!codici.length) return;
-    const { data, error } = await this.supabase.client.from('articoli').select('codice, descrizione, barcode, costo_netto, prezzo_vendita_ivato').in('codice', codici);
+    const { data, error } = await this.supabase.client.from('articoli').select('id, codice, descrizione, barcode, costo_netto, prezzo_vendita_ivato').in('codice', codici);
     if (error) { this.avvisi.errore(new ErroreDatabase(error)); return; }
-    const art = data ?? [];
+    const bc = await this.barcodeSede.mappa((data ?? []).map(a => a.id), this.sede.sedeId());   // barcode della sede (database/65)
+    const art = (data ?? []).map(a => ({ ...a, barcode: bc ? (bc.get(a.id)?.barcode ?? null) : a.barcode }));
     this.righe.set(codici.map(c => art.find(a => a.codice === c)).filter((a): a is (typeof art)[number] => !!a)
       .map(a => ({ art: { codice: a.codice, descr: a.descrizione, barcode: a.barcode ?? '', costo: toNumber(a.costo_netto), prezzo: toNumber(a.prezzo_vendita_ivato) }, n: 1, anno: this.annoInCorso, scatola: false })));
   }
