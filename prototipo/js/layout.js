@@ -119,14 +119,18 @@ const svg = (path, cls = "ico") =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 
 // errore = true: avviso rosso che resta di più (es. vendita bloccata per giacenza)
+// Gli errori sono SEMPRE rossi e restano a lungo (almeno 10 secondi, di più se il testo è lungo); un clic li chiude.
+// Un messaggio che comincia con "Errore", "Non sono riuscito", "Impossibile"… è un errore anche se la pagina non l'ha segnato.
+const ERRORE_NEL_TESTO = /^\s*(errore|non sono riuscit|impossibile|non salvat|non riuscit|attenzione:)/i;
 function avviso(testo, errore) {
+  errore = !!errore || ERRORE_NEL_TESTO.test(String(testo));
   let t = document.querySelector(".toast");
-  if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.addEventListener("click", () => t.classList.remove("show")); document.body.appendChild(t); }
   t.textContent = testo;
-  t.classList.toggle("errore", !!errore);
+  t.classList.toggle("errore", errore);
   t.classList.add("show");
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove("show"), errore ? 5000 : 2200);
+  t._timer = setTimeout(() => t.classList.remove("show"), errore ? Math.max(10000, String(testo).length * 90) : 2200);
 }
 
 (function costruisciLayout() {

@@ -434,6 +434,7 @@ body.mini .collapse-btn { transform: rotate(180deg); }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.errore { background: #c62828; font-weight: 600; }
+.toast.show.errore { pointer-events: auto; cursor: pointer; max-width: min(92vw, 720px); }   /* un clic sull'errore lo chiude */
 
 /* Scelta sede all'ingresso */
 .modal-bg {

@@ -83,7 +83,7 @@
 </div>
 
 @if (avvisi.corrente(); as a) {
-  <div class="toast show" [class.errore]="a.errore">{{ a.testo }}</div>
+  <div class="toast show" [class.errore]="a.errore" (click)="avvisi.chiudi()" [attr.title]="a.errore ? 'Clic per chiudere' : null">{{ a.testo }}</div>
 }
 
 @if (chiedi(); as v) {
