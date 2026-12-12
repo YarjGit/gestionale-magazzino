@@ -3,8 +3,9 @@ import { RouterLink } from '@angular/router';
 import type { MovimentoDaSalvare, RigaDaSalvare } from '../../core/models/database.types';
 import { toNumber } from '../../core/models/database.types';
 import { AuthService } from '../../core/services/auth.service';
-import { ErroreDatabase, SupabaseService } from '../../core/services/supabase.service';
+import { ErroreDatabase, ErroreServer, SupabaseService } from '../../core/services/supabase.service';
 import { leggiBarcodeAnno } from '../../shared/barcode';
+import { messaggioSparoFallito, suonoErrore, TEMPO_RICERCA } from '../../shared/sparo-fallito';
 import { dataIt, leggiNumero } from '../../shared/formato';
 import { tabellaExcel, type Cella } from '../../shared/excel';
 import { salvaPerStampa } from '../../shared/intestazioni';
@@ -267,10 +268,11 @@ export class Inventario extends SchedaBase {
     this.sceltaDoppio = '';
     clearTimeout(this.timer);
     if (t.length < 2 || CARTELLINO.test(t)) { this.trovati.set([]); return; }
-    this.timer = setTimeout(() => void this.leggi(t), 200);
+    this.timer = setTimeout(() => void this.leggi(t).catch(() => this.trovati.set([])), 200);
   }
   private async leggi(t: string): Promise<ArticoloRiga[]> {
-    const l = (await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sedeId, p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 30 })).map(articoloDaRicerca);
+    const l = (await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sedeId, p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 30 },
+      { ms: TEMPO_RICERCA, cosa: 'la ricerca' })).map(articoloDaRicerca);
     this.trovati.set(l);
     return l;
   }
@@ -287,7 +289,9 @@ export class Inventario extends SchedaBase {
     const pezzi = Math.max(1, Math.round(this.quanti()) || 1);   // "Quanti" al momento dello sparo (lo sparo dopo può già averlo cambiato)
     const m = t.match(CARTELLINO);
     if (m) { this.sparaCartellino(+m[1]); campo.value = ''; this.trovati.set([]); return; }
-    const l = await this.leggi(t);
+    let l: ArticoloRiga[];
+    try { l = await this.leggi(t); }
+    catch (err) { this.sparoFallito(campo, t, err); return; }
     // (10/12/2026) barcode stampato su più articoli: la pistola preme Invio da sola, ma il pezzo NON va al primo della lista:
     // si sceglie quello giusto (frecce + Invio, o clic)
     const stesso = l.filter(x => x.barcode === t);
@@ -304,6 +308,16 @@ export class Inventario extends SchedaBase {
     const doppio = stesso.length > 1 ? `barcode doppio (anche ${stesso.filter(x => x.id !== a.id).map(x => x.codice).join(', ')})` : '';
     void this.prendi(a, conAnno && conAnno.anno <= this.annoOggi ? conAnno.anno : this.annoOggi, t, doppio, pezzi);
     campo.value = '';
+  }
+  /** (12/12/2026) Sparo non riuscito (rete giù, server che non risponde): il pezzo NON è contato. Avviso rosso, suono,
+   *  casella vuota (lo sparo dopo non si attacca a questo codice); i pezzi già contati e la copia sul computer restano. */
+  private sparoFallito(campo: HTMLInputElement | null, letto: string, e: unknown): void {
+    if (campo) campo.value = '';
+    else { const c = document.getElementById('spara'); if (c instanceof HTMLInputElement) c.value = ''; }
+    this.trovati.set([]);
+    this.sceltaDoppio = '';
+    this.avvisi.mostra(messaggioSparoFallito(letto, e, 'contato'), true);
+    suonoErrore();
   }
   /** Niente trovato: se è un articolo disattivato lo si dice (si conta dalla scheda Non sparati), altrimenti si spiega come cercarlo. */
   private async nessunArticolo(t: string): Promise<string> {
@@ -334,10 +348,15 @@ export class Inventario extends SchedaBase {
     // letto con la pistola = uno dei barcode DELLA SEDE dell'articolo (il principale, un altro barcode o quello con l'anno), non il codice scritto a mano
     let conPistola = !!letto && (a.barcode === letto || annoNelBarcode);
     if (letto && !conPistola && letto.toLowerCase() !== a.codice.toLowerCase()) {
-      try { conPistola = (await this.supabase.rpc('articoli_per_barcode', { p_barcode: letto, p_sede: this.sedeId })).includes(a.id); } catch { /* resta "scritto a mano" */ }
+      try { conPistola = (await this.supabase.rpc('articoli_per_barcode', { p_barcode: letto, p_sede: this.sedeId }, { ms: TEMPO_RICERCA, cosa: 'la ricerca' })).includes(a.id); }
+      catch (err) {
+        // senza rete non si sa se è un barcode della sede: il pezzo non si conta (prima diventava "scritto a mano")
+        if (err instanceof ErroreServer) { this.sparoFallito(null, letto, err); return; }
+        /* altro errore: resta "scritto a mano" */
+      }
     }
     // cosa non va nel barcode lo dice il database (barcode_problemi): si legge prima di decidere
-    await this.leggiProblemi([a.id]);
+    if (!(await this.leggiProblemi([a.id]))) { this.sparoFallito(null, letto || a.codice, this.ultimoErroreProblemi); return; }
     const prob = this.problema(a);
     const anomalia = prob ? (prob === 'manca' ? 'barcode mancante' : prob) : '';
     const giaInRistampa = this.ristampa().has(a.id);
@@ -384,14 +403,21 @@ export class Inventario extends SchedaBase {
 
   // ---------- Barcode da sistemare ed etichette da ristampare (10/12/2026) ----------
   /** Rilegge dal database cosa non va nel barcode di questi articoli (quelli senza problemi escono dalla lista). */
-  private async leggiProblemi(ids: string[]): Promise<void> {
+  private ultimoErroreProblemi: unknown = null;
+  /** false = non riuscito per la rete (il chiamante decide cosa dire); gli altri errori si mostrano come prima. */
+  private async leggiProblemi(ids: string[]): Promise<boolean> {
     try {
       for (let i = 0; i < ids.length; i += 500) {
         const parte = ids.slice(i, i + 500);
-        const r = await this.supabase.rpc('barcode_problemi', { p_articoli: parte, p_sede: this.sedeId });
+        const r = await this.supabase.rpc('barcode_problemi', { p_articoli: parte, p_sede: this.sedeId }, { ms: TEMPO_RICERCA, cosa: 'la ricerca' });
         this.problemi.update(m => { const n = new Map(m); parte.forEach(id => n.delete(id)); r.forEach(x => n.set(x.articolo_id, x.problema)); return n; });
       }
-    } catch (e) { this.avvisi.errore(e); }
+      return true;
+    } catch (e) {
+      if (e instanceof ErroreServer) { this.ultimoErroreProblemi = e; return false; }
+      this.avvisi.errore(e);
+      return true;
+    }
   }
   protected problema(a: ArticoloRiga): string | null { return this.problemi().get(a.id) ?? (a.barcode ? null : 'manca'); }
   /** barcode che non si stampa o che la pistola confonde: prima di ristampare va creato quello nuovo (la cifra sbagliata si stampa in Code 128) */

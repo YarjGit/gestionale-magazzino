@@ -97,7 +97,64 @@ const siglaSede = nome => /magazzino centrale/i.test(nome) ? "MAG. CENTRALE" : S
 
 // Legge tutti gli articoli dal database e li mette in ARTICOLI al posto di quelli di esempio.
 // sedeId: sede di cui mostrare la giacenza (es. "cal-smm-roma"). Restituisce quanti articoli ha letto.
+// ---------- Elenco articoli non caricato (12/12/2026) ----------
+// Nel prototipo la pistola cerca nell'elenco scaricato all'apertura della scheda. Se in quel momento la rete è giù
+// l'elenco resta vuoto e ogni sparo andrebbe "a vuoto": si avvisa subito con una striscia rossa fissa in alto e,
+// a ogni sparo, con un avviso rosso e il suono d'errore (prima diceva solo "Nessun articolo con codice…").
+let ARTICOLI_NON_CARICATI = false;
+const TEMPO_ELENCO_ARTICOLI = 45000;   // oltre questo tempo l'elenco si considera non caricato (rete appesa)
 async function caricaArticoliDalDb(db, sedeId) {
+  let timer;
+  try {
+    const n = await Promise.race([
+      caricaArticoliDalDbBase(db, sedeId),
+      new Promise((_, no) => { timer = setTimeout(() => no(new Error("il server non risponde")), TEMPO_ELENCO_ARTICOLI); })
+    ]);
+    ARTICOLI_NON_CARICATI = false;
+    document.getElementById("articoliNonCaricati")?.remove();
+    return n;
+  } catch (err) {
+    ARTICOLI_NON_CARICATI = true;
+    mostraArticoliNonCaricati();
+    throw new Error("elenco articoli NON caricato: manca il collegamento a internet (" + (err && err.message || err) + "). Ricarica la pagina (F5) quando torna la rete");
+  } finally { clearTimeout(timer); }
+}
+function mostraArticoliNonCaricati() {
+  if (document.getElementById("articoliNonCaricati")) return;
+  const d = document.createElement("div");
+  d.id = "articoliNonCaricati";
+  d.setAttribute("role", "alert");
+  d.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9999;background:#c62828;color:#fff;font-weight:700;padding:10px 14px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3)";
+  d.innerHTML = '⚠ Elenco articoli NON caricato: manca il collegamento a internet. La pistola non trova gli articoli: quando torna la rete '
+    + '<button type="button" style="margin-left:8px;font-weight:700;cursor:pointer" onclick="location.reload()">Ricarica la pagina</button>';
+  document.body.appendChild(d);
+  suonoErroreArticoli();
+}
+// Sparo con l'elenco non caricato: avviso rosso + suono, casella vuota (lo sparo dopo non si attacca a questo codice).
+// Restituisce true se ha avvisato (il chiamante non dice più "Nessun articolo…").
+function sparoSenzaArticoli(letto, campo) {
+  if (!ARTICOLI_NON_CARICATI) return false;
+  if (campo) campo.value = "";
+  avviso(`Senza collegamento: l'elenco articoli non è stato caricato, il codice "${String(letto || "").trim()}" non è stato aggiunto. Ricarica la pagina (F5) quando torna la rete`, true);
+  suonoErroreArticoli();
+  return true;
+}
+// Suono d'errore come quello dell'inventario: tre "bzz" bassi (il browser lo fa sentire solo dopo un tasto premuto, come lo sparo)
+let audioErrore = null;
+function suonoErroreArticoli() {
+  window.__suoniErrore = (window.__suoniErrore || 0) + 1;
+  try {
+    if (!audioErrore) audioErrore = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioErrore.state === "suspended") audioErrore.resume();
+    for (const [freq, inizio, durata] of [[300, 0, 0.28], [300, 0.36, 0.28], [220, 0.72, 0.5]]) {
+      const osc = audioErrore.createOscillator(), vol = audioErrore.createGain(), t = audioErrore.currentTime + inizio;
+      osc.type = "sawtooth"; osc.frequency.value = freq;
+      vol.gain.setValueAtTime(0.9, t); vol.gain.exponentialRampToValueAtTime(0.01, t + durata);
+      osc.connect(vol).connect(audioErrore.destination); osc.start(t); osc.stop(t + durata);
+    }
+  } catch (e) { /* niente audio: resta l'avviso rosso */ }
+}
+async function caricaArticoliDalDbBase(db, sedeId) {
   const letti = [];
   for (let da = 0; ; da += 1000) {   // il database ne restituisce al massimo 1000 per volta
     const { data, error } = await db.from("articoli")

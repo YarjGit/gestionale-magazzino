@@ -323,7 +323,7 @@ function avviaRighe(cfg) {
         // riga completata (o unita a quella dello stesso articolo): subito una riga nuova, così la pistola continua senza cliccare ＋
         if (!RIGHE.includes(r) || r.articolo) nuovaRiga();
       }
-      else if (letto) avviso(ricercaCorta || cercaArticoli(e.target.value).length ? nessuno(e.target.value) : `Nessun articolo con codice o barcode "${letto}"`);
+      else if (letto && !(typeof sparoSenzaArticoli === "function" && sparoSenzaArticoli(letto, e.target))) avviso(ricercaCorta || cercaArticoli(e.target.value).length ? nessuno(e.target.value) : `Nessun articolo con codice o barcode "${letto}"`);
     }
   };
 
@@ -360,7 +360,7 @@ function avviaRighe(cfg) {
       }
       delete e.target.dataset.sceltoBarcode;
       if (lista[suggAttivo]) aggiungiDaCampo(lista[suggAttivo]);
-      else if ($("addArt").value.trim()) avviso(ricercaCorta || cercaArticoli($("addArt").value).length ? nessuno($("addArt").value) : `Nessun articolo con codice o barcode "${$("addArt").value.trim()}"`);
+      else if ($("addArt").value.trim() && !(typeof sparoSenzaArticoli === "function" && sparoSenzaArticoli($("addArt").value, $("addArt")))) avviso(ricercaCorta || cercaArticoli($("addArt").value).length ? nessuno($("addArt").value) : `Nessun articolo con codice o barcode "${$("addArt").value.trim()}"`);
     }
   };
   $("suggArt").onclick = e => {

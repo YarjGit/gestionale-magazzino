@@ -8,6 +8,7 @@ import { excelMovimento } from '../../shared/excel';
 import { cent, dataIt, euro, leggiNumero, numero, SEDI_ESTERE } from '../../shared/formato';
 import { destinatarioSede, ENTE, haIntestazione, salvaPerStampa } from '../../shared/intestazioni';
 import { articoloDaRicerca, type ArticoloRiga } from '../../shared/righe-movimento';
+import { messaggioSparoFallito, suonoErrore, TEMPO_RICERCA } from '../../shared/sparo-fallito';
 import { campoBozza, type ConfigBozza } from '../../core/services/bozza.service';
 import { SchedaBase, TestaScheda } from '../../shared/scheda-movimento';
 import { MovimentiService } from './movimenti.service';
@@ -234,10 +235,12 @@ export class Trasferimento extends SchedaBase {
     this.attivo.set(0);
     clearTimeout(this.timer);
     if (t.length < 2) { this.trovati.set([]); return; }
-    this.timer = setTimeout(() => void this.cerca(t), 200);
+    // ricerca mentre si scrive: se non riesce, la lista resta vuota (l'avviso arriva all'Invio)
+    this.timer = setTimeout(() => void this.cerca(t).catch(() => this.trovati.set([])), 200);
   }
   private async cerca(t: string): Promise<ArticoloRiga[]> {
-    const l = (await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sedeId, p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 30 })).map(articoloDaRicerca);
+    const l = (await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sedeId, p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 30 },
+      { ms: TEMPO_RICERCA, cosa: 'la ricerca' })).map(articoloDaRicerca);
     this.trovati.set(l);
     return l;
   }
@@ -250,7 +253,16 @@ export class Trasferimento extends SchedaBase {
     clearTimeout(this.timer);
     const t = campo.value.trim();
     if (!t) return;
-    const l = await this.cerca(t);
+    let l: ArticoloRiga[];
+    try { l = await this.cerca(t); }
+    catch (err) {
+      // (12/12/2026) rete giù: avviso rosso, suono, casella vuota (lo sparo dopo non si attacca a questo codice)
+      campo.value = '';
+      this.trovati.set([]);
+      this.avvisi.mostra(messaggioSparoFallito(t, err, 'aggiunto'), true);
+      suonoErrore();
+      return;
+    }
     const a = l[this.attivo()] ?? l[0];
     if (!a) { this.avvisi.mostra(`Nessun articolo con codice o barcode "${t}"`); return; }
     this.aggiungi(a);

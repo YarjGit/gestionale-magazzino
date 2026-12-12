@@ -13,6 +13,7 @@ import { numero } from '../../shared/formato';
 import type { EtichetteDaStampare } from '../../shared/intestazioni';
 import { aiDieciCentesimi, costoInLettere } from '../../shared/prezzi';
 import { articoloDaRicerca } from '../../shared/righe-movimento';
+import { messaggioSparoFallito, suonoErrore, TEMPO_RICERCA } from '../../shared/sparo-fallito';
 
 type ArtEt = EtichetteDaStampare['righe'][number]['art'];
 interface RigaEt { art: ArtEt; n: number; anno: number; scatola: boolean }
@@ -168,10 +169,11 @@ export class Etichette implements OnDestroy {
     this.attivo.set(0);
     clearTimeout(this.timer);
     if (t.length < 2) { this.trovati.set([]); return; }
-    this.timer = setTimeout(() => void this.leggi(t), 200);
+    this.timer = setTimeout(() => void this.leggi(t).catch(() => this.trovati.set([])), 200);
   }
   private async leggi(t: string): Promise<ArtEt[]> {
-    const l = (await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sede.sedeId() ?? '', p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 30 }))
+    const l = (await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sede.sedeId() ?? '', p_fornitore: null, p_solo_fornitore: false, p_sede_altra: null, p_quanti: 30 },
+      { ms: TEMPO_RICERCA, cosa: 'la ricerca' }))
       .map(articoloDaRicerca).map(a => ({ codice: a.codice, descr: a.descrizione, barcode: a.barcode ?? '', costo: a.costo, prezzo: a.prezzo }));
     this.trovati.set(l);
     return l;
@@ -186,7 +188,15 @@ export class Etichette implements OnDestroy {
     clearTimeout(this.timer);
     const t = campo.value.trim();
     if (!t) return;
-    const l = await this.leggi(t);
+    let l: ArtEt[];
+    try { l = await this.leggi(t); }
+    catch (err) {
+      campo.value = '';
+      this.trovati.set([]);
+      this.avvisi.mostra(messaggioSparoFallito(t, err, 'aggiunto'), true);
+      suonoErrore();
+      return;
+    }
     const a = l[this.attivo()] ?? l[0];
     if (!a) { this.avvisi.mostra(`Nessun articolo con codice o barcode "${t}"`); return; }
     this.aggiungi(a);

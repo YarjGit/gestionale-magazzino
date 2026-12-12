@@ -276,6 +276,11 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   **articolo e fornitore del prototipo in un solo salvataggio** (`salva_articolo` con `_sede`/`_crea_barcode`/`_barcode_se_manca`, `salva_fornitore`).
   Le funzioni di prima ignorano i campi con "_": le pagine nuove funzionano anche senza il 70 (ma senza la protezione dai doppioni).
   Tipi Angular rigenerati dal database dopo il 70. Niente coda offline: se il server non risponde si rifà a mano (la copia sul computer aiuta).
+- **Pistola senza collegamento (12/12/2026)**: Angular cerca a ogni sparo nel database (`cerca_articoli`, tempo massimo 10 s): se la ricerca
+  (o nell'inventario `articoli_per_barcode` / `barcode_problemi`) non riesce, avviso rosso "Senza collegamento: il codice … non è stato contato/aggiunto",
+  suono d'errore e casella vuota (`shared/sparo-fallito.ts`; righe comuni, inventario, trasferimento, etichette). Prototipo: l'elenco articoli si scarica
+  all'apertura; se non arriva (rete giù, 45 s) striscia rossa fissa "Elenco articoli NON caricato" con "Ricarica la pagina" e a ogni sparo avviso rosso,
+  suono e casella vuota (`caricaArticoliDalDb` / `sparoSenzaArticoli` in `js/dati-articoli.js`). Prove: `e2e/pistola-senza-rete.spec.mjs`, `e2e-angular/pistola-senza-rete.spec.mjs`.
 
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una

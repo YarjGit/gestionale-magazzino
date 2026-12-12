@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input
 import type { ArticoloTrovato, SedeId } from '../core/models/database.types';
 import { toNumber } from '../core/models/database.types';
 import { SedeService } from '../core/services/sede.service';
-import { SupabaseService } from '../core/services/supabase.service';
+import { ErroreServer, SupabaseService } from '../core/services/supabase.service';
 import { AvvisiService } from './avvisi.service';
 import { cent, leggiNumero, numero, siglaSede } from './formato';
 import { costoInLettere } from './prezzi';
+import { messaggioSparoFallito, suonoErrore, TEMPO_RICERCA } from './sparo-fallito';
 
 /** Articolo come lo usano le righe (dalla ricerca o da un movimento salvato). */
 export interface ArticoloRiga {
@@ -284,7 +285,8 @@ export class RigheMovimentoComponent {
     if (t.length < MIN_CARATTERI) return [];
     const forn = this.fornitore();
     const r = await this.supabase.rpc('cerca_articoli', { p_testo: t, p_sede: this.sede.sedeId() ?? '', p_fornitore: forn,
-      p_solo_fornitore: !!this.config().conFornitore && !!forn && !this.tuttiFornitori(), p_sede_altra: this.sedeAltra(), p_quanti: 50 });
+      p_solo_fornitore: !!this.config().conFornitore && !!forn && !this.tuttiFornitori(), p_sede_altra: this.sedeAltra(), p_quanti: 50 },
+      { ms: TEMPO_RICERCA, cosa: 'la ricerca' });
     return r.map(articoloDaRicerca);
   }
 
@@ -302,16 +304,32 @@ export class RigheMovimentoComponent {
     this.timer = setTimeout(() => void this.aggiornaTrovati(t), 200);
   }
 
-  private async aggiornaTrovati(t: string): Promise<ArticoloRiga[]> {
+  /** errore = la ricerca non è riuscita (rete giù, server che non risponde…): la lista è vuota e lo sparo non entra. */
+  private async aggiornaTrovati(t: string): Promise<{ lista: ArticoloRiga[]; errore?: unknown }> {
     const mia = ++this.richiesta;
     try {
       const l = await this.cerca(t);
       if (mia === this.richiesta) { this.trovati.set(l); this.messaggio.set(l.length ? '' : this.nessuno()); }
-      return l;
+      return { lista: l };
     } catch (e) {
-      if (mia === this.richiesta) this.messaggio.set(e instanceof Error ? e.message : String(e));
-      return [];
+      // (12/12/2026) non più "…se il movimento è già stato registrato": qui si cercava solo un articolo
+      if (mia === this.richiesta) {
+        this.trovati.set([]);
+        this.messaggio.set(e instanceof ErroreServer ? 'Senza collegamento: ricerca non riuscita, riprova quando torna la rete'
+          : `Ricerca non riuscita: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      return { lista: [], errore: e };
     }
+  }
+  /** Sparo (o Invio) non riuscito per la rete: avviso rosso, suono e casella vuota (lo sparo dopo non si attacca a questo). */
+  private sparoFallito(campo: HTMLInputElement, letto: string, e: unknown): void {
+    campo.value = '';
+    this.testoCerca.set('');
+    this.trovati.set([]);
+    this.messaggio.set('');
+    this.sceltoBarcode = false;
+    this.avvisi.mostra(messaggioSparoFallito(letto, e, 'aggiunto'), true);
+    suonoErrore();
   }
   private nessuno(): string {
     return this.config().conFornitore && this.fornitore() && !this.tuttiFornitori()
@@ -342,7 +360,13 @@ export class RigheMovimentoComponent {
     if (!letto) return;
     // pistola: il testo arriva tutto insieme con Invio, prima che la ricerca sia finita → si cerca subito quel testo
     clearTimeout(this.timer);
-    const lista = this.testoCerca() === letto && l.length && !this.messaggio() ? l : await this.aggiornaTrovati(letto);
+    const campo = e.target as HTMLInputElement;
+    let lista = l;
+    if (!(this.testoCerca() === letto && l.length && !this.messaggio())) {
+      const r = await this.aggiornaTrovati(letto);
+      if (r.errore !== undefined) { this.sparoFallito(campo, letto, r.errore); return; }
+      lista = r.lista;
+    }
     const stesso = lista.filter(a => a.barcode === letto);
     if (stesso.length > 1 && !this.sceltoBarcode) {
       this.sceltoBarcode = true;

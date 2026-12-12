@@ -51,7 +51,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261211b"></script>
+<script src="js/dati-articoli.js?v=20261212"></script>
 <script src="js/dati-carichi.js"></script>
 <script src="js/movimenti-db.js?v=20261211c"></script>
 <script src="js/bozza-locale.js?v=20261211c"></script>
@@ -618,7 +618,7 @@
     if (e.key === "Enter") {
       e.preventDefault();
       if (lista[suggAttivo]) aggiungiArticolo(lista[suggAttivo]);
-      else if ($("addArt").value.trim()) avviso(ricercaCorta || cercaArticoli($("addArt").value).length ? nessunoTrovato($("addArt").value) : `Nessun articolo con codice o barcode "${$("addArt").value.trim()}"`);
+      else if ($("addArt").value.trim() && !(typeof sparoSenzaArticoli === "function" && sparoSenzaArticoli($("addArt").value, $("addArt")))) avviso(ricercaCorta || cercaArticoli($("addArt").value).length ? nessunoTrovato($("addArt").value) : `Nessun articolo con codice o barcode "${$("addArt").value.trim()}"`);
     }
   };
   $("suggArt").onclick = e => {

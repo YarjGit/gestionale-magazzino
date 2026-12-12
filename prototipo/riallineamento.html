@@ -108,7 +108,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261211b"></script>
+<script src="js/dati-articoli.js?v=20261212"></script>
 <script src="js/movimenti-db.js?v=20261211c"></script>
 <script src="js/bozza-locale.js?v=20261211c"></script>
 <script src="js/barcode.js"></script>
@@ -638,6 +638,7 @@
         }
         delete $("spara").dataset.sceltoBarcode;
         if (lista[attivo]) { if (prendi(lista[attivo])) suono(true); }
+        else if (v && typeof sparoSenzaArticoli === "function" && sparoSenzaArticoli(v, $("spara"))) { /* elenco articoli non caricato: avviso e suono già dati */ }
         else if (v) {
           // articolo disattivato (es. codice unito o eliminato): non si conta con la pistola, ma si vede nei Non sparati
           const dis = DISATTIVATI.find(a => haBarcode(a, v) || a.codice.toLowerCase() === v.toLowerCase());

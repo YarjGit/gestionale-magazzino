@@ -84,7 +84,7 @@
 <script src="js/elenco.js?v=20261129h"></script>
 <script src="js/dati-esempio.js"></script>
 <script src="js/dati-articoli-reali.js"></script>
-<script src="js/dati-articoli.js?v=20261211b"></script>
+<script src="js/dati-articoli.js?v=20261212"></script>
 <script src="js/movimenti-db.js?v=20261211c"></script>
 <script src="js/bozza-locale.js?v=20261211c"></script>
 <script type="module">
@@ -355,7 +355,7 @@
     const lista = trova($("addArt").value);
     if (e.key === "ArrowDown") { attivo = Math.min(attivo + 1, lista.length - 1); sugg(); e.preventDefault(); }
     if (e.key === "ArrowUp") { attivo = Math.max(attivo - 1, 0); sugg(); e.preventDefault(); }
-    if (e.key === "Enter") { e.preventDefault(); if (lista[attivo]) aggiungi(lista[attivo]); else if ($("addArt").value.trim()) avviso(testoNessunArticolo()); }
+    if (e.key === "Enter") { e.preventDefault(); if (lista[attivo]) aggiungi(lista[attivo]); else if ($("addArt").value.trim() && !(typeof sparoSenzaArticoli === "function" && sparoSenzaArticoli($("addArt").value, $("addArt")))) avviso(testoNessunArticolo()); }
   };
   $("suggArt").onclick = e => { const s = e.target.closest(".sugg[data-cod]"); if (s) aggiungi(ARTICOLI.find(a => a.codice === s.dataset.cod)); };
   $("addBtn").onclick = () => { const l = trova($("addArt").value); if (l[attivo]) aggiungi(l[attivo]); else avviso("Spara o scrivi un codice prima di aggiungere"); };
