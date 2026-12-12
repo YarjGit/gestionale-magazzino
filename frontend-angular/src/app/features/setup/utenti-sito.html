@@ -21,7 +21,10 @@
           <td><span class="utente"><span class="iniziali" [style.background]="colore(r.email)">{{ iniziali(r) }}</span>{{ r.nome || r.email.split('@')[0] }}</span></td>
           <td>{{ r.email }}</td>
           <td>@for (k of r.ruoli; track k) { <span class="ruolo" [style.background]="ruolo(k)[3]" [style.color]="ruolo(k)[2]">{{ ruolo(k)[1] }}</span> }</td>
-          <td>{{ nomiSedi(r) }}</td>
+          <td>@if (r.ruoli.includes('amministratore')) { <span class="sede-lavora">✏️ Tutte (amministratore)</span> } @else {
+            @if (r.sedi.length) { <span class="sede-lavora">✏️ {{ nomiSedi(r) }}</span><br> }
+            @if (r.sediLettura.length) { <span class="sede-lettura">👁 {{ nomiLettura(r) }}</span> }
+            @if (!r.sedi.length && !r.sediLettura.length) { <span class="sede-lettura">nessuna sede</span> } }</td>
           <td><span class="ultimo">{{ data(r.ultimo) }}</span></td>
           <td>@if (r.bloccato) { <span class="bloccato">🔒 Bloccato</span> } @else { <span class="attivo">✓ Attivo</span> }</td>
         </tr>
@@ -40,8 +43,15 @@
     <div class="f" style="margin-bottom:10px"><label>Nome visualizzato</label><input [value]="m.nome" (input)="imposta('nome', testo($event))"></div>
     <div class="f" style="margin-bottom:10px"><label>Ruoli</label>
       <div class="scelte">@for (r of RUOLI; track r[0]) { <label><input type="checkbox" [checked]="m.ruoli.has(r[0])" (change)="spunta('ruoli', r[0], spuntato($event))"> <span>{{ r[1] }}<small>{{ r[4] }}</small></span></label> }</div></div>
-    <div class="f" style="margin-bottom:10px"><label>Sedi (solo informative)</label>
-      <div class="scelte">@for (s of sediScelta(m); track s.id) { <label><input type="checkbox" [checked]="m.sedi.has(s.id)" (change)="spunta('sedi', s.id, spuntato($event))"> {{ s.nome }}</label> }</div></div>
+    <div class="f" style="margin-bottom:10px"><label>Permessi per sede</label>
+      <div class="perm-tutte"><span class="aiuto">Tutte le sedi:</span>
+        <button type="button" (click)="impostaPermesso(null, 'no')">Nessuna</button><button type="button" (click)="impostaPermesso(null, 'lettura')">👁 Tutte in sola lettura</button><button type="button" (click)="impostaPermesso(null, 'lavora')">✏️ Lavora in tutte</button></div>
+      <div class="permessi">@for (s of sediScelta(m); track s.id) {
+        <div class="perm-riga" [attr.data-sede]="s.id"><span class="nome-sede"><i [style.background]="s.colore ?? '#dfe4ec'"></i>{{ s.nome }}</span>
+          <span class="perm-scelta">@for (p of PERMESSI; track p[0]) { <button type="button" [class]="p[0]" [class.su]="permesso(m, s.id) === p[0]" (click)="impostaPermesso(s.id, p[0])">{{ p[1] }}</button> }</span></div>
+      }</div>
+      <span class="aiuto"><b>Lavora</b>: fa movimenti e modifiche in quella sede. <b>Solo lettura</b>: può aprire la sede e guardare, ma non salvare niente.
+        <b>Nessuno</b>: la sede non compare nel suo tasto sede. Gli amministratori lavorano sempre in tutte le sedi.</span></div>
     <label class="interr"><span class="switch"><input type="checkbox" [checked]="m.bloccato" (change)="imposta('bloccato', spuntato($event))"><span></span></span> Bloccato (non può più entrare)</label>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
       <button class="btn btn-light" (click)="modulo.set(null)">Annulla</button>

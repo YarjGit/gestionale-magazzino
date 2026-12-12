@@ -135,7 +135,7 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
 - Tasto **Excel** in carico, ordine, trasferimento, vendita e aumento (`js/excel.js`, senza librerie): vero .xlsx come quello del gestionale attuale,
   fogli "Riepilogo" (Ente, tipo, numero, date, fornitore o sedi, totali e spese) e "Dettaglio" (Codice … Prezzo Totale); nome "ENTE_Tipo_N_#id.xlsx".
 - **Utenti Sito** (`utenti-sito.html`, `database/25-utenti-sito.sql`) = chi può entrare nel gestionale (non l'e-commerce): mail, nome, ruoli
-  (amministratore, responsabile magazzino, operatore, traduttore, diagnostica), sedi (solo informative), bloccato. Si entra col link alla mail.
+  (amministratore, responsabile magazzino, operatore, traduttore, diagnostica), sedi (dal 12/12/2026 permessi Lavora / Solo lettura, vedi "Permessi per sede"), bloccato. Si entra col link alla mail.
   Solo gli amministratori (`e_amministratore()`) modificano; nessuno può togliersi da solo il ruolo di amministratore. I ruoli per ora sono etichette:
   i permessi per ruolo si decideranno insieme. "Impersona" del gestionale attuale non c'è (serve la chiave segreta del database).
 - **Attività Utenti** (`attivita-utenti.html`, `database/24-registro-attivita.sql`): tabella `registro_attivita` (solo lettura e aggiunta).
@@ -286,6 +286,16 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   conto finale articolo per articolo (registro = giacenza = giacenza per anno). Risultato del 12/12: 157/157, 0 differenze. Il rapporto va fuori dal progetto
   (`COLLAUDO_RAPPORTO`) o in `tests/collaudo/rapporto-ultimo.json` (escluso da git: contiene codici reali). Dopo il collaudo: `node support/prepara-locale.mjs`.
   **Comportamento noto (deciso di lasciarlo così il 12/12/2026)**: l'"Excel di tutte le parti" mostra il costo ATTUALE dell'articolo, non quello del giorno del conteggio.
+- **Permessi per sede (12/12/2026, chiesto dall'utente; `database/71-permessi-funzioni-interne.sql` e `72-permessi-per-sede.sql` eseguiti dall'utente
+  il 12/12/2026 (trigger_ok = 6); se si riesegue il 33, rieseguire il 72)**: in Utenti Sito per ogni utente e sede ✏️ Lavora (`utenti_autorizzati.sedi`) /
+  👁 Solo lettura (`sedi_lettura`, colonna nuova) / Nessuno. Si salva solo nelle sedi "Lavora" (trigger `controlla_sede` su movimenti, righe, inevasi
+  cancellati, `articoli_sedi`, `fornitori_sedi`, `barcode_per_sede`; messaggio `SEDE_NON_TUA|…`); restano permessi: conferma del ricevuto da chi riceve,
+  ordine di una filiale messo Evaso/riaperto dalla sede che lo prepara. Tasto sede solo con le sedi dell'utente (👁 = solo lettura), striscia arancione
+  "solo lettura" (prototipo `applicaPermessiSedi` in `layout.js`, Angular `SedeService.caricaPermessi` + `sedeGuard`); utente senza nessuna sede = guarda
+  tutto, non salva. La prima esecuzione del 72 mette a ogni utente tutte le altre sedi in "Solo lettura". **Utenti Sito solo per gli amministratori**
+  (voce del menu nascosta, pagina che rimanda alla Dashboard, chi non è amministratore legge solo la sua riga di `utenti_autorizzati`).
+  Tipi Angular rigenerati dal database dopo il 72. Prove: `tests/prove/permessi-per-sede.test.js`, `e2e/permessi-per-sede.spec.mjs`,
+  `e2e-angular/permessi-per-sede.spec.mjs`; nelle prove gli utenti `resp@`/`oper@` lavorano in tutte le sedi.
 
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una

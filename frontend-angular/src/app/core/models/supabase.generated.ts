@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 11/12/2026 (dopo il database/70).
+ * Ultima generazione: 12/12/2026 (dopo il database/72).
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -890,6 +890,7 @@ export type Database = {
           ruoli: string[]
           ruolo: string
           sedi: string[]
+          sedi_lettura: string[]
         }
         ComputedFields: never
         Insert: {
@@ -900,6 +901,7 @@ export type Database = {
           ruoli?: string[]
           ruolo?: string
           sedi?: string[]
+          sedi_lettura?: string[]
         }
         Update: {
           bloccato?: boolean
@@ -909,6 +911,7 @@ export type Database = {
           ruoli?: string[]
           ruolo?: string
           sedi?: string[]
+          sedi_lettura?: string[]
         }
         Relationships: []
       }
@@ -1030,6 +1033,10 @@ export type Database = {
         Returns: string
       }
       _blocca_righe_ordine: { Args: { p_id: number }; Returns: undefined }
+      _colonne_cambiate: {
+        Args: { p_nuovo: Json; p_vecchio: Json }
+        Returns: string[]
+      }
       _da_controllare: { Args: Record<PropertyKey, never>; Returns: boolean }
       _giacenze_filtrate: {
         Args: {

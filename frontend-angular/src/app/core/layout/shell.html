@@ -57,7 +57,8 @@
           <div class="sedi-gruppo">Sedi attive</div>
           @for (s of sediFiltrate(); track s.id) {
             @if (s.attiva) {
-              <button [class.plain]="!s.colore" [class.current]="s.id === sede.sedeId()" [style.background]="s.colore" [style.color]="coloreTesto(s.colore)" (click)="scegliSede(s)">{{ s.nome }}</button>
+              <button [class.plain]="!s.colore" [class.current]="s.id === sede.sedeId()" [style.background]="s.colore" [style.color]="coloreTesto(s.colore)" (click)="scegliSede(s)"
+                [attr.title]="sede.soloLetturaIn(s.id) ? 'Solo lettura: puoi guardare, non salvare' : null">{{ sede.soloLetturaIn(s.id) ? '👁 ' : '' }}{{ s.nome }}</button>
             }
           }
           @for (s of sediFiltrate(); track s.id) {
@@ -77,7 +78,14 @@
       </div>
     </div>
   </header>
-  <main class="content"><router-outlet /></main>
+  <main class="content">
+    @if (sede.soloLettura()) {
+      <div class="avviso-accesso avviso-solo-lettura" id="avvisoSoloLettura">👁 <b>{{ sede.sede()?.nome }}: solo lettura.</b>
+        Puoi guardare i dati di questa sede ma non salvare movimenti o modifiche. Per lavorare scegli una tua sede dal tasto in alto
+        oppure chiedi all'amministratore (Utenti Sito).</div>
+    }
+    <router-outlet />
+  </main>
   <!-- finestra del montaggio (dopo carichi e aumenti, tasto Monta, "Monta adesso" della scheda articolo) -->
   <app-finestra-montaggio />
 </div>

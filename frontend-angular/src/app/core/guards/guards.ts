@@ -24,8 +24,24 @@ export const venditeGuard: CanActivateFn = () => {
 };
 
 /** Serve una sede di lavoro scelta (come la finestra "Da quale sede lavori oggi?" del prototipo). */
-export const sedeGuard: CanActivateFn = () => {
+export const sedeGuard: CanActivateFn = async () => {
   const sede = inject(SedeService);
   const router = inject(Router);
-  return sede.sedeId() ? true : router.parseUrl('/scegli-sede');
+  const auth = inject(AuthService);
+  // permessi per sede (database/72): una sede non più permessa all'utente si sceglie di nuovo
+  // le guardie partono insieme: si aspetta che l'accesso sia pronto per sapere chi è l'utente
+  try { await auth.pronto(); await sede.caricaPermessi(auth.email()); } catch { /* senza permessi letti il database blocca comunque */ }
+  const id = sede.sedeId();
+  if (id && !sede.visibile(id)) { sede.dimentica(); return router.parseUrl('/scegli-sede'); }
+  return id ? true : router.parseUrl('/scegli-sede');
+};
+
+/** Utenti Sito solo per gli amministratori (12/12/2026, chiesto dall'utente): gli altri tornano alla Dashboard. */
+export const amministratoreGuard: CanActivateFn = async () => {
+  // inject() solo prima di ogni await (dopo non funziona più)
+  const auth = inject(AuthService), avvisi = inject(AvvisiService), router = inject(Router);
+  await auth.pronto();
+  if (auth.amministratore()) return true;
+  avvisi.mostra('Utenti Sito: solo per gli amministratori');
+  return router.parseUrl('/dashboard');
 };

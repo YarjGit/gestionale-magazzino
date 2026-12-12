@@ -9,6 +9,8 @@ export interface VoceMenu {
   futuro?: string;
   /** voce nascosta nelle sedi senza vendite (SEDI_SENZA_VENDITE) */
   soloConVendite?: boolean;
+  /** voce solo per gli amministratori (Utenti Sito, 12/12/2026) */
+  soloAmministratori?: boolean;
 }
 export interface GruppoMenu { titolo?: string; voci: VoceMenu[] }
 export interface SezioneMenu { id: string; label: string; icona: string; route?: string; gruppi?: GruppoMenu[] }
@@ -69,7 +71,7 @@ export const MENU: SezioneMenu[] = [
   },
   {
     id: 'setup', label: 'Setup', icona: 'setup', gruppi: [
-      { titolo: 'Utenti', voci: [{ label: 'Utenti Sito', route: '/setup/utenti' }, { label: 'Attività Utenti', route: '/setup/attivita' }] },
+      { titolo: 'Utenti', voci: [{ label: 'Utenti Sito', route: '/setup/utenti', soloAmministratori: true }, { label: 'Attività Utenti', route: '/setup/attivita' }] },
       { titolo: 'Azienda', voci: [{ label: 'Sedi', route: '/setup/sedi' }, { label: 'App Settings', inArrivo: true }] },
       { titolo: 'Sistema', voci: [{ label: 'Background Task', inArrivo: true }, { label: 'Azioni Applicazione', inArrivo: true }, { label: 'Firewall Rules', inArrivo: true }] },
       { titolo: 'Lingue', voci: [{ label: 'Traduzioni', inArrivo: true }] }

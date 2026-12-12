@@ -417,6 +417,8 @@ body.mini .collapse-btn { transform: rotate(180deg); }
   font-weight: 500;
 }
 
+.avviso-accesso.avviso-solo-lettura { background: #fff7ed; color: #9a4b00; border: 1px solid #f5c58a; }
+
 /* Avviso in basso (es. pagine non ancora fatte) */
 .toast {
   position: fixed;

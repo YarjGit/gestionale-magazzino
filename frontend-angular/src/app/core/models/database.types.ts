@@ -295,7 +295,8 @@ export interface UtenteAutorizzato {
   ruolo: string;          // vecchia colonna (un solo ruolo), resta per compatibilità
   ruoli: Ruolo[];
   bloccato: boolean;
-  sedi: SedeId[];
+  sedi: SedeId[];          // sedi in cui LAVORA (database/72)
+  sedi_lettura: SedeId[];  // sedi in cui può solo guardare (database/72)
   creato_il: string;
 }
 
@@ -377,7 +378,7 @@ export interface RpcFunzioni {
   salva_articolo: { args: { p_id: string | null; p_dati: Partial<Articolo>; p_versione: string | null }; ritorno: string };
   salva_fornitore: { args: { p_id: string | null; p_dati: Partial<Fornitore>; p_sedi: SedeId[] | null }; ritorno: string };
   salva_cliente: { args: { p_id: string | null; p_dati: Partial<Cliente> }; ritorno: string };
-  salva_utente: { args: { p_email: string; p_dati: Partial<Pick<UtenteAutorizzato, 'nome' | 'ruoli' | 'bloccato' | 'sedi'>>; p_nuovo: boolean }; ritorno: null };
+  salva_utente: { args: { p_email: string; p_dati: Partial<Pick<UtenteAutorizzato, 'nome' | 'ruoli' | 'bloccato' | 'sedi' | 'sedi_lettura'>>; p_nuovo: boolean }; ritorno: null };
   registra_evento: { args: { p_attivita: string; p_dettagli: string; p_sede: string | null; p_dispositivo: string | null }; ritorno: null };
   /** Giacenze di una sede, una pagina alla volta (con il totale delle righe in ogni riga). */
   giacenze_sede: {

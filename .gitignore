@@ -33,3 +33,7 @@ tests/playwright-report/
 
 # rapporto del collaudo massivo (contiene codici reali)
 tests/collaudo/rapporto-ultimo.json
+
+# File di lavoro locali di Cloudflare (wrangler): mai su GitHub
+.wrangler/
+frontend-angular/.wrangler/

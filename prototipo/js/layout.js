@@ -75,7 +75,7 @@ const MENU = [
   ] },
   { id: "setup", label: "Setup", gruppi: [
     { titolo: "Utenti", voci: [
-      { label: "Utenti Sito", page: "utenti-sito" },
+      { label: "Utenti Sito", page: "utenti-sito", soloAmministratori: true },
       { label: "Attività Utenti", page: "attivita-utenti" }
     ] },
     { titolo: "Azienda", voci: [{ label: "Sedi", page: "sedi" }, { label: "App Settings", page: "app-settings" }] },
@@ -182,7 +182,7 @@ function avviso(testo, errore) {
   try { const dopo = sessionStorage.getItem("avvisoDopo"); if (dopo) { sessionStorage.removeItem("avvisoDopo"); setTimeout(() => avviso(dopo), 700); } } catch (e) {}
   // ---------- Menu laterale ----------
   const voceHtml = v => senzaVendite && v.page === "vendite-giornaliere" ? "" : v.page
-    ? `<a href="${v.page}.html"${v.page === pagina ? ' class="active"' : ""}>${v.label}</a>`
+    ? `<a href="${v.page}.html"${v.page === pagina ? ' class="active"' : ""}${v.soloAmministratori ? " data-solo-amministratori hidden" : ""}>${v.label}</a>`
     : v.futuro
       ? `<a href="#" class="futuro" data-motivo="${v.futuro}" title="${v.futuro}">${v.label}<span class="tag-futuro">in futuro</span></a>`
       : `<a href="#" class="todo">${v.label}</a>`;
@@ -352,17 +352,22 @@ function avviso(testo, errore) {
   // Menu delle sedi (30/11/2026, chiesto dall'utente): in cima solo la sede in cui si lavora; tutte le altre sotto la freccetta
   // "Altre sedi", divise per gruppo (Negozi CAL, Laboratori e magazzino, Altri punti vendita). Cercando, si aprono da sole.
   // Le sedi non attive (se un giorno ce ne fossero) restano spente e non cliccabili.
+  // Permessi per sede (12/12/2026, database/72, Utenti Sito): null = ancora non letti o amministratore (tutte le sedi);
+  // altrimenti { lavora: Set di nomi, lettura: Set di nomi }. Le sedi in nessuno dei due non compaiono nel tasto sede.
+  let permessiSedi = null;
+  const sedeVisibile = s => !permessiSedi || permessiSedi.lavora.has(s.nome) || permessiSedi.lettura.has(s.nome);
+  const soloLettura = s => !!permessiSedi && !permessiSedi.lavora.has(s.nome);
   const bottoneSede = s => s.attiva
     ? `<button class="${s.colore ? "" : "plain"}${s === sedeAttiva ? " current" : ""}"
         style="${s.colore ? `background:${s.colore};color:${coloreTesto(s.colore)}` : ""}"
-        data-nome="${s.nome}">${s.nome}</button>`
+        data-nome="${s.nome}"${soloLettura(s) ? ' title="Solo lettura: puoi guardare, non salvare"' : ""}>${soloLettura(s) ? "👁 " : ""}${s.nome}</button>`
     : `<span class="sede-spenta" title="Non ancora attiva: si accende quando la sede inizia a usare il gestionale">
         <i style="background:${s.colore || "#dfe4ec"}"></i>${s.nome}</span>`;
   const disegnaSedi = (grid, filtro) => {
     const f = (filtro || "").toLowerCase();
     const trova = s => s.nome.toLowerCase().includes(f);
-    const corrente = sedeAttiva && trova(sedeAttiva) ? sedeAttiva : null;
-    const altre = SEDI.filter(s => s !== sedeAttiva && trova(s));
+    const corrente = sedeAttiva && trova(sedeAttiva) && sedeVisibile(sedeAttiva) ? sedeAttiva : null;
+    const altre = SEDI.filter(s => s !== sedeAttiva && trova(s) && sedeVisibile(s));
     const perGruppo = GRUPPI_SEDI.map(g => {
       const lista = altre.filter(s => s.gruppo === g);
       return lista.length ? `<div class="sedi-sottogruppo">${g}</div>` + lista.map(bottoneSede).join("") : "";
@@ -436,6 +441,37 @@ function avviso(testo, errore) {
     scelta.classList.add("show");
   }
 
+  // Legge da Utenti Sito le sedi dell'utente: tasto sede solo con le sue sedi, avviso "Solo lettura" nella sede in cui non lavora.
+  // Il blocco vero è nel database (database/72): qui è solo per non far perdere tempo a chi non può salvare.
+  async function applicaPermessiSedi(db, email) {
+    try {
+      const [{ data: io, error }, { data: sediDb }] = await Promise.all([
+        db.from("utenti_autorizzati").select("ruoli, sedi, sedi_lettura").ilike("email", email.replace(/([%_\\])/g, "\\$1")).maybeSingle(),
+        db.from("sedi").select("id, nome")]);
+      if (error || !io || (io.ruoli || []).includes("amministratore")) return;   // senza il 72 (colonna mancante) resta tutto come prima
+      const nome = new Map((sediDb || []).map(s => [s.id, s.nome]));
+      const lavora = new Set((io.sedi || []).map(id => nome.get(id)).filter(Boolean));
+      const lettura = new Set((io.sedi_lettura || []).map(id => nome.get(id)).filter(Boolean));
+      if (!lavora.size && !lettura.size) SEDI.forEach(s => lettura.add(s.nome));   // nessuna sede assegnata: guarda tutto, non salva niente
+      permessiSedi = { lavora, lettura };
+      window.SEDE_SOLO_LETTURA = !!sedeAttiva && soloLettura(sedeAttiva);
+      if (sedeAttiva && !sedeVisibile(sedeAttiva)) {
+        // sede non sua (scelta prima che l'amministratore cambiasse i permessi): si sceglie un'altra sede
+        sedeAttiva = null;
+        disegnaSedi(scelta.querySelector(".sedi-grid"));
+        scelta.classList.add("show");
+        return;
+      }
+      if (!sedeAttiva) disegnaSedi(scelta.querySelector(".sedi-grid"));
+      if (window.SEDE_SOLO_LETTURA) {
+        document.body.classList.add("sede-solo-lettura");
+        contenuto.insertAdjacentHTML("afterbegin", `<div class="avviso-accesso avviso-solo-lettura" id="avvisoSoloLettura">👁 <b>${sedeAttiva.nome}: solo lettura.</b>
+          Puoi guardare i dati di questa sede ma non salvare movimenti o modifiche. Per lavorare scegli una tua sede dal tasto in alto
+          oppure chiedi all'amministratore (Utenti Sito).</div>`);
+      }
+    } catch (e) { /* senza permessi letti resta tutto come prima: il database blocca comunque */ }
+  }
+
   // ---------- Accesso e database ----------
   // Ogni pagina interna richiede l'accesso: senza, si torna al login.
   // Le pagine che leggono dati usano:  dbPronto.then(db => db.from("articoli")…)
@@ -470,6 +506,11 @@ function avviso(testo, errore) {
         contenuto.insertAdjacentHTML("afterbegin", `<div class="avviso-accesso">⛔ L'indirizzo <b>${email}</b> non è tra gli utenti autorizzati:
           chiedi all'amministratore di aggiungerlo. Finché non è autorizzato, il gestionale non mostra nessun dato.</div>`);
       }
+      if (autorizzato) await applicaPermessiSedi(db, email);
+      // Utenti Sito: voce del menu solo per gli amministratori (12/12/2026, chiesto dall'utente)
+      const { data: admin } = autorizzato ? await db.rpc("e_amministratore") : { data: false };
+      window.SONO_AMMINISTRATORE = !!admin;
+      if (admin) document.querySelectorAll("[data-solo-amministratori]").forEach(a => { a.hidden = false; });
       // Accesso nuovo (non una semplice pagina aperta): si annota una volta sola per ogni login
       const chiave = "accessoRegistrato:" + session.user.id;
       try {

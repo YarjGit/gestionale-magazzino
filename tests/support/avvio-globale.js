@@ -3,11 +3,11 @@ import { preparaLocale } from './prepara-locale.mjs';
 import { LOCALE } from './sicurezza.js';
 import pg from 'pg';
 let db, locale = false;
-// utenti inventati (nessuna mail vera) usati dalle prove
+// utenti inventati (nessuna mail vera) usati dalle prove; resp e oper lavorano in tutte le sedi (permessi per sede: database/72)
 const UTENTI = `insert into utenti_autorizzati (email, nome, ruolo, ruoli, sedi, bloccato) values
     ('admin@prova.test', 'Amministratore Prova', 'amministratore', '{amministratore}', '{}', false),
-    ('resp@prova.test', 'Responsabile Prova', 'operatore', '{responsabile_magazzino}', '{}', false),
-    ('oper@prova.test', 'Operatore Prova', 'operatore', '{operatore}', '{}', false),
+    ('resp@prova.test', 'Responsabile Prova', 'operatore', '{responsabile_magazzino}', (select array_agg(id) from sedi), false),
+    ('oper@prova.test', 'Operatore Prova', 'operatore', '{operatore}', (select array_agg(id) from sedi), false),
     ('bloccato@prova.test', 'Bloccato', 'operatore', '{operatore}', '{}', true)`;
 export async function setup(project) {
   // DB=locale: le prove girano sul Supabase LOCALE su Docker (127.0.0.1:54322), schema ricaricato da zero; a fine giro si rimettono i dati finti.

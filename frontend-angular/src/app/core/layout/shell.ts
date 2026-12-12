@@ -31,8 +31,10 @@ export class Shell {
 
   /** il menu della sede di lavoro: le sedi senza vendite (Magazzino Centrale) non vedono "Vendite Giornaliere" */
   protected readonly menu = computed(() => {
-    const senza = SEDI_SENZA_VENDITE.includes(this.sede.sedeId() ?? '');
-    return senza ? MENU.map(s => s.gruppi ? { ...s, gruppi: s.gruppi.map(g => ({ ...g, voci: g.voci.filter(v => !v.soloConVendite) })) } : s) : MENU;
+    const senza = SEDI_SENZA_VENDITE.includes(this.sede.sedeId() ?? ''), admin = this.auth.amministratore();
+    // Utenti Sito solo per gli amministratori (12/12/2026)
+    const tieni = (v: VoceMenu): boolean => !(senza && v.soloConVendite) && !(v.soloAmministratori && !admin);
+    return MENU.map(s => s.gruppi ? { ...s, gruppi: s.gruppi.map(g => ({ ...g, voci: g.voci.filter(tieni) })) } : s);
   });
   protected readonly icone: Record<string, SafeHtml> = Object.fromEntries(
     Object.entries(ICONE).map(([k, v]) => [k, this.sanitizer.bypassSecurityTrustHtml(v)])
@@ -52,7 +54,7 @@ export class Shell {
   protected readonly testoSede = computed(() => coloreTesto(this.sede.sede()?.colore));
   protected readonly sediFiltrate = computed(() => {
     const f = this.cercaSede().toLowerCase();
-    return this.sede.sedi().filter(s => s.nome.toLowerCase().includes(f));
+    return this.sede.sedi().filter(s => s.nome.toLowerCase().includes(f) && this.sede.visibile(s.id));
   });
   protected readonly coloreTesto = coloreTesto;
 
