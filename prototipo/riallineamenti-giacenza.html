@@ -64,7 +64,7 @@
     const righe = data.map(r => [Number(r.inventario), dataIt(r.data), r.note || "", r.codice, r.descrizione, r.fornitore || "", +r.quantita, Math.round(+r.costo * 100) / 100, Math.round(+r.quantita * +r.costo * 100) / 100, +r.anno]);
     esportaExcel(`${trovaSede(leggiSede()).nome.replace(/\s+/g, "_")}_Inventari_una_parte`, "Inventari una parte",
       [["Inventario", "Data", "Note", "Codice art.", "Descrizione", "Fornitore", "Quantità", "Costo", "Totale", "Anno"]].concat(righe),
-      { formati: [, , , , , , "intero", "euro", "euro"], filtro: true, totali: [6, 8] });
+      { formati: [, , , , , , "intero", "euro", "euro", "intero"], filtro: true, totali: [6, 8] });
   };
   // Foglio A4 con i barcode degli anni da sparare dopo l'articolo (cartellini-anni.html)
   document.getElementById("btnCrea").insertAdjacentHTML("beforebegin",
