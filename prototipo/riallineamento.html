@@ -8,7 +8,7 @@
 <title>Inventario – Gestionale Magazzino</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=20261212">
+<link rel="stylesheet" href="css/app.css?v=20261212b">
 <link rel="stylesheet" href="css/elenco.css">
 <link rel="stylesheet" href="css/scheda.css">
 <style>
@@ -686,6 +686,22 @@
   // ---------- Salvataggio ----------
   document.body.classList.toggle("in-modifica", inCorso);   // il menu chiede prima di lasciare un inventario in corso
   $("btnSalva").hidden = $("btnConferma").hidden = !inCorso;
+  // (12/12/2026, database/73) inventario "Solo una parte" riaperto dall'amministratore: "Salva" lo conferma di nuovo.
+  // Prima "Salva e continua dopo" lo lasciava Provvisorio: la sede restava bloccata e la giacenza tornata a quella di prima.
+  // Finché è riaperto lo modifica e lo conferma solo un amministratore (lo controlla anche il database).
+  const riaperto = inCorso && !!(mov && mov.riaperto_il);
+  if (riaperto) {
+    $("btnSalva").textContent = "💾 Salva e conferma di nuovo";
+    $("btnSalva").title = "Salva le modifiche e conferma di nuovo l'inventario (la giacenza diventa quella contata)";
+    $("btnConferma").hidden = true;
+    avviso(`Inventario riaperto per modificarlo: quando hai finito premi "💾 Salva e conferma di nuovo". Finché resta aperto, ${sedeLavoro} non può fare carichi, trasferimenti e vendite.`);
+    eAmministratore().then(ok => {
+      if (ok) return;
+      $("btnSalva").hidden = true;
+      if ($("btnAnnullaInv")) $("btnAnnullaInv").hidden = true;
+      avviso("Questo inventario è stato riaperto dall'amministratore: solo un amministratore può modificarlo e confermarlo.", true);
+    });
+  }
   // ---------- Etichette da ristampare (10/12/2026): durante il conteggio o dopo la conferma ----------
   // spunta 🏷️ nella riga (in corso si salva con l'inventario; dopo la conferma vale per questa stampa)
   $("righeContati").addEventListener("change", e => {
@@ -762,7 +778,7 @@
       return null;
     }
   }
-  $("btnSalva").onclick = () => salvaInCorso();
+  $("btnSalva").onclick = () => (riaperto ? $("btnConferma").onclick() : salvaInCorso());
 
   // Conferma: la fa il database (conferma_inventario, database/38), solo amministratore o responsabile magazzino
   async function puoConfermare() {
@@ -770,11 +786,12 @@
     const email = session ? session.user.email : "";
     const { data } = await db.from("utenti_autorizzati").select("email, ruoli").ilike("email", email);
     const ruoli = (data && data[0] && data[0].ruoli) || [];
-    return ruoli.includes("amministratore") || ruoli.includes("responsabile_magazzino");
+    // un inventario riaperto lo riconferma solo l'amministratore (database/73)
+    return ruoli.includes("amministratore") || (!riaperto && ruoli.includes("responsabile_magazzino"));
   }
   $("btnConferma").onclick = async () => {
     if (!controlla()) return;
-    if (!await puoConfermare()) { avviso("Solo l'amministratore o il responsabile magazzino possono confermare l'inventario. Salvalo e chiedi a loro.", true); return; }
+    if (!await puoConfermare()) { avviso(riaperto ? "Questo inventario è stato riaperto dall'amministratore: solo un amministratore può confermarlo." : "Solo l'amministratore o il responsabile magazzino possono confermare l'inventario. Salvalo e chiedi a loro.", true); return; }
     const ns = nonSparati(), azzerati = ns.filter(a => scelta(a.id) === "azzera"), lasciati = ns.filter(a => scelta(a.id) === "lascia");
     const pezzi = [...CONTATI.values()].reduce((t, c) => t + c.contati, 0);
     const disAZero = azzerati.filter(a => a.disattivato);

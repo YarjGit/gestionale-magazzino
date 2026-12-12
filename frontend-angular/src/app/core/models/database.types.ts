@@ -233,6 +233,9 @@ export interface Movimento {
   ordine_collegato_id: number | null;
   ricevuto_il: string | null;     // trasferimenti: conferma di chi riceve (la merce entra solo allora)
   ricevuto_da: string | null;
+  /** Inventario "Solo una parte" riaperto dall'amministratore (database/73): finché è in corso lo tocca solo un amministratore. */
+  riaperto_il: string | null;
+  riaperto_da: string | null;
   creato_da: string | null;
   creato_il: string;
   modificato_il: string;          // usato come "versione" per il lavoro in contemporanea

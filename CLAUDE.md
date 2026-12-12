@@ -156,6 +156,10 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   (in corso = Provvisorio, quantita 0 e quantita_contata); non sparati (solo "tutto"): Lascia / Modifica / Elimina (giacenza a zero e articolo
   disattivato se le altre sedi non ne hanno); alla conferma per ogni articolo una riga −giacenza e una +contati sull'anno in corso.
   Confermano solo amministratore e responsabile magazzino. Inventario in corso: avviso rosso in vendite, scarichi, diminuzioni, trasferimenti.
+  **Inventario riaperto (12/12/2026, `database/73-inventario-riaperto-solo-amministratore.sql`, eseguito)**: il #207 di SMM era rimasto in corso
+  perché dopo "Riapri" si premeva "Salva e continua dopo" (il verde "Conferma" usciva dallo schermo). Ora `movimenti.riaperto_il/riaperto_da`;
+  finché è riaperto lo modifica, conferma, annulla o elimina solo un amministratore (trigger `inventario_riaperto`); nel prototipo un solo tasto
+  "💾 Salva e conferma di nuovo". Barra dei tasti in alto di tutte le pagine: va a capo (`.top-actions` in `css/app.css`). Angular: solo i tipi.
   **Inventario per anno (fatto il 27/11/2026, `database/38-inventario-per-anno.sql`, eseguito)**: `movimenti_righe.anno_acquisto`; si spara l'articolo
   (anno in corso) e subito dopo, se serve, il cartellino `ANNO2022` (`cartellini-anni.html`): l'ultimo sparo passa a quell'anno. Conferma solo con
   `conferma_inventario` del database: via tutta la giacenza, poi i contati anno per anno; "Tutto il magazzino" = non sparati a zero (azione 'azzera',

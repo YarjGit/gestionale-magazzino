@@ -282,7 +282,8 @@ body.mini .collapse-btn { transform: rotate(180deg); }
 @media (max-width: 600px) { .sedi-grid { grid-template-columns: 1fr; } }
 
 /* Azioni della pagina nella barra in alto */
-.top-actions { flex: 1; display: flex; align-items: center; gap: 10px; }
+/* (12/12/2026) se i tasti non stanno in una riga vanno a capo (prima uscivano dallo schermo a destra: "Conferma inventario" tagliato) */
+.top-actions { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 10px; }
 /* Le azioni della pagina occupano già lo spazio libero: i pulsanti restano a destra, vicino all'utente */
 .top-actions + .spacer { display: none; }
 /* Tasto INEVASI nella barra in alto (Trasferimenti a Filiali del Magazzino Centrale) */

@@ -1,7 +1,7 @@
 /**
  * FILE GENERATO DAL DATABASE SUPABASE VERO (schema public) — non modificare a mano.
  * Si rigenera quando cambia il database (generatore di tipi di Supabase).
- * Ultima generazione: 12/12/2026 (dopo il database/72).
+ * Ultima generazione: 12/12/2026 (dopo il database/73).
  * I controlli in `controllo-tipi.ts` confrontano questo file con i tipi scritti a mano di `database.types.ts`.
  */
 export type Json =
@@ -550,6 +550,8 @@ export type Database = {
           peso: number | null
           porto: string | null
           protocollo: string | null
+          riaperto_da: string | null
+          riaperto_il: string | null
           ricevuto_da: string | null
           ricevuto_il: string | null
           sede_altra_id: string | null
@@ -584,6 +586,8 @@ export type Database = {
           peso?: number | null
           porto?: string | null
           protocollo?: string | null
+          riaperto_da?: string | null
+          riaperto_il?: string | null
           ricevuto_da?: string | null
           ricevuto_il?: string | null
           sede_altra_id?: string | null
@@ -617,6 +621,8 @@ export type Database = {
           peso?: number | null
           porto?: string | null
           protocollo?: string | null
+          riaperto_da?: string | null
+          riaperto_il?: string | null
           ricevuto_da?: string | null
           ricevuto_il?: string | null
           sede_altra_id?: string | null
@@ -1111,6 +1117,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      _riaperto_solo_admin: { Args: { p_id: number }; Returns: undefined }
       _riapri_ordini: { Args: { p_ordini: number[] }; Returns: undefined }
       _salva_articolo_base: {
         Args: { p_dati: Json; p_id: string; p_versione?: string }
