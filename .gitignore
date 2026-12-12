@@ -30,3 +30,6 @@ strumenti/importa-articoli-mc.ps1
 # Risultati delle prove Playwright (schermate e tracce delle prove fallite)
 tests/test-results/
 tests/playwright-report/
+
+# rapporto del collaudo massivo (contiene codici reali)
+tests/collaudo/rapporto-ultimo.json

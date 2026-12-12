@@ -281,6 +281,11 @@ il tasto sede in alto mostra la sede di lavoro e le altre sotto "Altre sedi (16)
   suono d'errore e casella vuota (`shared/sparo-fallito.ts`; righe comuni, inventario, trasferimento, etichette). Prototipo: l'elenco articoli si scarica
   all'apertura; se non arriva (rete giù, 45 s) striscia rossa fissa "Elenco articoli NON caricato" con "Ricarica la pagina" e a ogni sparo avviso rosso,
   suono e casella vuota (`caricaArticoliDalDb` / `sparoSenzaArticoli` in `js/dati-articoli.js`). Prove: `e2e/pistola-senza-rete.spec.mjs`, `e2e-angular/pistola-senza-rete.spec.mjs`.
+- **Collaudo massivo dell'inventario (12/12/2026)**: `tests/collaudo/inventario-massivo.mjs` (solo Supabase locale, su una copia dei dati caricata dal backup):
+  inventario in due parti oltre l'80% degli articoli di CAL SMM e Magazzino Centrale, blocchi con l'inventario aperto, tutti i movimenti tra le parti e dopo,
+  conto finale articolo per articolo (registro = giacenza = giacenza per anno). Risultato del 12/12: 157/157, 0 differenze. Il rapporto va fuori dal progetto
+  (`COLLAUDO_RAPPORTO`) o in `tests/collaudo/rapporto-ultimo.json` (escluso da git: contiene codici reali). Dopo il collaudo: `node support/prepara-locale.mjs`.
+  **Comportamento noto (deciso di lasciarlo così il 12/12/2026)**: l'"Excel di tutte le parti" mostra il costo ATTUALE dell'articolo, non quello del giorno del conteggio.
 
 ## Idee in prova (si possono togliere)
 - **Etichetta per la scatola** (commit fe553fc): nella pagina etichette casella "🏷️ Doppia etichetta" per riga → per ogni pezzo anche una
